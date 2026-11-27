@@ -22,13 +22,15 @@ const MOVE_BUTTONS: readonly TouchButton[] = [
 ];
 
 const ACTION_BUTTONS: readonly TouchButton[] = [
-  { label: 'Rodar', action: 'dodge' },
-  { label: 'Guardia', action: 'guard' },
+  { label: 'L1', action: 'guard' },
+  { label: 'L2', action: 'magic' },
+  { label: 'R1', action: 'context-action' },
   { label: '□', action: 'light-attack' },
   { label: '△', action: 'heavy-attack' },
   { label: '○', action: 'grab' },
-  { label: 'Saltar', action: 'jump' },
-  { label: 'Magia', action: 'magic' },
+  { label: '✕', action: 'jump' },
+  { label: 'Atrás', action: 'dodge-back' },
+  { label: 'Adelante', action: 'dodge-forward' },
 ];
 
 /** Actions currently held on the touch controls. */
@@ -50,7 +52,7 @@ function isTouchScreen(): boolean {
 function makeButton(button: TouchButton): HTMLButtonElement {
   const element = document.createElement('button');
   element.type = 'button';
-  element.className = 'touch-button';
+  element.className = `touch-button action-${button.action}`;
   element.textContent = button.label;
   element.setAttribute('aria-label', button.action);
   const press = (event: PointerEvent): void => {

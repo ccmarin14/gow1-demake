@@ -10,6 +10,10 @@ export type GameAction =
   | 'grab'
   | 'magic'
   | 'dodge'
+  | 'dodge-forward'
+  | 'dodge-back'
+  | 'dodge-left'
+  | 'dodge-right'
   | 'guard'
   | 'context-action'
   | 'pause'
@@ -25,6 +29,10 @@ export const DOMAIN_ACTIONS: readonly GameAction[] = [
   'grab',
   'magic',
   'dodge',
+  'dodge-forward',
+  'dodge-back',
+  'dodge-left',
+  'dodge-right',
   'guard',
   'context-action',
   'pause',

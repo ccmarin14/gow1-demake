@@ -100,7 +100,7 @@ export class GameFlowOverlay {
     this.titleContainer.add(this.titleSubText);
 
     this.titlePromptText = scene.add
-      .text(width / 2, height / 2 + 8, '[ENTER / ESPACIO] INICIAR AVENTURA', {
+      .text(width / 2, height / 2 + 8, '[K / ✕] INICIAR AVENTURA', {
         color: colors.gold,
         fontFamily: CONFIG.ui.fontFamily,
         fontSize: '11px',
@@ -122,9 +122,9 @@ export class GameFlowOverlay {
       .text(
         0,
         0,
-        'A/D: Moverse · ESPACIO: Salto / Doble · SHIFT: Rodada\n' +
-        'J: Golpe □ · I: Golpe △ · Q: Guardia/Parry · U: Ira de Poseidón\n' +
-        'E: Cofre · ESC: Pausa',
+        'A/D: Moverse · K: Salto / Doble · SHIFT/Ñ: Rodada\n' +
+        'J: Golpe □ · I: Golpe △ · L: Agarre · Q: Guardia\n' +
+        'E: Magia · U: Cofre · ESC: Pausa',
         {
           color: '#cbd5e1',
           fontFamily: CONFIG.ui.fontFamily,
@@ -196,7 +196,7 @@ export class GameFlowOverlay {
         '• Mant. I  : Ascensión Espartana\n' +
         '• Q impacto: Bloqueo / Parry\n' +
         '• SHIFT    : Rodada Evasiva\n' +
-        '• U        : Ira de Poseidón',
+        '• E        : Ira de Poseidón',
         {
           color: '#cbd5e1',
           fontFamily: CONFIG.ui.fontFamily,

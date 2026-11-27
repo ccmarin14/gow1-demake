@@ -28,7 +28,7 @@ it('provides magic alongside existing touch actions and releases them', () => {
     installTouchControls();
     const buttons = body.children[0].children.flatMap(group => group.children);
     const actions = buttons.map(button => button.attributes['aria-label']);
-    assert.deepEqual(actions, ['move-left', 'move-down', 'move-right', 'dodge', 'guard', 'light-attack', 'heavy-attack', 'grab', 'jump', 'magic']);
+    assert.deepEqual(actions, ['move-left', 'move-down', 'move-right', 'guard', 'magic', 'context-action', 'light-attack', 'heavy-attack', 'grab', 'jump', 'dodge-back', 'dodge-forward']);
     const magic = buttons.find(button => button.attributes['aria-label'] === 'magic')!;
     magic.listeners.pointerdown({ preventDefault() {}, pointerId: 1 });
     assert.ok(touchActions().has('magic'));

@@ -6,9 +6,9 @@
 - ***God of War: Betrayal* (2007):** referencia de encuadre lateral 2D, lectura de siluetas, plataformas y ritmo de subniveles breves. Sus capturas en [`referencias/god-of-war-betrayal.md`](referencias/god-of-war-betrayal.md) se usan solo como estudio.
 - **Originalidad:** todos los sprites, fondos, efectos y sonidos del repositorio son originales.
 
-## 2. Mapa de controles (teclado)
+## 2. Mapa de controles
 
-`InputManager` traduce las teclas físicas a acciones de dominio equivalentes al mando de PlayStation 2:
+El mapa actual de teclado corresponde al diseño de la tabla siguiente; la comodidad en celular y el mando físico aún esperan prueba. La tabla histórica describe los controles anteriores, no las teclas actuales:
 
 | Acción de dominio | Tecla | Equivalente PS2 | Uso |
 | --- | --- | --- | --- |
@@ -25,9 +25,9 @@
 
 Tras 2 a 4 □, △ lanza *Plume of Prometheus*; tras 5 □, *Spirit of Hercules* (§6). △ (`I`, o el botón △ táctil) tiene tres niveles por tiempo: tocar es el golpe pesado, mantener hasta el final de la carga lanza a los enemigos **verticalmente hacia arriba** sin que Kratos salte y seguir sosteniendo lo hace saltar tras ellos (*Ascension*). En el aire, `J` encadena tres golpes que mantienen suspendido al enemigo, `I` el golpe vertical y `K`/`L` (○) lanza *Orion's Harpoon* para enganchar al enemigo elevado y estamparlo contra el suelo; un salto corta un golpe aéreo con el doble salto. En el suelo, `K`/`L` (○) sujeta a un enemigo sano permitiendo elegir entre arrojarlo como proyectil (`J`/□), quebrarlo (`I`/△) o azotarlo (`K`/`L`/○), o inicia el remate QTE si está debilitado (`hp <= 20`).
 
-### Diseño acordado para implementar más adelante
+### Mapa acordado y estado de implementación
 
-Este mapa es el **objetivo pendiente**, no describe los controles actuales de la tabla anterior. Toma como referencia *God of War 2*, adaptado a la vista lateral y a cada dispositivo; su comodidad, especialmente en celular, queda pendiente de probar con el usuario.
+Este mapa toma como referencia *God of War 2*, adaptado a la vista lateral y a cada dispositivo; la selección de magia y las funciones indicadas como «por definir» siguen pendientes. Su comodidad, especialmente en celular, queda pendiente de probar con el usuario.
 
 | Acción | Celular | Teclado | Mando conectado a PC |
 | --- | --- | --- | --- |
@@ -46,7 +46,7 @@ Este mapa es el **objetivo pendiente**, no describe los controles actuales de la
 
 Antes de dar el diseño por definitivo, probar el alcance de `L1`, `L2` y `R1`, el multitoque y la visibilidad con dos rodadas en un celular real; probar también `Shift` y `Ñ` durante el combate. Permitir reasignar teclas es una mejora recomendada para teclados sin `Ñ`, pendiente de decisión. Referencia para `R1`, cofres y puntos de enganche: [guía de *God of War 2*](https://www.supercheats.com/playstation2/walkthroughs/godofwarii-walkthrough02.txt).
 
-**Distribución en celular, pendiente de implementar:**
+**Distribución en celular, pendiente de probar con el usuario:**
 
 - **Horizontal:** pantalla de juego centrada; controles de movimiento a la izquierda y de combate a la derecha. Los botones de prueba «Reiniciar» y «Añadir enemigos» quedan debajo de la pantalla de juego.
 - **Vertical:** pantalla de juego arriba, con «Reiniciar» y «Añadir enemigos» inmediatamente debajo; los controles de juego se organizan más abajo para que se alcancen con los dedos.

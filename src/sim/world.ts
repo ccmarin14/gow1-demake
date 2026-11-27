@@ -57,7 +57,7 @@ export class World {
   private platforms: readonly Platform[] = [];
   private input: GameAction[] = [];
   private jumpHeld = false;
-  private dodgeHeld = false;
+  private dodgeHeld = new Set<GameAction>();
   private magicHeld = false;
   private grabHeld = false;
   private lightAttackHeld = false;
@@ -451,7 +451,7 @@ export class World {
     this.combatPoints = 0;
     this.input = [];
     this.jumpHeld = false;
-    this.dodgeHeld = false;
+    this.dodgeHeld.clear();
     this.magicHeld = false;
     this.grabHeld = false;
     this.lightAttackHeld = false;
@@ -607,9 +607,11 @@ export class World {
     const jumpEdge = wantsJump && !this.jumpHeld;
     this.jumpHeld = wantsJump;
 
-    const wantsDodge = this.input.includes('dodge');
-    const dodgeEdge = wantsDodge && !this.dodgeHeld;
-    this.dodgeHeld = wantsDodge;
+    const dodgeActions = this.input.filter(action => action === 'dodge' || action === 'dodge-forward'
+      || action === 'dodge-back' || action === 'dodge-left' || action === 'dodge-right');
+    const dodgePressed = dodgeActions.find(action => !this.dodgeHeld.has(action));
+    const dodgeEdge = dodgePressed !== undefined;
+    this.dodgeHeld = new Set(dodgeActions);
 
     const wantsGuard = this.input.includes('guard');
     const wantsGrab = this.input.includes('grab');
@@ -1000,7 +1002,12 @@ export class World {
         if (!rolling && !nowCastingMagic && !nowGrabbing && !isOpeningChest && !nowStriking && dodgeEdge && player.grounded && !inHitstun) {
           const wantsLeft = this.input.includes('move-left');
           const wantsRight = this.input.includes('move-right');
-          startRoll(player, wantsLeft === wantsRight ? 0 : wantsRight ? 1 : -1);
+          const rollDirection = dodgePressed === 'dodge-forward' ? player.facing
+            : dodgePressed === 'dodge-back' ? -player.facing
+              : dodgePressed === 'dodge-left' ? -1
+                : dodgePressed === 'dodge-right' ? 1
+                  : wantsLeft === wantsRight ? 0 : wantsRight ? 1 : -1;
+          startRoll(player, rollDirection as -1 | 0 | 1);
         }
         stepRoll(player);
         const nowRolling = isRolling(player);

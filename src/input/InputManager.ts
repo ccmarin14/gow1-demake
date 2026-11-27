@@ -6,19 +6,23 @@ import { consumeTouchTaps, touchActions } from './touchControls';
 const { KeyCodes } = Phaser.Input.Keyboard;
 
 const KEY_BINDINGS: Record<GameAction, number[]> = {
-  'move-left': [KeyCodes.A, KeyCodes.LEFT],
-  'move-right': [KeyCodes.D, KeyCodes.RIGHT],
-  'move-down': [KeyCodes.S, KeyCodes.DOWN],
-  jump: [KeyCodes.SPACE],
+  'move-left': [KeyCodes.A],
+  'move-right': [KeyCodes.D],
+  'move-down': [KeyCodes.S],
+  jump: [KeyCodes.K],
   'light-attack': [KeyCodes.J],
   // Triangle (user: "triangulo mapealo con la letra i del teclado").
   'heavy-attack': [KeyCodes.I],
   // Circle (grab, D-42: teclas K y L).
-  grab: [KeyCodes.K, KeyCodes.L],
-  magic: [KeyCodes.U],
-  dodge: [KeyCodes.SHIFT],
+  grab: [KeyCodes.L],
+  magic: [KeyCodes.E],
+  dodge: [],
+  'dodge-forward': [KeyCodes.SHIFT],
+  'dodge-back': [186],
+  'dodge-left': [],
+  'dodge-right': [],
   guard: [KeyCodes.Q],
-  'context-action': [KeyCodes.E],
+  'context-action': [KeyCodes.U],
   pause: [KeyCodes.ESC],
   restart: [KeyCodes.R],
 };
@@ -45,9 +49,22 @@ export class InputManager {
   poll(): GameAction[] {
     const active: GameAction[] = [];
     const taps = consumeTouchTaps();
+    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
+    const pad = Array.from(pads).find((candidate) => candidate?.connected && candidate.mapping === 'standard');
+    const gamepadActions = new Set<GameAction>();
+    if (pad) {
+      if (pad.axes[0] < -0.35) gamepadActions.add('move-left');
+      if (pad.axes[0] > 0.35) gamepadActions.add('move-right');
+      if (pad.axes[1] > 0.35) gamepadActions.add('move-down');
+      if (pad.axes[2] < -0.35) gamepadActions.add('dodge-left');
+      if (pad.axes[2] > 0.35) gamepadActions.add('dodge-right');
+      const buttons: [number, GameAction][] = [[0, 'jump'], [1, 'grab'], [2, 'light-attack'],
+        [3, 'heavy-attack'], [4, 'guard'], [5, 'context-action'], [6, 'magic'], [9, 'pause']];
+      for (const [index, action] of buttons) if (pad.buttons[index]?.pressed) gamepadActions.add(action);
+    }
     for (let i = 0; i < this.bindings.length; i += 1) {
       const { action, keys } = this.bindings[i];
-      if (touchActions().has(action) || taps.has(action)) {
+      if (touchActions().has(action) || taps.has(action) || gamepadActions.has(action)) {
         active.push(action);
         continue;
       }

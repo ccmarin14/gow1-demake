@@ -54,9 +54,9 @@ function fitIntegerScale(): void {
   const root = document.getElementById('game-root');
   if (!root) return;
   const touch = document.body.classList.contains('has-touch-controls');
-  const availableWidth = window.innerWidth - (touch ? 0 : 32);
-  // Touch screens keep a strip at the bottom for the controls.
-  const availableHeight = window.innerHeight - (touch ? 72 : 96);
+  const landscape = window.innerWidth > window.innerHeight;
+  const availableWidth = Math.max(1, window.innerWidth - (touch && landscape ? 300 : touch ? 8 : 32));
+  const availableHeight = Math.max(1, window.innerHeight - (touch ? landscape ? 48 : 260 : 96));
   const fit = Math.min(
     availableWidth / CONFIG.internal.width,
     availableHeight / CONFIG.internal.height,

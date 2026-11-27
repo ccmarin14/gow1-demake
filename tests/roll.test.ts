@@ -26,6 +26,23 @@ function hold(world: World, ticks: number, actions: GameAction[]): void {
 }
 
 describe('roll', () => {
+  it('accepts a new opposite dodge press while the previous button remains held', () => {
+    const world = playingWorld();
+    world.step(['dodge-forward']);
+    hold(world, ROLL_TICKS + 10, ['dodge-forward']);
+    assert.equal(player(world).rollPhase, 'none');
+    const start = player(world).x;
+    world.step(['dodge-forward', 'dodge-back']);
+    hold(world, ROLL_TICKS, []);
+    assert.ok(player(world).x < start - 40);
+  });
+  it('rolls backward relative to facing independently of movement', () => {
+    const world = playingWorld();
+    const start = player(world).x;
+    world.step(['move-right', 'dodge-back'] as GameAction[]);
+    hold(world, ROLL_TICKS, []);
+    assert.ok(player(world).x < start - 40);
+  });
   it('rolls forward a fixed distance, then hands control back at rest', () => {
     const world = playingWorld();
     const start = player(world).x;

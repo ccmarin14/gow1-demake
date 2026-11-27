@@ -227,9 +227,6 @@ export class ShellScene extends Phaser.Scene {
       this.input.keyboard?.on('keydown-P', () => {
         this.spawnDebugEnemy('legionnaire');
       });
-      this.input.keyboard?.on('keydown-O', () => {
-        this.spawnDebugEnemy('archer');
-      });
     }
   }
 
