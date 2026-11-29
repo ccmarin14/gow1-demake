@@ -4,6 +4,7 @@ import type { EntityState } from './types';
 export interface VerticalParams {
   gravity: number;
   jumpSpeed: number;
+  airJumpSpeed: number;
   maxFallSpeed: number;
   coyoteTicks: number;
   jumpBufferTicks: number;
@@ -74,7 +75,7 @@ export function stepVertical(
       entity.jumpsUsed = 1;
       entity.landingTicks = 0;
     } else if (canAirJump) {
-      entity.vy = -params.jumpSpeed;
+      entity.vy = -params.airJumpSpeed;
       entity.jumpBufferTicks = 0;
       // Falling off a ledge spends the ground jump: only the air jumps remain.
       entity.jumpsUsed = Math.max(entity.jumpsUsed, 1) + 1;

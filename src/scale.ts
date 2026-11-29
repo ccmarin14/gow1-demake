@@ -26,6 +26,7 @@ export interface ScaleMovement {
 export interface ScaleJump {
   gravity: number;
   jumpSpeed: number;
+  airJumpSpeed: number;
   maxFallSpeed: number;
   /** Total upward impulses per airborne period (`1` = single jump). */
   maxJumps: number;
@@ -215,7 +216,7 @@ function simulateJumpWithImpulses(
       if (tick !== 1 && y >= 0) {
         return null;
       }
-      vy = -jump.jumpSpeed;
+      vy = -(tick === 1 ? jump.jumpSpeed : jump.airJumpSpeed);
       if (tick === impulseTick) {
         appliedExtra = true;
       }

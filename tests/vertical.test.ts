@@ -12,6 +12,7 @@ const GROUND = CONFIG.map.level1.groundY;
 const PARAMS: VerticalParams = {
   gravity: V.gravity,
   jumpSpeed: V.jumpSpeed,
+  airJumpSpeed: V.airJumpSpeed,
   maxFallSpeed: V.maxFallSpeed,
   coyoteTicks: Math.round((V.coyoteMs * TICK_RATE) / 1000),
   jumpBufferTicks: Math.round((V.jumpBufferMs * TICK_RATE) / 1000),
@@ -48,11 +49,11 @@ function run(entity: EntityState, ticks: number, platforms: Platform[], jumpOn: 
 }
 
 describe('jump', () => {
-  it('a ground jump peaks near jumpSpeed^2 / (2 gravity) and lands back on the floor', () => {
+  it('a ground jump rises 40 px and lands back on the floor', () => {
     const kratos = body();
     const top = run(kratos, 120, [FLOOR], [1]);
-    const expected = (V.jumpSpeed * V.jumpSpeed) / (2 * V.gravity);
-    assert.ok(Math.abs(GROUND - top - expected) < 4, `jumped ${GROUND - top} px, expected ~${expected}`);
+    const height = GROUND - top;
+    assert.ok(height >= 40 && height < 40.05, `jumped ${height} px, expected 40 px`);
     assert.equal(kratos.y, GROUND);
     assert.ok(kratos.grounded);
     assert.equal(kratos.jumpsUsed, 0, 'landing restores the jumps');
@@ -60,11 +61,22 @@ describe('jump', () => {
 
   it('allows exactly one air jump after a ground jump', () => {
     const kratos = body();
-    run(kratos, 20, [FLOOR], [1, 15]);
+    run(kratos, 15, [FLOOR], [1]);
+    run(kratos, 1, [FLOOR], [1]);
+    assert.equal(kratos.vy, -273 + V.gravity * DT);
     assert.equal(kratos.jumpsUsed, 2);
     const vyBefore = kratos.vy;
     run(kratos, 1, [FLOOR], [1]);
     assert.ok(kratos.vy > vyBefore, 'a third press does not jump');
+  });
+
+  it('reaches 75 px with two jumps and derives the map limits from that height', () => {
+    const { doubleTicks } = CONFIG.scale.jump;
+    assert.ok(doubleTicks.apexHeight >= 75 && doubleTicks.apexHeight < 75.05);
+    assert.equal(doubleTicks.maxAirTimeTicks, 66);
+    const kratos = body();
+    const top = run(kratos, 120, [FLOOR], [1, doubleTicks.apexImpulseTick]);
+    assert.ok(Math.abs(GROUND - top - doubleTicks.apexHeight) < 0.001);
   });
 
   it('falling off a ledge without jumping leaves one air jump, not two', () => {
@@ -108,9 +120,10 @@ describe('jump', () => {
 describe('platforms', () => {
   it('passes up through a one-way platform and lands on it from above', () => {
     const kratos = body({ x: 150 });
-    const top = run(kratos, 200, [FLOOR, { x1: 100, x2: 200, yTop: GROUND - 40 }], [1]);
-    assert.ok(top < GROUND - 40, 'jumped through from below');
-    assert.equal(kratos.y, GROUND - 40, 'landed on top');
+    const platformY = GROUND - 20;
+    const top = run(kratos, 200, [FLOOR, { x1: 100, x2: 200, yTop: platformY }], [1]);
+    assert.ok(top < platformY, 'jumped through from below');
+    assert.equal(kratos.y, platformY, 'landed on top');
     assert.ok(kratos.grounded);
   });
 

@@ -27,6 +27,7 @@ const TICK_DT = 1 / CONFIG.sim.tickRate;
 const VERTICAL_PARAMS: VerticalParams = {
   gravity: CONFIG.player.vertical.gravity,
   jumpSpeed: CONFIG.player.vertical.jumpSpeed,
+  airJumpSpeed: CONFIG.player.vertical.airJumpSpeed,
   maxFallSpeed: CONFIG.player.vertical.maxFallSpeed,
   coyoteTicks: Math.round(
     (CONFIG.player.vertical.coyoteMs * CONFIG.sim.tickRate) / 1000,
