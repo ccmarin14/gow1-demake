@@ -20,7 +20,7 @@ El mapa actual de teclado corresponde al diseño de la tabla siguiente; la comod
 | `grab` | `K` / `L` (○ en pantalla táctil) | Círculo (○) | Agarre terrestre; con el enemigo sujeto: `□` lanza (*Toss*), `△` lo parte en dos (*Rip*), `○` repetido son tres puñetazos y el azote al suelo, y las 4 puñaladas salen solas. Mantener la dirección contraria gira a Kratos antes de lanzar. En el aire, *Orion's Harpoon* con cadena contra enemigos en `juggle`. Especificación en §6.1. |
 | `magic` | `U` | L2 | Magia activa (*Ira de Poseidón*). |
 | `context-action` | `E` | R2 | Interacción con cofres y entorno. |
-| `guard` | `Q` | L1 | Bloqueo con las dos espadas cruzadas; tocarlo justo antes del golpe lo desvía (*parry*). Ver §6.2. |
+| `guard` | `Q` | L1 | Guardia frontal con ambas espadas alzadas; tocarlo justo antes del golpe lo desvía (*parry*). Ver §6.2. |
 | `pause` | `Escape` | Start | Pausa. |
 
 Tras 2 a 4 □, △ lanza *Plume of Prometheus*; tras 5 □, *Spirit of Hercules* (§6). △ (`I`, o el botón △ táctil) tiene tres niveles por tiempo: tocar es el golpe pesado, mantener hasta el final de la carga lanza a los enemigos **verticalmente hacia arriba** sin que Kratos salte y seguir sosteniendo lo hace saltar tras ellos (*Ascension*). En el aire, `J` encadena tres golpes que mantienen suspendido al enemigo, `I` el golpe vertical y `K`/`L` (○) lanza *Orion's Harpoon* para enganchar al enemigo elevado y estamparlo contra el suelo; un salto corta un golpe aéreo con el doble salto. En el suelo, `K`/`L` (○) sujeta a un enemigo sano permitiendo elegir entre arrojarlo como proyectil (`J`/□), quebrarlo (`I`/△) o azotarlo (`K`/`L`/○), o inicia el remate QTE si está debilitado (`hp <= 20`).
@@ -167,7 +167,7 @@ Criterio: se implementa lo que respaldan el manual oficial, el cartel del juego 
 **Qué dicen las fuentes del GoW 1 de PS2** ([guía por secciones de Supercheats](https://www.supercheats.com/playstation2/walkthroughs/godofwar-walkthrough33.txt), la misma que sirvió para ○):
 - L1 bloquea. "Púlsalo justo antes del ataque de un enemigo para desviarlo (*parry*)": en nivel 1 es el movimiento *Hades Reverse*, un toque de L1 antes de que el golpe conecte.
 - El contraataque tras el desvío (*Hades Revenge*) es de nivel 3: fuera de este juego.
-- El bloqueo no es absoluto: los minotauros "pueden golpearte aunque bloquees, a veces", y el ataque principal de la Hidra se esquiva rodando, no bloqueando.
+- Los ataques bloqueables no quitan vida al cubrirse. El usuario señala como excepción el mordisco de la hidra mayor contra el soporte alto del barco; no se debe identificar con un ataque actual sin contrastarlo.
 - Los enemigos también bloquean: los minotauros se guardan de muchos golpes y los soldados no-muertos llevan escudo (se rompen con *Plume of Prometheus*). **Nuestro legionario no lleva escudo (D-51), así que no bloquea.**
 - Rodar es con el stick derecho. No se describe un ataque que atraviese siempre el bloqueo ni una marca visual para él.
 
@@ -175,10 +175,10 @@ Criterio: se implementa lo que respaldan el manual oficial, el cartel del juego 
 
 | Regla | Valor | Respaldo |
 | --- | --- | --- |
-| Bloquear con `Q` en suelo | Guardia estable; las dos espadas se dibujan cruzadas al frente (`guard-a` al subir, `guard-b` sostenida) | Fuente + D-50 |
-| Desvío | Los primeros `parryWindowTicks` (6) de la guardia desvían sin daño y aturden al atacante | Fuente (*Hades Reverse*) |
-| Bloqueo sostenido | Reduce el daño un 85 % (`guardMitigationRatio`) y empuja un poco; no lo anula | Criterio nuestro: la fuente no da el porcentaje; sí dice que no es absoluto |
-| Golpe que rompe la guardia | El tajo pesado del legionario (ESE-04) atraviesa el bloqueo; solo se desvía o se rueda | Inspirado en el minotauro que golpea aunque se bloquee |
+| Bloquear con `Q` en suelo | Guardia frontal con ambas espadas alzadas (`guard-a` al subir, `guard-b` en guardia sostenida); la pose sostenida está aprobada (BL-28) | Fuente + decisión del usuario |
+| Desvío | Los primeros `parryWindowTicks` (6) de la guardia desvían ataques frontales sin daño y aturden al atacante | Fuente (*Hades Reverse*) |
+| Bloqueo sostenido | Los ataques bloqueables de frente no quitan vida; un ataque desde atrás alcanza a Kratos | Decisión del usuario |
+| Golpe que rompe la guardia | No pertenece a los ataques del legionario inicial; queda para otros enemigos. El mordisco de la hidra mayor contra el soporte alto es una excepción que falta identificar en el juego | Decisión del usuario |
 
 No se añadió nada que el juego no tenga: no hay bloqueo en el aire, ni contraataque tras el desvío, ni enemigos con guardia propia.
 
@@ -209,7 +209,7 @@ Pedido del usuario: en un *hack and slash* no deben caminar siempre hacia Kratos
 | Guardia (`guard`) | A 72 px se detiene en postura de guardia entre 30 y 75 ticks, distintos por enemigo, para que un grupo no se mueva en bloque. Si Kratos se aleja más de 88 px, vuelve a perseguir. | Reposo `idle-00`. |
 | Tajo frontal (`slash`) | Cuando termina la espera y hay turno libre (máx 2 atacantes), avanza y ataca: aviso (24 ticks, telégrafo con ojos encendidos), tajo con inercia hacia adelante (8 ticks, lunge a 80 px/s durante 5 ticks), recuperación (16 ticks). | Aviso `windup-00..03`, tajo `slash-00..03`, recuperación `recover-00..02`. |
 | Derribo y levantada (`knockdown`, `get_up`, ESE-07) | Al azotar el suelo tras caer de suspensión aérea (`juggle`) o recibir un remate pesado (*Plume* o *Spirit*), queda derribado tendido 30 ticks (~500 ms) inhabilitado y tarda 15 ticks en ponerse de pie antes de reanudar el combate. Otorga control de masas y recompensa a los combos pesados. | Tendido `death-02` e incorporación `death-01`/`idle-00`. |
-| Segundo ataque rompeguardias (ESE-04) | Ataque vertical descendente o estocada con aviso prolongado (36 ticks) y destello distintivo. Penetra la guardia pasiva (`Q`) causando daño y desestabilización; solo se elude rodando (`Shift`) o ejecutando *Parry* en el instante exacto. | Temporalmente sobre aviso/tajo con telégrafo visual hasta contar con cuadros finales. |
+| Segundo ataque (ESE-04) | Ataque vertical descendente o estocada con aviso prolongado (36 ticks) y destello distintivo. Se bloquea sin daño desde el frente; también se puede esquivar o desviar. | Temporalmente sobre aviso/tajo con telégrafo visual hasta contar con cuadros finales. |
 | Agarre con ○ (BL-06) | En proximidad cuerpo a cuerpo, pulsar `L` sujeta al legionario inmovilizando a ambos para rematarlo o lanzarlo como proyectil. | Poses de captura compartidas con Kratos. |
 
 ## 8. Nivel 1: Mar Egeo (D-44, D-45)
@@ -354,7 +354,7 @@ Diseño del usuario; en el original las vigas están justo después de la primer
 
 ## 11. HUD, combate visible y menús (D-48, D-49, D-50)
 
-- **Guardia:** Kratos cruza las dos Espadas del Caos al frente. Hoy la guardia muestra `idle-00` quieto con una sola cuchilla (D-29).
+- **Guardia (BL-28):** en `guard-b`, Kratos alza las dos Espadas del Caos con un cruce corto por encima de las empuñaduras, sin una X amplia. `WeaponLayer` dibuja ambas hojas un píxel lógico hacia delante respecto de sus anclajes de mano, en la dirección en que mira Kratos. El ajuste es solo visual y no se aplica al subir o bajar la guardia.
 - **HUD (BL-29):** una **Espada del Caos dibujada con cuidado** con las barras de **vida** y **magia** sobre ella, el contador de **orbes** y los **puntos**: la espada es lo que tiene que ser bonito, no las barras. Es la composición del original [20]. Se dibuja un cuadro por vez y el usuario lo aprueba a ojo (`AGENTS.md` §3).
 - **Contador de golpes, «Impactos» (BL-30):** es una parte central del juego. Sube por golpe conectado, se reinicia tras unos 2 s sin golpear o al recibir daño, y da el multiplicador de orbes de D-49 (×1, ×2, ×3, ×4 desde 0, 10, 25 y 50 golpes). Debe leerse claro en medio del combate: número grande sobre `IMPACTOS`, ambos centrados entre sí en el bloque inferior derecho; al subir puede aparecer `BRUTAL!` y el multiplicador activo.
 - ***Ira de Poseidón* (BL-32):** la heredada se rehace para parecerse a la del original (P-08 resuelto [20] [22]): un rayo bifurcado cae del cielo sobre Kratos desde más arriba de él, descarga al aterrizar, lo ilumina alrededor sin blanquear la pantalla y una onda se expande lentamente por el suelo con arcos y chispas en el frente. Como la vista es lateral, el círculo 3D se traduce en un frente aplanado que corre hacia delante y detrás de Kratos; cada enemigo recibe un impacto de 4 al ser alcanzado y otro cada 4 ticks mientras siga dentro de la elipse —14 impactos y 56 de daño en los pies, 11 a 20 px, 2 a 80 px—, con el aturdimiento renovado en cada uno (BL-51). El conjuro dura 84 ticks (40 % más que la primera versión) y Kratos se eleva 6 px en 4 ticks solo en presentación; entra y sale de la pose de calambre resistido por la misma postura de puente (2 ticks) y baja en 4 ticks. El rayo se detiene a media altura del cuerpo con filamentos en el contacto, mientras la onda sigue en el suelo. El daño usa la misma elipse que la onda dibujada: mismo frente que avanza hasta 90 px, centrado en los pies de Kratos y con la misma altura aplanada, así que un enemigo en una plataforma alta queda fuera del alcance. Cada soldado alcanzado entra en `hitstun` y no avanza ni ataca durante 24 ticks (BL-49). El cuadro de tensión, con los brazos flexionados como quien levanta el Ki, ya está en el juego durante todo el intervalo eléctrico (entrada, calambre y salida) y sigue pendiente de aprobación. Su cabeza es la misma que la de `idle-00` actual, sin la marca roja de la versión aprobada antigua. En el slice está activa desde el inicio.

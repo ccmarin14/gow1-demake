@@ -14,6 +14,7 @@ import { getLegionnaireFrameKey } from './legionnaireFrames';
 export class EnemyView {
   private readonly sprite: Phaser.GameObjects.Sprite;
   private readonly shadow: Phaser.GameObjects.Ellipse;
+  private shownBlockedRecovery: Readonly<EntityState> | null = null;
 
   constructor(
     scene: Phaser.Scene,
@@ -33,7 +34,12 @@ export class EnemyView {
   }
 
   update(enemy: Readonly<EntityState>, player?: Readonly<EntityState> | null): void {
-    let textureKey = getLegionnaireFrameKey(enemy);
+    const blockedRecovery = enemy.aiState === 'recover' && enemy.blockedSlash ? enemy : null;
+    // A display update can advance past the early recovery ticks in one step.
+    // Always present the contact pose on the first update that sees this block.
+    const firstBlockedFrame = blockedRecovery !== null && blockedRecovery !== this.shownBlockedRecovery;
+    let textureKey = getLegionnaireFrameKey(enemy, firstBlockedFrame);
+    this.shownBlockedRecovery = blockedRecovery;
     let drawX = enemy.x;
     let drawY = enemy.y;
 

@@ -1,5 +1,6 @@
 import { CONFIG } from '../config';
 import type { EntityState } from './types';
+import { isInGuardFront } from './guard';
 
 export interface PlayerDamageResult {
   hit: boolean;
@@ -12,15 +13,16 @@ export interface PlayerDamageResult {
 export interface PlayerDamageOptions {
   /** If true, standard passive guard is broken while perfect parry still deflects. */
   breaksGuard?: boolean;
+  /** Committed attack direction, used when attacker and player centers overlap. */
+  attackFacing?: -1 | 1;
 }
 
 /**
  * Resuelve el impacto de un ataque enemigo sobre Kratos:
  * - Rodada (invulTicks > 0) o post-daño (hurtInvulTicks > 0): evasión total (0 daño).
  * - Desvío Parry (parryActive === true): 0 daño, 0 retroceso, y el enemigo sufre aturdimiento largo.
- * - Guardia activa (guardPhase === 'active'): si el ataque rompe guardia (`breaksGuard`),
- *   la guardia se quiebra, Kratos entra en desestabilización e inflige daño completo.
- *   Si es golpe normal, mitigación del 85% y guardia intacta.
+ * - Guardia frontal activa: los ataques bloqueables no causan daño; los que
+ *   rompen guardia infligen daño completo y desestabilizan a Kratos.
  * - Desprotegido: 100% daño, interrupción de ataque, retroceso horizontal y 45 ticks de invulnerabilidad.
  * - Vida 0: transición a `isDead = true` y detención total.
  */
@@ -40,7 +42,8 @@ export function applyDamageToPlayer(
   }
 
   // 2. Desvío perfecto (Parry: desvía tanto golpes comunes como ataques pesados)
-  if (player.guardPhase === 'active' && player.parryActive) {
+  if (player.guardPhase === 'active' && player.parryActive && isInGuardFront(player, attacker.x, options.attackFacing)) {
+    player.parryContacts = (player.parryContacts ?? 0) + 1;
     attacker.aiState = 'hitstun';
     attacker.aiTicks = 0;
     attacker.hitstunTicks = CONFIG.enemy.legionnaire.parryStunTicks;
@@ -51,7 +54,7 @@ export function applyDamageToPlayer(
   }
 
   // 3. Guardia estándar sostenida
-  if (player.guardPhase === 'active') {
+  if (player.guardPhase === 'active' && isInGuardFront(player, attacker.x, options.attackFacing)) {
     if (options.breaksGuard) {
       // Rompe la guardia pasiva: cancela la postura, desestabiliza a Kratos y aplica daño completo
       player.guardPhase = 'none';
@@ -71,24 +74,12 @@ export function applyDamageToPlayer(
       return { hit: true, parried: false, blocked: false, guardBroken: true, damageDealt };
     }
 
-    const mitigation = CONFIG.player.damage.guardMitigationRatio;
-    const residualDamage = Math.max(1, Math.round(baseDamage * (1 - mitigation)));
-    player.hp = Math.max(0, player.hp - residualDamage);
-
     // Amortiguación de retroceso en guardia sin romper postura
     player.vx = player.facing * -30;
     attacker.vx = -attacker.facing * 40;
     attacker.attackCooldownTicks = CONFIG.enemy.legionnaire.cooldownTicks;
 
-    if (player.hp === 0) {
-      player.isDead = true;
-      player.vx = 0;
-      player.guardPhase = 'none';
-      player.guardTicks = 0;
-      player.parryActive = false;
-    }
-
-    return { hit: true, parried: false, blocked: true, damageDealt: residualDamage };
+    return { hit: true, parried: false, blocked: true, damageDealt: 0 };
   }
 
   // 4. Impacto directo a Kratos desprotegido

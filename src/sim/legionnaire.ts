@@ -24,12 +24,13 @@ export function stepLegionnaire(
   enemy: EntityState,
   player: EntityState | undefined,
   _platforms: readonly Platform[],
-  _dt: number,
+  dt: number,
   allies: readonly EntityState[] = [],
 ): void {
   if (enemy.kind !== 'legionnaire') {
     return;
   }
+  if (enemy.aiState !== 'recover') enemy.blockedSlash = undefined;
 
   // Descuento de enfriamiento de ataque
   if (enemy.attackCooldownTicks > 0) {
@@ -120,6 +121,13 @@ export function stepLegionnaire(
 
   // Estado de anticipación (windup / telegraph)
   if (enemy.aiState === 'windup') {
+    if (isBodyContact(enemy, player, dist)) {
+      enemy.aiState = 'guard';
+      enemy.aiTicks = 0;
+      enemy.vx = 0;
+      enemy.attackFacing = undefined;
+      return;
+    }
     enemy.vx = 0;
     enemy.facing = dirToPlayer;
     enemy.aiTicks += 1;
@@ -128,12 +136,20 @@ export function stepLegionnaire(
       enemy.aiState = 'slash';
       enemy.aiTicks = 0;
       enemy.attackHits = [];
+      enemy.attackFacing = enemy.facing;
     }
     return;
   }
 
-  // Estado de anticipación de ataque pesado rompeguardias (heavy_windup, ESE-04)
+  // Heavy attack telegraph.
   if (enemy.aiState === 'heavy_windup') {
+    if (isBodyContact(enemy, player, dist)) {
+      enemy.aiState = 'guard';
+      enemy.aiTicks = 0;
+      enemy.vx = 0;
+      enemy.attackFacing = undefined;
+      return;
+    }
     enemy.vx = 0;
     enemy.facing = dirToPlayer;
     enemy.aiTicks += 1;
@@ -142,6 +158,7 @@ export function stepLegionnaire(
       enemy.aiState = 'heavy_slash';
       enemy.aiTicks = 0;
       enemy.attackHits = [];
+      enemy.attackFacing = enemy.facing;
     }
     return;
   }
@@ -160,14 +177,18 @@ export function stepLegionnaire(
     // Ventana activa de impacto (ticks 2 a 5 del tajo)
     if (enemy.aiTicks >= 2 && enemy.aiTicks <= 5 && !enemy.attackHits.includes(player.id)) {
       const slashReach = CONFIG.enemy.legionnaire.slashReach;
-      const inReach =
-        (enemy.facing === 1 && dx >= 0 && dx <= slashReach) ||
-        (enemy.facing === -1 && dx <= 0 && dx >= -slashReach);
+      const attackFacing = enemy.attackFacing ?? enemy.facing;
+      const attackDx = (player.x - enemy.x) * attackFacing;
+      const inReach = attackDx >= -CONFIG.enemy.legionnaire.contactAttackOverlapPx && attackDx <= slashReach;
       const inVerticalReach = Math.abs(player.y - enemy.y) <= 32;
 
       if (inReach && inVerticalReach) {
         enemy.attackHits.push(player.id);
-        applyDamageToPlayer(player, enemy, CONFIG.enemy.legionnaire.slashDamage);
+        const impact = applyDamageToPlayer(player, enemy, CONFIG.enemy.legionnaire.slashDamage, { attackFacing });
+        if (impact.blocked) {
+          enterBlockedRecovery(enemy, player, attackFacing, 4);
+          return;
+        }
       }
     }
 
@@ -179,7 +200,7 @@ export function stepLegionnaire(
     return;
   }
 
-  // Estado de tajo pesado rompeguardias (heavy_slash, ESE-04)
+  // Heavy attack; initial legionnaires cannot break guard.
   if (enemy.aiState === 'heavy_slash') {
     enemy.aiTicks += 1;
 
@@ -193,14 +214,18 @@ export function stepLegionnaire(
     // Ventana activa de impacto (ticks 2 a 6 del tajo pesado)
     if (enemy.aiTicks >= 2 && enemy.aiTicks <= 6 && !enemy.attackHits.includes(player.id)) {
       const reach = CONFIG.enemy.legionnaire.heavyReach;
-      const inReach =
-        (enemy.facing === 1 && dx >= 0 && dx <= reach) ||
-        (enemy.facing === -1 && dx <= 0 && dx >= -reach);
+      const attackFacing = enemy.attackFacing ?? enemy.facing;
+      const attackDx = (player.x - enemy.x) * attackFacing;
+      const inReach = attackDx >= -CONFIG.enemy.legionnaire.contactAttackOverlapPx && attackDx <= reach;
       const inVerticalReach = Math.abs(player.y - enemy.y) <= 32;
 
       if (inReach && inVerticalReach) {
         enemy.attackHits.push(player.id);
-        applyDamageToPlayer(player, enemy, CONFIG.enemy.legionnaire.heavyDamage, { breaksGuard: true });
+        const impact = applyDamageToPlayer(player, enemy, CONFIG.enemy.legionnaire.heavyDamage, { attackFacing });
+        if (impact.blocked) {
+          enterBlockedRecovery(enemy, player, attackFacing, 6);
+          return;
+        }
       }
     }
 
@@ -218,6 +243,7 @@ export function stepLegionnaire(
     enemy.aiTicks += 1;
 
     if (enemy.aiTicks >= CONFIG.enemy.legionnaire.recoveryTicks) {
+      enemy.blockedSlash = undefined;
       enemy.aiState = 'approach';
       enemy.aiTicks = 0;
       enemy.attackCooldownTicks = CONFIG.enemy.legionnaire.cooldownTicks;
@@ -287,17 +313,42 @@ export function stepLegionnaire(
       enemy.vx = 0;
     } else if (enemy.attackCooldownTicks > 0 || !hasTurn(enemy, allies)) {
       enemy.vx = 0;
-    } else if (dist <= CONFIG.enemy.legionnaire.attackRange) {
+    } else if (
+      dist <= CONFIG.enemy.legionnaire.attackRange &&
+      dist >= CONFIG.enemy.legionnaire.contactGapPx
+    ) {
       // Si Kratos sostiene guardia pasiva o por alternancia de ataques, desata el ataque pesado rompeguardias (ESE-04)
       const wantsHeavy = player.guardPhase === 'active' || (enemy.attackChain % 2 === 1);
       enemy.aiState = wantsHeavy ? 'heavy_windup' : 'windup';
       enemy.aiTicks = 0;
       enemy.vx = 0;
       enemy.attackChain += 1;
+      enemy.attackFacing = undefined;
     } else {
-      enemy.vx = enemy.facing * CONFIG.enemy.legionnaire.speed;
+      const stepToContact = dt > 0
+        ? Math.max(0, dist - CONFIG.enemy.legionnaire.contactGapPx) / dt
+        : CONFIG.enemy.legionnaire.speed;
+      enemy.vx = enemy.facing * Math.min(CONFIG.enemy.legionnaire.speed, stepToContact);
     }
   }
+}
+
+function enterBlockedRecovery(enemy: EntityState, player: EntityState, direction: -1 | 1, distance: number): void {
+  enemy.aiState = 'recover';
+  enemy.aiTicks = 0;
+  enemy.vx = 0;
+  enemy.blockedSlash = true;
+  player.guardRecoilPx = direction * Math.max(distance, Math.abs(player.guardRecoilPx ?? 0));
+  player.legionnaireBlocks = (player.legionnaireBlocks ?? 0) + 1;
+}
+
+function isBodyContact(enemy: EntityState, player: EntityState, distance: number): boolean {
+  return (
+    enemy.grounded &&
+    player.grounded &&
+    distance < CONFIG.enemy.legionnaire.contactGapPx &&
+    Math.abs(enemy.y - player.y) <= 32
+  );
 }
 
 /** Starts the guard hold: a fixed beat per enemy, so a crowd does not move as one. */

@@ -1,5 +1,6 @@
 import { CONFIG } from '../config';
 import type { EntityState } from './types';
+import { isInGuardFront } from './guard';
 
 export interface HydraStepResult {
   slamImpact: boolean;
@@ -160,17 +161,9 @@ export function stepHydra(
 
             if (isInvulnerable) {
               // Evasión limpia: 0 daño
-            } else if (player.guardPhase !== 'none') {
-              // Guardia: 85% mitigación
-              const damage = Math.round(cfg.slamDamage * 0.15);
-              player.hp = Math.max(0, player.hp - damage);
-              player.hurtInvulTicks = 30;
-              player.hitstunTicks = 12;
+            } else if (player.guardPhase === 'active' && isInGuardFront(player, hydra.x)) {
+              // A blockable frontal attack does not damage Kratos.
               player.vx = -80 * player.facing;
-              result.damageDealt = damage;
-              if (player.hp === 0) {
-                player.isDead = true;
-              }
             } else {
               // Desprotegido: 25 de daño masivo
               const damage = cfg.slamDamage;
@@ -226,16 +219,8 @@ export function stepHydra(
 
             if (isAirborne || isInvulnerable) {
               // Evasión saltando o rodando
-            } else if (player.guardPhase !== 'none') {
-              const damage = Math.round(cfg.sweepDamage * 0.15);
-              player.hp = Math.max(0, player.hp - damage);
-              player.hurtInvulTicks = 30;
-              player.hitstunTicks = 12;
+            } else if (player.guardPhase === 'active' && isInGuardFront(player, hydra.x)) {
               player.vx = -80;
-              result.damageDealt = damage;
-              if (player.hp === 0) {
-                player.isDead = true;
-              }
             } else {
               const damage = cfg.sweepDamage;
               player.hp = Math.max(0, player.hp - damage);

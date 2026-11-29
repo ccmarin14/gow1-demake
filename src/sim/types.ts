@@ -133,6 +133,9 @@ export interface EntityState {
   jumpsUsed: number;
   /** Enemy-only: ids already hit by the current legionnaire slash. */
   attackHits: string[];
+  /** Facing fixed when a legionnaire commits to its current slash. */
+  attackFacing?: -1 | 1;
+  blockedSlash?: boolean;
   /** Enemy-only: hydra attack cycle (`0` = slam, `1` = sweep). */
   attackChain: number;
   /** Enemy-only: hydra HP at its last stagger. */
@@ -149,6 +152,12 @@ export interface EntityState {
   guardPhase: 'none' | 'startup' | 'active' | 'recovery';
   guardTicks: number;
   parryActive: boolean;
+  /** Successful contacts, independent of the parry input window. */
+  parryContacts?: number;
+  /** Signed guard recoil distance still to travel, in logical pixels. */
+  guardRecoilPx?: number;
+  /** Successful normal blocks against legionnaires, for presentation. */
+  legionnaireBlocks?: number;
   /** Ticks left of elastic landing impact absorption; 0 = normal presentation. */
   landingTicks: number;
   aiState:

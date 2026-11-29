@@ -196,7 +196,7 @@ export class WeaponLayer {
     this.placeBlade(this.nearBlade, middle, deg, facing);
   }
 
-  /** Las dos Espadas del Caos cruzadas al frente mientras Kratos bloquea (L1, D-50). */
+  /** Both blades raised in front of Kratos during guard. */
   private drawGuard(player: Readonly<EntityState>, frameKey: string): void {
     if (!this.nearBlade || !this.farBlade) return;
     for (const layer of this.pixelLayers()) {
@@ -208,17 +208,18 @@ export class WeaponLayer {
     const anchors = FRAME_ANCHORS[frameKey];
     const half = CONFIG.presentation.strikeArt.bladeSize.w / 2;
     const raised = player.guardPhase === 'active';
+    const forwardPx = raised ? 1 : 0;
     const place = (image: Phaser.GameObjects.Image, hand: readonly number[] | undefined, deg: number, depth: number): void => {
       const local = hand ? toSprite(hand) : { dx: 12, dy: -26 };
       const rad = (deg * Math.PI) / 180;
-      const x = player.x + facing * (local.dx + Math.cos(rad) * half);
+      const x = player.x + facing * (local.dx + Math.cos(rad) * half + forwardPx);
       const y = player.y + local.dy + Math.sin(rad) * half;
       image.setDepth(depth);
       this.placeBlade(image, [x, y], deg, facing);
     };
-    // Cruzadas: la de la mano cercana sube hacia delante y la de la lejana baja hacia delante.
-    place(this.nearBlade, anchors?.hand, raised ? -50 : -20, DEPTH_BLADE);
-    place(this.farBlade, anchors?.farHand, raised ? 50 : 20, DEPTH_BLADE - 0.001);
+    // The held blades cross just above the grips without a wide frontal X.
+    place(this.nearBlade, anchors?.hand, raised ? -67.5 : -20, DEPTH_BLADE);
+    place(this.farBlade, anchors?.farHand, raised ? -112.5 : -15, DEPTH_BLADE - 0.001);
   }
 
   private drawStrike(player: Readonly<EntityState>, strike: Readonly<StrikeSnapshot>): void {

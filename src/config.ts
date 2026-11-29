@@ -336,6 +336,10 @@ export const CONFIG = {
       patrolIdleTicks: 50,
       /** Distance at which it stops chasing and holds in guard before committing. */
       standoffRange: 72,
+      /** Minimum center spacing at body contact (feet-space; no damage or player displacement). */
+      contactGapPx: 28,
+      /** Small numerical overlap still considered part of a connected slash after contact resolution. */
+      contactAttackOverlapPx: 4,
       /** Extra distance Kratos must open before a guarding legionnaire chases again. */
       standoffSlack: 16,
       /** Guard hold before committing: `holdTicksMin` plus a per-enemy share of `holdTicksSpan`. */

@@ -24,6 +24,7 @@ const TOSS_SMEAR_FADE_TICKS = 4;
 const TOSS_TAUT_TICKS = 14;
 import { RipHalves } from './RipHalves';
 import { VfxLayer } from './VfxLayer';
+import { parryFeedbackCount } from './parryFeedback';
 import { SoundManager } from '../audio/SoundManager';
 import { isLastStab } from '../sim/grab';
 import { STRIKES } from '../sim/strike';
@@ -75,7 +76,9 @@ export class ShellScene extends Phaser.Scene {
   /** The two halves of a soldier torn in two by the Rip. */
   private ripHalves!: RipHalves;
   soundManager!: SoundManager;
-  private prevParryActive = false;
+  private prevParryContacts = 0;
+  private prevLegionnaireBlocks = 0;
+  private prevParryPlayer: object | null = null;
   private prevMagicPhase = 'none';
   /** Enemy IDs already spark-burst by the visual wave in the current cast. */
   private prevMagicHitIds: string[] = [];
@@ -253,6 +256,15 @@ export class ShellScene extends Phaser.Scene {
 
     this.playerView?.setPaused(flowState === 'paused');
     const player = this.simulation.world.peekEntity(PLAYER_ID) ?? null;
+    if (player !== this.prevParryPlayer) {
+      this.prevParryPlayer = player;
+      this.prevParryContacts = 0;
+      this.prevLegionnaireBlocks = 0;
+    }
+    const parryContact = parryFeedbackCount(player?.parryContacts ?? 0, this.prevParryContacts);
+    this.prevParryContacts = player?.parryContacts ?? 0;
+    const guardClashes = parryFeedbackCount(player?.legionnaireBlocks ?? 0, this.prevLegionnaireBlocks);
+    this.prevLegionnaireBlocks = player?.legionnaireBlocks ?? 0;
     if (player && this.playerView) {
       const isOpeningChest = this.simulation.world.peekChests().some((c) => c.state === 'opening');
       this.playerView.update(player, isOpeningChest, this.simulation.world.peekStrike());
@@ -380,8 +392,11 @@ export class ShellScene extends Phaser.Scene {
         this.prevMagicPhase = player.magicPhase;
 
         // Parry sound
-        if (player.parryActive && !this.prevParryActive) {
+        for (let i = 0; i < parryContact; i += 1) {
           this.soundManager.playParry();
+        }
+        for (let i = 0; i < guardClashes; i += 1) {
+          this.soundManager.playGuardClash();
         }
 
         // Sonidos de agarre: Whiff (E1) y Enganche (E2)
@@ -432,10 +447,9 @@ export class ShellScene extends Phaser.Scene {
     if (this.vfxLayer) {
       if (player) {
         // Detect parry trigger
-        if (player.parryActive && !this.prevParryActive) {
+        for (let i = 0; i < parryContact; i += 1) {
           this.vfxLayer.emitParryFlash(player.x + player.facing * 18, player.y - 18);
         }
-        this.prevParryActive = Boolean(player.parryActive);
 
         // Feedback visceral de impacto en los agarres clásicos de GoW 1 (○ Pummel, △ Break, □ Throw, ○ Slam)
         const grabVictim = player.grabTargetId ? this.simulation.world.peekEntity(player.grabTargetId) : undefined;

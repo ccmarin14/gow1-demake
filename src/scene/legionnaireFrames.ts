@@ -14,7 +14,7 @@ import type { EntityState } from '../sim/types';
  * - `juggle`: suspensión aérea (`legionnaire-juggle-00` subiendo con vy < 0, `legionnaire-juggle-01` cayendo).
  * - `death`: desmoronamiento cadavérico (`legionnaire-death-00..02`, el último se sostiene).
  */
-export function getLegionnaireFrameKey(enemy: Readonly<EntityState>): string {
+export function getLegionnaireFrameKey(enemy: Readonly<EntityState>, firstBlockedFrame = false): string {
   switch (enemy.aiState) {
     case 'idle':
     case 'guard':
@@ -53,6 +53,7 @@ export function getLegionnaireFrameKey(enemy: Readonly<EntityState>): string {
     }
 
     case 'recover': {
+      if (enemy.blockedSlash && (enemy.aiTicks < 3 || firstBlockedFrame)) return 'legionnaire-slash-01';
       // 3 cuadros en 16 ticks (5 ticks en 00, 5 ticks en 01, 6 ticks en 02)
       const frame = Math.min(Math.floor(enemy.aiTicks / 5), 2);
       return `legionnaire-recover-0${frame}`;

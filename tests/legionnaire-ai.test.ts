@@ -234,8 +234,8 @@ describe('legionnaire knockdown and recovery (ESE-07)', () => {
   });
 });
 
-describe('legionnaire break-guard heavy attack (ESE-04)', () => {
-  it('triggers heavy_windup with 36 ticks when player holds passive guard and breaks guard on hit', () => {
+describe('initial legionnaire heavy attack', () => {
+  it('telegraphs for 36 ticks and is blocked from the front', () => {
     assert.equal(AI.heavyWindupTicks, 36, 'heavy windup tell is 36 ticks (600 ms)');
     assert.equal(AI.heavyDamage, 18, 'heavy attack damage is 18');
 
@@ -267,11 +267,11 @@ describe('legionnaire break-guard heavy attack (ESE-04)', () => {
     stepAll([f], player);
     assert.equal(f.aiTicks, 1);
 
-    // Tick 2: ventana activa de impacto, rompe la guardia de Kratos
+    // Tick 2: the initial legionnaire's heavy attack is blockable.
     stepAll([f], player);
-    assert.equal(player.guardPhase, 'none', 'passive guard must be broken');
-    assert.ok(player.hitstunTicks > 0, 'Kratos must be staggered');
-    assert.equal(player.hp, hp0 - AI.heavyDamage, 'deals full heavy damage');
+    assert.equal(player.guardPhase, 'active');
+    assert.equal(player.hitstunTicks, 0);
+    assert.equal(player.hp, hp0);
   });
 
   it('can be deflected by a perfect Parry on tick 0, stunning the attacker', () => {

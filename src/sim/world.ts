@@ -1086,6 +1086,14 @@ export class World {
           minX: playerMinX,
           maxX: playerMaxX,
         };
+        const canJumpEdge = jumpNow && !nowRolling && !nowGuarding && !inHitstun && !nowCastingMagic && !nowGrabbing && !isOpeningChest && !nowStriking;
+        const walkStartX = player.x;
+        const recoil = player.guardRecoilPx ?? 0;
+        const recoilStep = player.guardPhase === 'active' && !inHitstun
+          ? Math.sign(recoil) * Math.min(1.5, Math.abs(recoil))
+          : 0;
+        if (recoil !== 0) player.guardRecoilPx = undefined;
+        if (recoilStep !== 0) player.vx = recoilStep / TICK_DT;
         stepHorizontal(
           player,
           this.input.includes('move-left'),
@@ -1094,7 +1102,23 @@ export class World {
           playerMovementParams,
           horizontalLocked,
         );
-        const canJumpEdge = jumpNow && !nowRolling && !nowGuarding && !inHitstun && !nowCastingMagic && !nowGrabbing && !isOpeningChest && !nowStriking;
+        if ((recoilStep !== 0 || (!horizontalLocked && !canJumpEdge)) && player.grounded && this.targetPhysics) {
+          const gap = CONFIG.enemy.legionnaire.contactGapPx;
+          const walkEndX = player.x;
+          for (const target of this.targets) {
+            if (hasLegionnaireBodyContact(target, player)) {
+              player.x = limitContactAdvance(walkStartX, player.x, target.x, gap);
+            }
+          }
+          if (player.x !== walkEndX) player.vx = 0;
+        }
+        if (recoilStep !== 0) {
+          player.vx = 0;
+          const remaining = recoil - recoilStep;
+          if (remaining !== 0 && Math.abs(player.x - walkStartX - recoilStep) < 1e-6) {
+            player.guardRecoilPx = remaining;
+          }
+        }
         const wantsDown = this.input.includes('move-down');
         // An air strike sets how fast Kratos falls for its next tick (hang time, a drop).
         // Between air lashes (the combo grace window) he keeps floating too.
@@ -1245,7 +1269,16 @@ export class World {
         }
 
         if (target.kind !== 'hydra') {
-          target.x += target.vx * TICK_DT;
+          const nextX = target.x + target.vx * TICK_DT;
+          target.x = player
+            ? limitLegionnaireMotionAtPlayer(
+                target,
+                player,
+                nextX,
+                CONFIG.enemy.legionnaire.contactGapPx,
+              )
+            : nextX;
+          if (target.x !== nextX) target.vx = 0;
           // Si el enemigo fue arponeado hacia Kratos (Orion's Harpoon), frena su tracción frente a Kratos para estrellarse a sus pies
           if (
             player &&
@@ -1511,6 +1544,34 @@ export class World {
       checksum: checksumOf(payload),
     };
   }
+}
+
+function limitLegionnaireMotionAtPlayer(
+  enemy: EntityState,
+  player: EntityState,
+  nextX: number,
+  gap: number,
+): number {
+  return hasLegionnaireBodyContact(enemy, player)
+    ? limitContactAdvance(enemy.x, nextX, player.x, gap)
+    : nextX;
+}
+
+function hasLegionnaireBodyContact(enemy: EntityState, player: EntityState): boolean {
+  return enemy.kind === 'legionnaire' && enemy.grounded && player.grounded &&
+    !enemy.isDead && !player.isDead && player.grabPhase === 'none' &&
+    player.magicPhase === 'none' && Math.abs(enemy.y - player.y) <= 32 &&
+    !['death', 'juggle', 'knockdown', 'get_up', 'grabbed', 'hitstun'].includes(enemy.aiState);
+}
+
+/** Clip only the mover's advance. An existing overlap can be exited, not deepened. */
+function limitContactAdvance(startX: number, nextX: number, otherX: number, gap: number): number {
+  const side = Math.sign(startX - otherX);
+  const distance = Math.abs(startX - otherX);
+  const limit = Math.min(distance, gap);
+  return side !== 0 && (nextX - otherX) * side < limit
+    ? otherX + side * limit
+    : nextX;
 }
 
 /** Ticks a direction must be held before a combo link turns toward it. */

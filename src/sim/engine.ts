@@ -7,6 +7,10 @@ export class Simulation {
   readonly world = new World();
 
   private accumulatorMicros = 0;
+  private parrySlowMicros = 0;
+  private parrySlowPlayer: object | undefined;
+  private slowInputs: GameAction[][] = [];
+  private lastSlowInput: GameAction[] = [];
   private recording: InputTrace | null = null;
   /**
    * Actions read in frames that ran no tick (a frame shorter than a tick):
@@ -17,7 +21,14 @@ export class Simulation {
 
   fixedStep(actions: readonly GameAction[] = []): void {
     const canonical = sortActions(actions);
+    const player = this.world.peekEntity('player');
+    const contacts = player?.parryContacts ?? 0;
     this.world.step(canonical);
+    if (player && player === this.world.peekEntity('player') && (player.parryContacts ?? 0) > contacts) {
+      this.parrySlowMicros = 500_000;
+      this.parrySlowPlayer = player;
+      this.lastSlowInput = [...canonical];
+    }
     if (this.recording) {
       this.recording.push({ frame: this.world.frame, actions: canonical });
     }
@@ -27,15 +38,39 @@ export class Simulation {
     if (!Number.isFinite(deltaMs) || deltaMs <= 0) {
       return 0;
     }
-    this.accumulatorMicros += Math.round(deltaMs * 1000);
+    if (this.parrySlowPlayer && this.parrySlowPlayer !== this.world.peekEntity('player')) {
+      this.parrySlowMicros = 0;
+      this.parrySlowPlayer = undefined;
+      this.slowInputs = [];
+      this.lastSlowInput = [];
+      this.carried = [];
+    }
+    const elapsed = Math.round(deltaMs * 1000);
+    const slowed = Math.min(elapsed, this.parrySlowMicros);
+    this.parrySlowMicros -= slowed;
+    this.accumulatorMicros += elapsed - slowed + Math.round(slowed / 4);
+    if (slowed > 0 || this.slowInputs.length > 0) {
+      const current = sortActions(actions);
+      if (current.join('|') !== this.lastSlowInput.join('|')) {
+        this.slowInputs.push([...current]);
+        this.lastSlowInput = [...current];
+      }
+    }
     const first = this.carried.length > 0 ? [...new Set([...this.carried, ...actions])] : actions;
     let ticks = 0;
     while (
       this.accumulatorMicros >= CONFIG.sim.tickMicros &&
       ticks < CONFIG.sim.maxCatchUpTicks
     ) {
-      this.fixedStep(ticks === 0 ? first : actions);
+      const before = this.parrySlowMicros;
+      this.fixedStep(this.slowInputs.shift() ?? (ticks === 0 ? first : actions));
       this.accumulatorMicros -= CONFIG.sim.tickMicros;
+      if (this.parrySlowMicros > before) {
+        const remaining = Math.max(0, this.accumulatorMicros);
+        const remainingSlow = Math.min(remaining, this.parrySlowMicros);
+        this.accumulatorMicros -= remainingSlow - Math.round(remainingSlow / 4);
+        this.parrySlowMicros -= remainingSlow;
+      }
       ticks += 1;
     }
     this.carried = ticks === 0 ? first : [];
@@ -77,6 +112,10 @@ export class Simulation {
 
   resetClock(): void {
     this.accumulatorMicros = 0;
+    this.parrySlowMicros = 0;
+    this.parrySlowPlayer = undefined;
+    this.slowInputs = [];
+    this.lastSlowInput = [];
     this.carried = [];
   }
 }

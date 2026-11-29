@@ -224,18 +224,17 @@ export function stepArrows(
         }
 
         // Desvío perfecto (Parry)
-        if (player.guardPhase === 'active' && player.parryActive) {
+        const frontal = arrow.vx * player.facing <= 0;
+        if (player.guardPhase === 'active' && player.parryActive && frontal) {
+          player.parryContacts = (player.parryContacts ?? 0) + 1;
           arrow.reflected = true;
           arrow.vx = -arrow.vx * CONFIG.enemy.archer.parryReflectSpeedMult;
           arrow.x += arrow.vx * dt; // Paso inmediato en la nueva dirección
           continue;
         }
 
-        // Guardia activa estándar (mitigación del 85%)
-        if (player.guardPhase === 'active') {
-          const mitigation = CONFIG.player.damage.guardMitigationRatio;
-          const residualDamage = Math.max(1, Math.round(CONFIG.enemy.archer.arrowDamage * (1 - mitigation)));
-          player.hp = Math.max(0, player.hp - residualDamage);
+        // A frontal arrow is stopped by sustained guard without damage.
+        if (player.guardPhase === 'active' && frontal) {
           player.vx = player.facing * -20;
           arrow.active = false;
 

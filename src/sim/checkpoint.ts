@@ -90,6 +90,7 @@ export function respawnAtCheckpoint(
   player.guardPhase = 'none';
   player.guardTicks = 0;
   player.parryActive = false;
+  player.guardRecoilPx = undefined;
   player.rollTicks = 0;
   player.invulTicks = 0;
   player.magicPhase = 'none';

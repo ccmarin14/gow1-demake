@@ -180,6 +180,27 @@ export class SoundManager {
     }
   }
 
+  playGuardClash(): void {
+    this.recordSound('guardClash');
+    if (!this.ctx || !this.sfxGain || this.muted) return;
+
+    try {
+      const now = this.ctx.currentTime;
+      for (const [frequency, volume] of [[710, 0.16], [1510, 0.08]]) {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = frequency;
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      }
+    } catch {}
+  }
+
   playParry(): void {
     this.recordSound('parry');
     if (!this.ctx || !this.sfxGain || this.muted) return;

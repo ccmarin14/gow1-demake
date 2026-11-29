@@ -1,6 +1,12 @@
 import { CONFIG } from '../config';
 import type { EntityState } from './types';
 
+/** Whether a world-space attacker is in front of the player. */
+export function isInGuardFront(player: EntityState, attackerX: number, attackFacing?: -1 | 1): boolean {
+  if (attackFacing !== undefined) return attackFacing === -player.facing;
+  return (attackerX - player.x) * player.facing >= 0;
+}
+
 export function startGuard(entity: EntityState): void {
   if (entity.guardPhase !== 'none' || !entity.grounded) {
     return;
