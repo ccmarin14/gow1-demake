@@ -63,6 +63,14 @@ Antes de dar el diseño por definitivo, probar el alcance de `L1`, `L2` y `R1`, 
   - **Separación de capas:** el sprite del personaje contiene únicamente su anatomía y vestimenta. Las Espadas del Caos y la sombra de contacto se dibujan en capas separadas del motor (`WeaponLayer` y sombra en escena) para no duplicar armas ni arrastrar la sombra durante el salto.
   - **Trabajo incremental:** cada cuadro nuevo se dibuja completo en ASCII, se rasteriza y se presenta ampliado junto al cuadro base para aprobación visual antes de pasar al cuadro siguiente.
 
+### Espadas del Caos: posición y brillo (D-60)
+
+- **Atacar y quedarse quieto:** al terminar el golpe, Kratos conserva las espadas en las manos, sin envainarlas por el solo hecho de que terminó el ataque.
+- **Correr sin atacar o rodar:** las espadas vuelven a la espalda. El proyecto no tiene una marcha separada de la carrera (D-32).
+- **Brillo:** el filo brilla al empuñarlas. En la espalda se lee como metal apagado, sin brillo incandescente. El brillo del filo no es una estela ni un destello de impacto.
+
+Es el comportamiento objetivo, aún no implementado. La referencia es la observación del usuario sobre *God of War* de PS2, no una medición fotograma a fotograma.
+
 ## 4. Esencia de *God of War*: brechas y plan
 
 Revisión inicial (2026-10-29) contra el primer *God of War*, puesta al día el 2026-11-17. Cada brecha es un trabajo independiente; el reparto y el estado vivo están en el backlog de `docs/estado.md` §3.
