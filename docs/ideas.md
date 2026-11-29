@@ -17,9 +17,9 @@ Ideas, notas y referencias de diseño para etapas futuras del desarrollo.
 
 ### G-02 · Calibración de la altura del salto
 - **Respaldo:** observación de la Usuario. Medición: Agente.
-- **Medición (`src/config.ts`, `PLAYER.vertical`):** con `jumpSpeed` de 380 y `gravity` de 1000, el salto simple sube unos 72 px y el doble salto suma otros 72 aproximadamente, unos 144 px en total. Es más de la mitad de los 270 px de alto de la pantalla, y unas 2,6 veces el lienzo de Kratos (56 px).
+- **Medición original:** con ambos impulsos a 380 px/s y gravedad de 1.000 px/s², se estimaban 72 px para el salto simple y 144 px para el doble.
 - **Meta:** bajar la altura del salto para que haya espacio de pisos y techos transitables en pantalla.
-- **Pendiente:** el salto está fijado por D-32 y cubierto por pruebas. Si la Usuario lo decide, pasa a decisión e historia.
+- **Estado:** el ajuste se sigue como BL-54 en [`estado.md`](estado.md), con 291,2 px/s en el primer impulso y 273 px/s en el segundo.
 
 ### G-03 · Cuerdas: balanceo y penalización por caída
 - **Respaldo:** Original [2] (balanceo). Caídas: Usuario.

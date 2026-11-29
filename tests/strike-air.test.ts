@@ -356,14 +356,17 @@ describe('square air strikes (manual: "Ataque horizontal")', () => {
   });
 
   it('hangs: during an air square Kratos moves much more slowly than in a plain jump, and its settle keeps hanging (gravity 0.6)', () => {
-    const plain = playingWorld();
-    plain.step(['jump']);
-    hold(plain, 9, []);
+    const fallingWorld = () => {
+      const world = playingWorld();
+      const kratos = world.peekEntity('player')!;
+      Object.assign(kratos, { y: kratos.y - 60, vy: 220, grounded: false });
+      return world;
+    };
+    const plain = fallingWorld();
+    hold(plain, 10, []);
     const plainSpeed = Math.abs(player(plain.snapshot()).vy);
 
-    const hanging = playingWorld();
-    hanging.step(['jump']);
-    hanging.step([]);
+    const hanging = fallingWorld();
     hanging.step(['light-attack']);
     let fastest = 0;
     for (let i = 0; i < 9; i += 1) {
@@ -513,11 +516,11 @@ describe('air strikes from Ascension', () => {
   it('pressing triangle while falling within minAirHeavyAltitudePx buffers the attack and executes ground triangle on landing', () => {
     const world = playingWorld();
     world.step(['jump']);
-    // Wait until Kratos is falling and altitude < 32 px
+    // Press close enough to the ground to land within the attack buffer.
     for (let i = 0; i < 60; i += 1) {
       world.step([]);
       const p = player(world.snapshot());
-      if (p.vy >= 0 && (262 - p.y) < 32 && !p.grounded) break;
+      if (p.vy >= 0 && (262 - p.y) < 16 && !p.grounded) break;
     }
     const pBefore = player(world.snapshot());
     assert.ok(!pBefore.grounded, 'still in the air');
@@ -568,6 +571,8 @@ describe('air strikes from Ascension', () => {
 
   it('pressing triangle while falling above minAirHeavyAltitudePx starts airTriangle immediately', () => {
     const world = playingWorld();
+    world.step(['jump']);
+    hold(world, 14, []);
     world.step(['jump']);
     // Wait until Kratos is at peak / falling but still high (altitude >= 32 px)
     for (let i = 0; i < 60; i += 1) {

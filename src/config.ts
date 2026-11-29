@@ -68,7 +68,8 @@ air: {
 },
 vertical: {
   gravity: 1000,
-  jumpSpeed: 380,
+  jumpSpeed: 291.2,
+  airJumpSpeed: 273,
   maxFallSpeed: 560,
   coyoteMs: 80,
   jumpBufferMs: 100,
@@ -537,8 +538,8 @@ export const CONFIG = {
       platforms: [
         { x1: 0, x2: 1440, yTop: 262 },
         { x1: 200, x2: 290, yTop: 226 },
-        { x1: 1040, x2: 1180, yTop: 200 },
-        { x1: 1100, x2: 1240, yTop: 138 },
+        { x1: 1040, x2: 1180, yTop: 224 },
+        { x1: 1100, x2: 1240, yTop: 186 },
         { x1: 1310, x2: 1440, yTop: 218 },
       ],
     },

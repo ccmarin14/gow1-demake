@@ -154,13 +154,12 @@ describe('a quick tap is not lost', () => {
 });
 
 describe('hanging in the air', () => {
-  /** Height lost over `ticks` ticks, starting a fall at the apex with or without an air strike. */
+  /** Height lost over `ticks` ticks during a fast fall, with or without an air strike. */
   function dropOver(ticks: number, strikeButton: GameAction | null): number {
     const world = playingWorld();
-    world.step(['jump']);
-    // Let him fall for a while so he is moving fast downward.
-    for (let i = 0; i < 60 && player(world.snapshot()).vy < 220; i += 1) world.step([]);
-    assert.ok(!player(world.snapshot()).grounded && player(world.snapshot()).vy >= 220, 'falling fast');
+    Object.assign(world.peekEntity('player')!, {
+      y: CONFIG.map.level1.groundY - 60, vy: 220, grounded: false,
+    });
     const y0 = player(world.snapshot()).y;
     if (strikeButton) world.step([strikeButton]);
     else world.step([]);
@@ -195,9 +194,11 @@ describe('hanging in the air', () => {
 
 describe('the three air lashes', () => {
   for (const spacing of [8, 12, 16, 20]) {
-    it(`reach the third lash tapping square every ${spacing} ticks`, () => {
+    it(`reach the third lash after a double jump tapping square every ${spacing} ticks`, () => {
       const world = playingWorld();
       inTheAir(world);
+      world.step(['jump']);
+      hold(world, 8, []);
       const seen = new Set<string>();
       for (let i = 0; i < 120 && !player(world.snapshot()).grounded; i += 1) {
         world.step(i % spacing === 0 ? ['light-attack'] : []);
