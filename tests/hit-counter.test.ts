@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { CONFIG } from '../src/config';
+import type { EntityState } from '../src/sim/types';
 import { World, orbMultiplierForImpactCount } from '../src/sim/world';
 
 describe('impact and orb multiplier chain', () => {
@@ -28,6 +29,41 @@ describe('impact and orb multiplier chain', () => {
     assert.equal(orbMultiplierForImpactCount(49), 3);
     assert.equal(orbMultiplierForImpactCount(50), 4);
   });
+
+  for (const { previousHits, multiplier } of [
+    { previousHits: 0, multiplier: 1 },
+    { previousHits: 9, multiplier: 2 },
+    { previousHits: 24, multiplier: 3 },
+    { previousHits: 49, multiplier: 4 },
+  ]) {
+    it(`drops and credits ×${multiplier} red orbs when the killing blow reaches that tier`, () => {
+      const world = new World();
+      world.loadScenario('legionnaire');
+      const enemy = world.peekTargets().find((entity) => entity.kind === 'legionnaire') as EntityState;
+      assert.ok(enemy, 'fixture contains the starting legionnaire');
+      enemy.hp = 1;
+      // Seed only the earlier combo; the last impact, death and collection run through World.step.
+      world['registerImpacts'](previousHits);
+
+      const { dropPerLegionnaire, redOrbValue } = CONFIG.economy.orbs;
+      world.step(['light-attack']);
+      for (let i = 0; i < 30 && world.snapshot().orbs.length === 0; i += 1) {
+        world.step([]);
+      }
+
+      assert.equal(world.getCombatStats().impactCount, previousHits + 1);
+      assert.equal(world.getCombatStats().orbMultiplier, multiplier);
+      const orbs = world.snapshot().orbs;
+      assert.equal(orbs.filter((orb) => orb.type === 'red').length, dropPerLegionnaire.red * multiplier);
+      assert.equal(orbs.filter((orb) => orb.type === 'green').length, dropPerLegionnaire.green);
+      assert.equal(orbs.filter((orb) => orb.type === 'blue').length, dropPerLegionnaire.blue);
+      assert.equal(new Set(orbs.map((orb) => orb.id)).size, orbs.length);
+
+      for (let i = 0; i < 60; i += 1) world.step([]);
+      assert.equal(world.getCombatStats().redOrbs, dropPerLegionnaire.red * multiplier * redOrbValue);
+      assert.equal(world.getCombatStats().totalKills, 1, 'death is awarded only once');
+    });
+  }
 
   it('resets the chain after two seconds without another impact', () => {
     const world = new World();

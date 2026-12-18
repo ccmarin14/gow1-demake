@@ -1219,7 +1219,7 @@ export class World {
             this.spawnOrbs(
               target.x,
               target.y - 18,
-              CONFIG.economy.orbs.dropPerLegionnaire.red,
+              CONFIG.economy.orbs.dropPerLegionnaire.red * orbMultiplierForImpactCount(this.impactCount),
               CONFIG.economy.orbs.dropPerLegionnaire.green,
               CONFIG.economy.orbs.dropPerLegionnaire.blue,
             );
