@@ -453,15 +453,16 @@ describe('air triangle (manual: "Ataque vertical")', () => {
       ['coil', 'loop1a', 'loop1b', 'loop2', 'dive', 'swing', 'raise', 'land'],
     );
     const near = (t: number) => bladeAt(AIR_TRIANGLE, 'near', t, poseAnchors);
-    assert.ok(near(7).pos[0] <= -12 && near(7).pos[1] >= -30, 'coil: back and low');
-    assert.ok(near(13).pos[0] <= -15 && near(13).behindBody, 'up behind the back');
-    assert.ok(near(16).pos[1] <= -66, 'over the head');
-    assert.ok(near(22).pos[0] >= 25 && !near(22).behindBody, 'down the front');
-    assert.ok(near(26).pos[1] >= 0, 'under the body');
-    assert.ok(near(30).chainOut, 'swing recalls directly towards hands');
-    assert.equal(near(34).chainOut, false, 'raise holds blades in hands as he drops');
-    assert.equal(near(40).chainOut, false, 'land keeps blades in hands upon impact');
-    // Hangs through the circle (about 0.4 s), then drops at more than the plain gravity.
+    assert.ok(near(5).pos[0] <= -12 && near(5).pos[1] >= -30, 'coil: back and low');
+    assert.ok(near(9).pos[0] <= -15 && near(9).behindBody, 'up behind the back');
+    assert.ok(near(12).pos[1] <= -66, 'over the head');
+    assert.ok(near(16).pos[0] >= 25 && !near(16).behindBody, 'down the front');
+    assert.ok(near(20).pos[1] >= 0, 'under the body');
+    assert.ok(near(24).chainOut, 'swing recalls directly towards hands');
+    assert.equal(near(28).chainOut, false, 'raise holds blades in hands as he drops');
+    assert.equal(near(34).chainOut, false, 'land keeps blades in hands upon impact');
+    // Keep the same arc with a shorter lead-in, then drop at more than plain gravity.
+    assert.equal(AIR_TRIANGLE.phases.slice(0, 4).reduce((sum, phase) => sum + phase.ticks, 0), 17);
     const gravity = (id: string): number => AIR_TRIANGLE.phases.find((p) => p.id === id)!.gravity ?? 1;
     assert.ok(['coil', 'loop1a', 'loop1b', 'loop2'].every((id) => gravity(id) <= 0.25), 'hangs in the loop');
     assert.ok(['dive', 'swing', 'raise'].every((id) => gravity(id) > 1.5), 'drops hard');

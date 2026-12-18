@@ -394,11 +394,52 @@ describe('launcher: seamless recall from lift', () => {
     assert.equal(player(world.snapshot()).grounded, true, 'Kratos remained grounded');
   });
 
-  it('long-duration triangle branches immediately into Ascension at the end of lift without pausing in the air', () => {
-    const world = playingWorld();
+  it('holding triangle follows a launched legionnaire without waiting at the end of the lift', () => {
+    const world = new World();
+    world.loadScenario('legionnaire');
     world.step(['heavy-attack']);
-    // Hold 10 ticks for draw/load + 23 ticks for carry, sweep, lift
-    hold(world, 10 + 23, ['heavy-attack']);
-    assert.equal(world.snapshot().strike?.id, 'ascension', 'branches into Ascension immediately after lift');
+    let followed = false;
+    for (let i = 0; i < 60; i += 1) {
+      world.step(['heavy-attack']);
+      if (world.snapshot().strike?.id === 'ascension') {
+        followed = true;
+        break;
+      }
+    }
+    assert.ok(followed, 'the launcher hit and sent the legionnaire into juggle');
   });
+
+  it('holding triangle through a missed launcher never starts Ascension', () => {
+    const world = playingWorld();
+    let launched = false;
+    for (let i = 0; i < 90; i += 1) {
+      world.step(['heavy-attack']);
+      const snap = world.snapshot();
+      launched ||= snap.strike?.id === 'launcher';
+      assert.notEqual(snap.strike?.id, 'ascension');
+      assert.equal(player(snap).grounded, true);
+    }
+    assert.ok(launched, 'the charged attack still plays the normal launcher');
+  });
+});
+
+describe('defense during the ground triangle recovery', () => {
+  for (const action of ['guard', 'dodge-back'] as const) {
+    it(`remembers one ${action} tap just before recovery`, () => {
+      const world = playingWorld();
+      const def = STRIKES.triangle;
+      const cancel = def.cancel!;
+      const firstRecoveryTick = def.phases.slice(0, def.phases.findIndex(p => p.id === cancel.from))
+        .reduce((n, p) => n + p.ticks, 0) + cancel.fromTick;
+      world.step(['heavy-attack']);
+      while ((world.snapshot().strike?.tick ?? 0) < firstRecoveryTick - 4) world.step([]);
+      world.step([action]);
+      assert.equal(world.snapshot().strike?.id, 'triangle', 'does not cancel early');
+      for (let i = 0; i < 5 && world.snapshot().strike; i++) world.step([]);
+      const state = world.snapshot();
+      assert.equal(state.strike, undefined);
+      const hero = player(state);
+      assert.notEqual(action === 'guard' ? hero.guardPhase : hero.rollPhase, 'none');
+    });
+  }
 });

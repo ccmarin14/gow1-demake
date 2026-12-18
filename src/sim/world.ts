@@ -58,6 +58,8 @@ export class World {
   private input: GameAction[] = [];
   private jumpHeld = false;
   private dodgeHeld = new Set<GameAction>();
+  private guardHeld = false;
+  private recoveryDefense: { strike: StrikeState; action: GameAction } | null = null;
   private magicHeld = false;
   private grabHeld = false;
   private lightAttackHeld = false;
@@ -456,6 +458,8 @@ export class World {
     this.grabHeld = false;
     this.lightAttackHeld = false;
     this.heavyAttackHeld = false;
+    this.guardHeld = false;
+    this.recoveryDefense = null;
     this.heavyHeldTicks = 0;
     this.strikeImpactNotice = null;
     this.groundFires = [];
@@ -614,6 +618,17 @@ export class World {
     this.dodgeHeld = new Set(dodgeActions);
 
     const wantsGuard = this.input.includes('guard');
+    const guardEdge = wantsGuard && !this.guardHeld;
+    this.guardHeld = wantsGuard;
+    if (this.recoveryDefense?.strike !== this.strike) this.recoveryDefense = null;
+    if (this.strike && (dodgePressed || guardEdge)) {
+      const def = STRIKES[this.strike.id];
+      const tick = this.strike.tick;
+      // Remember a single tap just before recovery, not during startup or the active strike.
+      if (!def.air && !strikeCancellable(def, tick) && strikeCancellable(def, tick + CONFIG.combat.feel.recoveryDefenseBufferTicks)) {
+        this.recoveryDefense = { strike: this.strike, action: dodgePressed ?? 'guard' };
+      }
+    }
     const wantsGrab = this.input.includes('grab');
     const grabEdge = wantsGrab && !this.grabHeld;
     this.grabHeld = wantsGrab;
@@ -740,9 +755,20 @@ export class World {
         if (this.strike && STRIKES[this.strike.id].air && player.grounded && (lightAttackEdge || heavyAttackPress || this.landingAttackBuffer)) {
           this.strike = null;
         }
-        if (this.strike && strikeCancellable(STRIKES[this.strike.id], this.strike.tick) && (wantsGuard || jumpEdge)) {
-          this.strike = null;
+        let recoveryAction: GameAction | undefined;
+        if (this.strike && strikeCancellable(STRIKES[this.strike.id], this.strike.tick)) {
+          if (player.grounded && !inHitstun && !isOpeningChest && !jumpEdge) {
+            recoveryAction = dodgePressed
+              ?? (this.recoveryDefense?.strike === this.strike ? this.recoveryDefense.action : undefined);
+          }
+          if (recoveryAction || wantsGuard || jumpEdge) {
+            this.strike = null;
+            this.recoveryDefense = null;
+            if (recoveryAction) this.comboGrace = null;
+          }
         }
+        const queuedDodge = recoveryAction && recoveryAction !== 'guard' ? recoveryAction : dodgePressed;
+        const wantsRecoverGuard = wantsGuard || recoveryAction === 'guard';
         // A jump pressed during a ground strike waits for it to end instead of being lost.
         if (this.strike && jumpEdge) {
           this.jumpQueuedTicks = CONFIG.combat.feel.jumpQueueTicks;
@@ -864,7 +890,7 @@ export class World {
         // window opens (from the strike's pose, not from the guard).
         let startedNow = false;
         let bufferedNow = false;
-        const free = player.grounded && !rolling && !guarding && !nowCastingMagic && !nowGrabbing && !inHitstun && !isOpeningChest;
+        const free = !recoveryAction && player.grounded && !rolling && !guarding && !nowCastingMagic && !nowGrabbing && !inHitstun && !isOpeningChest;
         // In the air, square starts the air square and triangle the air triangle.
         const airFree = !player.grounded && !rolling && !guarding && !nowCastingMagic && !nowGrabbing && !inHitstun && !isOpeningChest;
         // A press just after a strike ended still carries the combo on, from
@@ -932,7 +958,11 @@ export class World {
             startedNow = true;
           } else {
             // Triangle held through its windup branches (Ascension), unless Circle was already queued for Harpoon.
-            const branched = this.strike.queuedGrab ? null : branchStrike(this.strike, player, this.heavyHeldTicks);
+            // A held launcher only follows a target it actually put in the air.
+            const missedLaunch = this.strike.id === 'launcher' && !this.targets.some(
+              (target) => !target.isDead && target.aiState === 'juggle' && this.strike?.hits.includes(target.id),
+            );
+            const branched = this.strike.queuedGrab || missedLaunch ? null : branchStrike(this.strike, player, this.heavyHeldTicks);
             if (branched) {
               this.strike = branched;
               startedNow = true;
@@ -992,22 +1022,22 @@ export class World {
         }
 
         // Dodge cancels guard immediately
-        if (guarding && dodgeEdge && player.grounded && !inHitstun && !nowStriking) {
+        if (guarding && queuedDodge && player.grounded && !inHitstun && !nowStriking) {
           player.guardPhase = 'none';
           player.guardTicks = 0;
           player.parryActive = false;
         }
 
         // Dodge: only on ground, consume action on new flank (edge), uninterruptible while active
-        if (!rolling && !nowCastingMagic && !nowGrabbing && !isOpeningChest && !nowStriking && dodgeEdge && player.grounded && !inHitstun) {
+        if (!rolling && !nowCastingMagic && !nowGrabbing && !isOpeningChest && !nowStriking && queuedDodge && player.grounded && !inHitstun) {
           const wantsLeft = this.input.includes('move-left');
           const wantsRight = this.input.includes('move-right');
-          const rollDirection = dodgePressed === 'dodge-forward' ? player.facing
-            : dodgePressed === 'dodge-back' ? -player.facing
-              : dodgePressed === 'dodge-left' ? -1
-                : dodgePressed === 'dodge-right' ? 1
+          const rollDirection = queuedDodge === 'dodge-forward' ? player.facing
+            : queuedDodge === 'dodge-back' ? -player.facing
+              : queuedDodge === 'dodge-left' ? -1
+                : queuedDodge === 'dodge-right' ? 1
                   : wantsLeft === wantsRight ? 0 : wantsRight ? 1 : -1;
-          startRoll(player, rollDirection as -1 | 0 | 1);
+          startRoll(player, rollDirection as -1 | 0 | 1, queuedDodge === 'dodge-back');
         }
         stepRoll(player);
         const nowRolling = isRolling(player);
@@ -1033,10 +1063,10 @@ export class World {
         }
 
         // Guard: only on ground, not rolling, not casting, not in hitstun, not opening chest
-        if (!nowRolling && !nowCastingMagic && !nowGrabbing && !isOpeningChest && !nowStriking && wantsGuard && player.grounded && player.guardPhase === 'none' && !inHitstun) {
+        if (!nowRolling && !nowCastingMagic && !nowGrabbing && !isOpeningChest && !nowStriking && wantsRecoverGuard && player.grounded && player.guardPhase === 'none' && !inHitstun) {
           startGuard(player);
         }
-        stepGuard(player, wantsGuard && !nowRolling && !nowCastingMagic && !nowGrabbing && !inHitstun && !isOpeningChest && !nowStriking);
+        stepGuard(player, wantsRecoverGuard && !nowRolling && !nowCastingMagic && !nowGrabbing && !inHitstun && !isOpeningChest && !nowStriking);
         const nowGuarding = isGuarding(player);
 
         // Decelerate knockback during hitstun

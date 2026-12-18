@@ -151,6 +151,8 @@ export interface GroundFireLinger {
   damage: number;
   hitstunTicks: number;
   liftVy: number;
+  /** Optional horizontal impulse away from Kratos (px/s). */
+  pushVx?: number;
 }
 
 /** An effect showing on a tick, with how many ticks it has shown (`age`, 0 on its first). */
@@ -875,6 +877,7 @@ const PLUME_GROWTH = { carry: { widthPx: 4 }, top: { widthPx: 6 }, over: { width
  */
 const PLUME: StrikeDef = {
   id: 'plume',
+  heavy: true,
   hand: 'near',
   heldBlade: { from: 'previous', ticks: 9, sagPx: 5 },
   phases: [
@@ -947,7 +950,7 @@ const PLUME: StrikeDef = {
     },
   },
   hitRadiusPx: 3.5,
-  damage: 20,
+  damage: 13,
   hitstunTicks: 20,
   hitstopTicks: 6,
   trailSamplesPerTick: 6,
@@ -1003,8 +1006,8 @@ const SPIRIT: StrikeDef = {
     {
       id: 'slam', ticks: 20, advancePx: 0, pose: 'plume-e', centerX: CX['plume-e'],
       effects: [
-        { kind: 'groundFire', from: 12, to: 98, heightPx: 5, ticks: 30, linger: { damage: 16, hitstunTicks: 22, liftVy: -280 } },
-        { kind: 'dust', at: [12, 98] },
+        { kind: 'groundFire', from: 12, to: 112, heightPx: 5, ticks: 30, linger: { damage: 16, hitstunTicks: 22, liftVy: -280, pushVx: 140 } },
+        { kind: 'dust', at: [12, 112] },
         { kind: 'flash', x: 78, ticks: 3, radiusPx: 10 },
         { kind: 'flash', x: 58, ticks: 3, radiusPx: 8 },
         { kind: 'flash', x: 38, ticks: 3, radiusPx: 7 },
@@ -1067,7 +1070,7 @@ const SPIRIT: StrikeDef = {
   hitstopTicks: 12,
   trailSamplesPerTick: 6,
   trailFadeWidthPx: 4,
-  impact: { phase: 'slam', from: 12, to: 98, heightPx: 25 },
+  impact: { phase: 'slam', from: 12, to: 112, heightPx: 25 },
   cancel: { from: 'recall', fromTick: 8 },
 };
 
@@ -1341,10 +1344,10 @@ const AIR_TRIANGLE: StrikeDef = {
   heldBlade: { from: 'previous', ticks: 9, sagPx: 5 },
   air: true,
   phases: [
-    { id: 'coil', ticks: 8, advancePx: 0, pose: 'airtri-a', centerX: CX['airtri-a'], gravity: 0.25 },
-    { id: 'loop1a', ticks: 4, advancePx: 0, pose: 'airtri-m1', centerX: CX['airtri-m1'], gravity: 0.15 },
-    { id: 'loop1b', ticks: 6, advancePx: 0, pose: 'airtri-b', centerX: CX['airtri-b'], gravity: 0.15 },
-    { id: 'loop2', ticks: 5, advancePx: 2, pose: 'airtri-c', centerX: CX['airtri-c'], gravity: 0.25 },
+    { id: 'coil', ticks: 6, advancePx: 0, pose: 'airtri-a', centerX: CX['airtri-a'], gravity: 0.25 },
+    { id: 'loop1a', ticks: 3, advancePx: 0, pose: 'airtri-m1', centerX: CX['airtri-m1'], gravity: 0.15 },
+    { id: 'loop1b', ticks: 4, advancePx: 0, pose: 'airtri-b', centerX: CX['airtri-b'], gravity: 0.15 },
+    { id: 'loop2', ticks: 4, advancePx: 2, pose: 'airtri-c', centerX: CX['airtri-c'], gravity: 0.25 },
     { id: 'dive', ticks: 5, advancePx: 1, pose: 'airtri-d', centerX: CX['airtri-d'], gravity: 1.8 },
     { id: 'swing', ticks: 4, advancePx: 0, pose: 'airtri-m1', centerX: CX['airtri-m1'], gravity: 2.2, until: { event: 'grounded', minTicks: 0 } },
     { id: 'raise', ticks: 6, advancePx: 0, pose: 'air-01', centerX: CX['air-01'], gravity: 2.2, until: { event: 'grounded', minTicks: 0 } },
@@ -2102,6 +2105,7 @@ export function stepGroundFires(
       const killed = damageEnemy(target, fire.damage, fire.hitstunTicks);
       if (!killed && lift && (target.kind === 'legionnaire' || target.kind === 'archer')) {
         target.vy = fire.liftVy;
+        if (fire.pushVx !== undefined) target.vx = fire.pushVx;
         target.grounded = false;
         target.aiState = 'juggle';
         target.aiTicks = 0;
@@ -2279,6 +2283,7 @@ export function stepStrike(
         damage: effect.linger.damage,
         hitstunTicks: effect.linger.hitstunTicks,
         liftVy: effect.linger.liftVy,
+        ...(effect.linger.pushVx === undefined ? {} : { pushVx: state.facing * effect.linger.pushVx }),
         hits: [],
       });
     }

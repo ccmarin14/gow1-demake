@@ -151,11 +151,15 @@ it('does not cancel a telegraph for x overlap outside vertical contact reach', (
   for (let i = 0; i < 150 && enemy.aiState !== 'windup'; i++) world.step([]);
   assert.equal(enemy.aiState, 'windup');
   world.step(['jump', 'move-right']);
-  for (let i = 0; i < 5; i++) world.step(['move-right']);
+  let elapsed = 1;
+  while (enemy.y - player.y <= 32 && elapsed < 11) {
+    world.step(['move-right']);
+    elapsed++;
+  }
   assert.ok(enemy.y - player.y > 32);
   assert.ok(Math.abs(enemy.x - player.x) < CONFIG.enemy.legionnaire.contactGapPx);
   assert.equal(enemy.aiState, 'windup');
-  assert.equal(enemy.aiTicks, 6);
+  assert.equal(enemy.aiTicks, elapsed);
 });
 
 it('does not start a new windup while the wall prevents body separation', () => {

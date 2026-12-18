@@ -89,6 +89,8 @@ export interface GroundFireState {
   damage: number;
   hitstunTicks: number;
   liftVy: number;
+  /** Signed horizontal impulse in world coordinates. */
+  pushVx?: number;
   hits: string[];
 }
 

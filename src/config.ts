@@ -68,7 +68,7 @@ air: {
 },
 vertical: {
   gravity: 1000,
-  jumpSpeed: 380,
+  jumpSpeed: 350,
   maxFallSpeed: 560,
   coyoteMs: 80,
   jumpBufferMs: 100,
@@ -399,6 +399,7 @@ export const CONFIG = {
       comboTurnMinTicks: 4,
       comboGraceTicks: 16,
       jumpQueueTicks: 10,
+      recoveryDefenseBufferTicks: 6,
       hoverStrikes: ['air1', 'air2', 'air3', 'airTriangle'] as const,
       hoverVyMin: -140,
       hoverVyMax: 40,

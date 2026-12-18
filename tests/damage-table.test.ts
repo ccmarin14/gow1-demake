@@ -36,7 +36,7 @@ const TABLE: Record<string, number> = {
   square6: 40,
   triangle: 20,
   launcher: 10,
-  plume: 40,
+  plume: 26,
   spirit: 64,
   air1: 10,
   air2: 10,
@@ -87,8 +87,11 @@ describe('hits to kill', () => {
     assert.ok(first5 + TABLE.square6 >= legionnaire);
   });
 
-  it('squares 1 and 2 plus Plume kill a legionnaire exactly, before its fire burns', () => {
-    assert.equal(sum(['square1', 'square2', 'plume']), legionnaire);
+  it('squares 1 and 2 plus Plume need a follow-up even after the fire', () => {
+    const direct = sum(['square1', 'square2', 'plume']);
+    assert.equal(legionnaire - direct, 14);
+    assert.equal(legionnaire - (direct + FIRE.plume), 4);
+    assert.equal(STRIKES.plume.heavy, true, 'Plume keeps its heavy hit feedback');
   });
 
   it('squares 1 to 5 plus Spirit kill a legionnaire and a full square combo does not reach the hydra', () => {

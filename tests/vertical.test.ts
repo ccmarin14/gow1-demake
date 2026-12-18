@@ -58,6 +58,14 @@ describe('jump', () => {
     assert.equal(kratos.jumpsUsed, 0, 'landing restores the jumps');
   });
 
+  it('keeps the opening platforms reachable with a smaller grounded jump', () => {
+    const kratos = body();
+    const platform: Platform = { x1: 0, x2: 100, yTop: GROUND - 50 };
+    const top = run(kratos, 90, [FLOOR, platform], [1]);
+    assert.ok(GROUND - top >= 50 && GROUND - top <= 63);
+    assert.equal(kratos.y, platform.yTop);
+  });
+
   it('allows exactly one air jump after a ground jump', () => {
     const kratos = body();
     run(kratos, 20, [FLOOR], [1, 15]);

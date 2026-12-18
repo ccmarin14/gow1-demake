@@ -32,6 +32,29 @@ import { ANCHORS, feet, poseAnchors, dist, pathLength } from './helpers/anchors'
 const PLUME = STRIKES.plume;
 const TRIANGLE = STRIKES.triangle;
 
+it('Plume controls a healthy legionnaire but does not kill it after two light hits, even with fire', () => {
+  const world = new World();
+  world.loadScenario('legionnaire');
+  const sequence = (id: string, tick: number): void => {
+    for (let i = 0; i < 100; i++) {
+      const strike = world.snapshot().strike;
+      if (strike?.id === id && strike.tick >= tick) return;
+      world.step([]);
+    }
+    assert.fail(`did not reach ${id} tick ${tick}`);
+  };
+  world.step(['light-attack']);
+  sequence('square1', 20);
+  world.step(['light-attack']);
+  sequence('square2', 11);
+  world.step(['heavy-attack']);
+  sequence('plume', strikeImpactTick(PLUME));
+  assert.equal(world.peekTargets()[0].hp, 14);
+  for (let i = 0; i < 60; i++) world.step([]);
+  assert.equal(world.peekTargets()[0].hp, 4);
+  assert.equal(world.peekTargets()[0].isDead, false);
+});
+
 const close = (a: readonly number[], b: readonly number[]): boolean => dist(a as Vec2, b as Vec2) < 1e-3;
 const PALETTE = CONFIG.presentation.strikeArt.trail;
 
@@ -421,11 +444,34 @@ describe('Spirit of Hercules (5 squares + triangle) data and execution', () => {
     const fire = slam.effects.find((e) => e.kind === 'groundFire');
     assert.ok(fire && fire.kind === 'groundFire');
     assert.equal(fire.from, 12);
-    assert.equal(fire.to, 98);
+    assert.equal(fire.to, 112);
+    assert.equal(fire.linger?.pushVx, 140);
     assert.equal(fire.heightPx, 5);
     const shake = slam.effects.find((e) => e.kind === 'shake');
     assert.ok(shake && shake.kind === 'shake');
     assert.equal(shake.px, 6);
+  });
+
+  it('pushes a surviving target on the outer fire edge in either direction, once', () => {
+    for (const facing of [-1, 1] as const) {
+      const world = new World();
+      world.loadScenario('legionnaire');
+      const initial = world.snapshot().entities;
+      const kratos = { ...initial.find(e => e.kind === 'player')!, x: 240, facing };
+      const enemy = { ...initial.find(e => e.kind === 'legionnaire')!, x: 240, hp: 100, vx: 0 };
+      const strike = startStrike(kratos, 'spirit');
+      let fire: GroundFireState | undefined;
+      for (let i = 0; i < strikeLength(SPIRIT) && !fire; i++) {
+        fire = stepStrike(strike, kratos, [], 0, 480).fires?.[0];
+      }
+      assert.ok(fire);
+      enemy.x = facing === 1 ? fire.x1 - 1 : fire.x0 + 1;
+      enemy.y = fire.y;
+      assert.equal(stepGroundFires([fire], [enemy], true).hits.length, 1);
+      assert.equal(enemy.vx, facing * 140);
+      assert.equal(enemy.hp, 84);
+      assert.equal(stepGroundFires([fire], [enemy], true).hits.length, 0);
+    }
   });
 
   it('chains from square 5 into spirit when triangle is pressed in its chain window', () => {
