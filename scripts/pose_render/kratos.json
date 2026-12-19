@@ -54,7 +54,14 @@
     "bottom_radius": 0.2,
     "top_radius": 0.17,
     "depth": 0.24,
-    "drop": 0.1
+    "drop": 0.1,
+    "strips": 12,
+    "strip_width": 0.085,
+    "strip_length": 0.34,
+    "strip_tones": [
+      0.6,
+      0.8
+    ]
   },
   "materials": [
     [
@@ -75,7 +82,7 @@
     ]
   ],
   "marks": {
-    "note": "Original red cracks rising from the chest up the neck to the jaw.",
+    "note": "Original red cracks rising from the chest up the neck to the jaw; they stay below the eye.",
     "width": 0.013,
     "lines": [
       [
@@ -129,7 +136,7 @@
         ]
       ],
       {
-        "width": 0.024,
+        "width": 0.02,
         "points": [
           [
             -0.02,
@@ -137,19 +144,11 @@
           ],
           [
             -0.03,
-            1.58
+            1.57
           ],
           [
             0.01,
-            1.62
-          ],
-          [
-            0.0,
-            1.66
-          ],
-          [
-            0.03,
-            1.7
+            1.6
           ]
         ]
       },

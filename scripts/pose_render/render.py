@@ -182,6 +182,28 @@ if skirt:
     cone.modifiers.new("armature", "ARMATURE").object = armature
     cone.modifiers.new("solidify", "SOLIDIFY").thickness = 0.01
     cone.data.materials.append(body.data.materials[slots[("leather", "near")]])
+    # Pteruges: leather strips hanging from the belt over the skirt, a gap between each
+    # so the hem reads as a fringe. Strips on the far half use the far material.
+    strips = skirt.get("strips", 0)
+    for i in range(strips):
+        angle = 2 * math.pi * i / strips
+        radius = skirt["bottom_radius"] + 0.012
+        bpy.ops.mesh.primitive_cube_add(size=1.0)
+        strip = bpy.context.active_object
+        strip.scale = (skirt["strip_width"], 0.012, skirt["strip_length"])
+        strip.location = (
+            pelvis.x + radius * math.cos(angle),
+            pelvis.y + radius * math.sin(angle),
+            pelvis.z - skirt["drop"] - skirt["strip_length"] / 2 + skirt["depth"] / 2,
+        )
+        strip.rotation_euler = (0, 0, angle + math.pi / 2)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        group = strip.vertex_groups.new(name="pelvis")
+        group.add([v.index for v in strip.data.vertices], 1.0, "REPLACE")
+        strip.modifiers.new("armature", "ARMATURE").object = armature
+        side = "far" if math.cos(angle) > 0.2 else "near"
+        tone = skirt.get("strip_tones", [0.4, 0.6])[i % 2]
+        strip.data.materials.append(toon_material(f"strip_{i}", dict(MATERIALS)["leather"], dict(SIDES)[side], tone))
 
 # Props (a shield, a sword, a helmet) glued to a bone, for characters whose
 # gear the mannequin lacks. Each is {"shape": "disc"|"box"|"sphere"|"cone", "bone", optional "tone" (0.2..0.8, fixed),
