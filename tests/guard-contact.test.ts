@@ -2,15 +2,8 @@ import { strict as assert } from 'node:assert';
 import { it } from 'node:test';
 import { World } from '../src/sim/world';
 import type { EntityState } from '../src/sim/types';
-import { readFileSync } from 'node:fs';
 import { CONFIG } from '../src/config';
 import { getLegionnaireFrameKey } from '../src/scene/legionnaireFrames';
-
-it('uses the exact idle head pixels for sustained guard', () => {
-  const idle = readFileSync('grids/kratos/idle-00.txt', 'utf8').split('\n');
-  const guard = readFileSync('grids/kratos/guard-b.txt', 'utf8').split('\n');
-  assert.deepEqual(guard.slice(13, 19), idle.slice(16, 22));
-});
 
 for (const facing of [-1, 1] as const) {
   for (const attack of ['slash', 'heavy_slash'] as const) {

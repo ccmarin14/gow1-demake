@@ -134,6 +134,36 @@ for poly in body.data.polygons:
     kinds = [material_of(b) for b in bones]
     poly.material_index = slots[(max(set(kinds), key=kinds.count), "far" if far else "near")]
 
+# Red marks painted on the skin (`cfg["marks"]`): polylines in the camera plane of the
+# rest pose, (u, z) in meters, u = horizontal across the picture. A camera-facing skin
+# polygon whose centre falls within `width` of a line turns to the `mark` material, so
+# the mark follows the skin through every pose.
+marks = cfg.get("marks")
+if marks:
+    view_yaw = math.radians(cfg["camera_yaw_deg"])
+    to_cam = Vector((-math.cos(view_yaw), -math.sin(view_yaw), 0))
+    across = Vector((-math.sin(view_yaw), math.cos(view_yaw), 0))
+
+    def near_line(u: float, z: float) -> bool:
+        for line in marks["lines"]:
+            # A line is a point list, or {"points", "width"} to override the width.
+            width = line.get("width", marks["width"]) if isinstance(line, dict) else marks["width"]
+            points = line["points"] if isinstance(line, dict) else line
+            for (u0, z0), (u1, z1) in zip(points, points[1:]):
+                du, dz = u1 - u0, z1 - z0
+                t = max(0.0, min(1.0, ((u - u0) * du + (z - z0) * dz) / (du * du + dz * dz)))
+                if math.hypot(u - u0 - t * du, z - z0 - t * dz) <= width:
+                    return True
+        return False
+
+    skin = {slots[("skin", "near")], slots[("skin", "far")]}
+    for poly in body.data.polygons:
+        if poly.material_index in skin and poly.normal.dot(to_cam) > 0.1:
+            centre = body.matrix_world @ poly.center
+            if near_line(centre.dot(across), centre.z):
+                side = "near" if poly.material_index == slots[("skin", "near")] else "far"
+                poly.material_index = slots[("mark", side)]
+
 scene = bpy.context.scene
 skirt = cfg.get("skirt")
 if skirt:

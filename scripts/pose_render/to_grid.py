@@ -25,7 +25,7 @@ import sys
 from PIL import Image
 
 SCALE = 8
-MATERIALS = {0.25: "skin", 0.5: "leather", 0.75: "foot"}
+MATERIALS = {0.25: "skin", 0.5: "leather", 0.75: "foot", 1.0: "mark"}
 TONES = [0.2, 0.4, 0.6, 0.8]
 # Palette roles per (material, side), indexed by tone from dark to lit.
 ROLES = {
@@ -35,6 +35,8 @@ ROLES = {
     ("foot", "far"): "ddbm",
     ("leather", "near"): "ottl",
     ("leather", "far"): "tttl",
+    ("mark", "near"): "lrrr",
+    ("mark", "far"): "llrr",
 }
 NEIGHBORS = ((1, 0), (-1, 0), (0, 1), (0, -1))
 

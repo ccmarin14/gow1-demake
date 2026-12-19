@@ -65,6 +65,7 @@ def main() -> int:
     parser.add_argument("--blender", default=str(Path.home() / ".local" / "bin" / "blender"))
     parser.add_argument("--jobs", type=int, default=4, help="frames rendered at once (each in its own directory)")
     parser.add_argument("--only", default="", help="comma-separated frame names: re-render just those and merge them into the existing anchors")
+    parser.add_argument("--write", action="store_true", help="rewrite each grid from its render (the render is the final sprite) instead of checking it")
     args = parser.parse_args()
 
     TMP_ROOT.mkdir(parents=True, exist_ok=True)
@@ -94,7 +95,10 @@ def main() -> int:
     for name, recipe in recipes.items():
         png, bones_path = rendered[name]
         rows, shift = reduce_render(str(png), GROUND_ROW if recipe["ground"] else None)
-        current = (ROOT / "grids" / "kratos" / f"{name}.txt").read_text(encoding="utf-8").splitlines()
+        grid_path = ROOT / "grids" / "kratos" / f"{name}.txt"
+        if args.write:
+            grid_path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        current = grid_path.read_text(encoding="utf-8").splitlines()
         if rows != current:
             mismatches.append(name)
             continue
