@@ -211,8 +211,8 @@ export interface EntityState {
   grabBufferTicks?: number;
   /** Side (1 right, -1 left) the spin of the Toss lets the soldier go on; Kratos' `facing` turns with the soldier. */
   grabTossSide?: 1 | -1;
-  /** True in the recovery that ends a Toss: unlike the other recoveries, a press cuts it short. */
-  grabTossRecovery?: boolean;
+  /** True in the recovery that ends a Toss or a Rip: unlike the other recoveries, a press cuts it short. */
+  grabOpenRecovery?: boolean;
   /** Ticks since Kratos arrived at the victim in the lunge (the soldier is lifted over the next few ticks). */
   grabLiftTicks?: number;
   /** Remaining ticks of the enemy's break-free push after a grab expires. */

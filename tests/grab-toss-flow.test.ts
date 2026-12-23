@@ -5,8 +5,8 @@ import { PLAYER_ID } from '../src/sim/types';
 import type { EntityState, GameAction } from '../src/sim/types';
 import { World } from '../src/sim/world';
 
-// Flow of the Toss (user: more fluid circle attacks): the way in (no teleport, the choice waits for the hand) and the
-// way out (control comes back shortly after the release and an early press is kept). The hitstop stays on here.
+// Flow of the Toss and the Rip (user: more fluid circle attacks): the way in (no teleport, the choice waits for the
+// hand) and the way out (control comes back shortly after the blow and an early press is kept). The hitstop stays on.
 
 const grab = CONFIG.player.grab;
 const CANCEL_TICK = grab.toss.releaseTick + grab.toss.cancelTicks;
@@ -177,16 +177,154 @@ describe('the way out of the Toss', () => {
   });
 });
 
-describe('the other circle endings keep their timing', () => {
-  it('the Rip still ignores a press made after the tear', () => {
-    const { world, p } = setup();
-    world.step(['grab']);
-    until(world, () => p.grabPhase === 'hold' && p.grabTicks >= 4);
-    world.step(['heavy-attack']);
-    until(world, () => p.grabPhase === 'break' && p.grabTicks >= grab.ripTick + grab.toss.cancelTicks);
+/** Grabs, chooses △ and advances to `phase: tick` of the grab. */
+function ripUntil(phase: EntityState['grabPhase'], tick: number): ReturnType<typeof setup> {
+  const s = setup();
+  s.world.step(['grab']);
+  until(s.world, () => s.p.grabPhase === 'hold' && s.p.grabTicks >= 4);
+  s.world.step(['heavy-attack']);
+  until(s.world, () => s.p.grabPhase === phase && s.p.grabTicks >= tick);
+  return s;
+}
+
+describe('the way out of the Rip', () => {
+  const RIP_CANCEL_TICK = grab.ripTick + grab.ripCancelTicks;
+
+  for (const { action, name, happened } of outcomes) {
+    it(`${name} once the cancel window opens`, () => {
+      const { world, p } = ripUntil('break', RIP_CANCEL_TICK);
+      world.step([action]);
+      assert.ok(happened(world, p));
+    });
+
+    it(`${name} on the first free tick, and not before, when pressed just after the tear`, () => {
+      const { world, p } = ripUntil('break', grab.ripTick + 1);
+      world.step([action]);
+      while (p.grabTicks < RIP_CANCEL_TICK) {
+        assert.equal(p.grabPhase, 'break', 'the tear keeps its weight');
+        assert.equal(world.snapshot().strike ?? null, null);
+        assert.equal(p.rollPhase, 'none');
+        assert.ok(p.grounded);
+        world.step([]);
+      }
+      assert.equal(p.grabPhase, 'break');
+      world.step([]);
+      assert.ok(happened(world, p));
+    });
+
+    it(`${name} in the recovery that ends the Rip`, () => {
+      const { world, p } = ripUntil('recovery', 2);
+      world.step([action]);
+      assert.ok(happened(world, p));
+    });
+  }
+
+  it('a press made while the tear freezes the world is kept', () => {
+    const { world, p } = ripUntil('break', grab.ripTick);
+    assert.ok(grab.hitstop.rip > 1);
     world.step(['light-attack']);
-    assert.equal(p.grabPhase, 'break');
-    until(world, () => p.grabPhase === 'recovery' && p.grabTicks >= 2);
+    assert.equal(p.grabTicks, grab.ripTick, 'frozen');
+    until(world, () => p.grabPhase !== 'break', 60);
+    assert.equal(world.snapshot().strike?.id, 'square1');
+  });
+
+  it('the last press wins: a roll after a □ rolls', () => {
+    const { world, p } = ripUntil('break', grab.ripTick + 1);
+    world.step(['light-attack']);
+    world.step(['dodge']);
+    until(world, () => p.grabPhase !== 'break', 60);
+    assert.notEqual(p.rollPhase, 'none');
+    assert.equal(world.snapshot().strike ?? null, null);
+  });
+
+  it('△ mashed before the tear does not turn into an attack, nor does a button held since the choice', () => {
+    const mashed = ripUntil('break', 4);
+    mashed.world.step(['heavy-attack']);
+    until(mashed.world, () => mashed.p.grabPhase === 'break' && mashed.p.grabTicks > RIP_CANCEL_TICK + 2);
+    assert.equal(mashed.world.snapshot().strike ?? null, null);
+
+    const held = ripUntil('break', 1);
+    for (let i = 0; i < 200 && held.p.grabTicks <= RIP_CANCEL_TICK + 2; i += 1) held.world.step(['heavy-attack']);
+    assert.ok(held.p.grabTicks > RIP_CANCEL_TICK + 2);
+    assert.equal(held.p.grabPhase, 'break');
+  });
+
+  it('with no press the Rip lasts what it lasted; cut short, the kill and what it pays are the same', () => {
+    const run = (press: GameAction | null) => {
+      const s = setup();
+      const { world, p, victim } = s;
+      const orbsBefore = p.redOrbs ?? 0;
+      world.step(['grab']);
+      until(world, () => p.grabPhase === 'hold' && p.grabTicks >= 4);
+      world.step(['heavy-attack']);
+      const dropped = new Set<string>();
+      let free = -1;
+      let grabTicks = 0;
+      for (let i = 0; i < 140; i += 1) {
+        const cut = press !== null && p.grabPhase === 'break' && p.grabTicks === RIP_CANCEL_TICK;
+        const before = `${p.grabPhase}${p.grabTicks}`;
+        world.step(cut ? [press] : []);
+        for (const orb of world.snapshot().orbs) dropped.add(orb.id);
+        if (free < 0 && `${p.grabPhase}${p.grabTicks}` !== before) grabTicks += 1;
+        if (free < 0 && p.grabPhase === 'none') free = grabTicks;
+      }
+      return {
+        free,
+        outcome: {
+          kills: world.getCombatStats().totalKills,
+          dropped: dropped.size,
+          ripped: victim.ripped,
+          dead: victim.isDead,
+          hp: victim.hp,
+          place: [victim.x, victim.y],
+          earnedAtLeast: (p.redOrbs ?? 0) - orbsBefore >= grab.orbs.rip,
+        },
+      };
+    };
+    const quiet = run(null);
+    assert.equal(quiet.free, grab.breakTicks + grab.recoveryTicks - 1, 'ticks from the choice, the frozen ones apart');
+    assert.equal(quiet.outcome.kills, 1);
+    assert.equal(quiet.outcome.ripped, true);
+    assert.ok(quiet.outcome.dropped > 0);
+    assert.ok(quiet.outcome.earnedAtLeast);
+    for (const action of ['light-attack', 'dodge-back', 'jump'] as const) {
+      const cut = run(action);
+      assert.equal(cut.free, RIP_CANCEL_TICK, action);
+      assert.deepEqual(cut.outcome, quiet.outcome, action);
+    }
+  });
+});
+
+describe('the other circle endings keep their timing', () => {
+  it('a press does not cut the recovery after the killing stab', () => {
+    const { world, p, victim } = setup();
+    world.step(['grab']);
+    let tap = false;
+    until(
+      world,
+      () => {
+        tap = !tap;
+        world.step(tap && p.grabPhase !== 'none' ? ['grab'] : []);
+        return p.grabPhase === 'recovery';
+      },
+      400,
+    );
+    assert.equal(victim.isDead, true);
+    world.step([]);
+    world.step(['light-attack']);
+    assert.equal(p.grabPhase, 'recovery');
+  });
+
+  it('a press does not cut the recovery after the soldier wrenches free, also when the last grab was a Rip', () => {
+    const { world, p } = ripUntil('recovery', 2);
+    world.step(['jump']);
+    until(world, () => p.grounded);
+    const other = world.spawnEnemy('legionnaire', p.x + p.facing * 28);
+    other.y = p.y;
+    world.step(['grab']);
+    assert.equal(p.grabPhase, 'hold');
+    until(world, () => p.grabPhase === 'recovery');
+    world.step([]);
     world.step(['light-attack']);
     assert.equal(p.grabPhase, 'recovery');
   });

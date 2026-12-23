@@ -17,7 +17,7 @@ import { isGuarding, startGuard, stepGuard } from './guard';
 import { stepLegionnaire } from './legionnaire';
 import { stepHydra } from './hydra';
 import { canStartMagic, isCastingMagic, stepMagic } from './magic';
-import { bufferGrabInput, bufferTossExit, isGrabbing, isLastStab, leaveToss, startGrab, stepGrab, tossSide } from './grab';
+import { bufferGrabExit, bufferGrabInput, isGrabbing, isLastStab, leaveGrab, startGrab, stepGrab, tossSide } from './grab';
 import { tossCircle } from './tossSpin';
 import { damageEnemy } from './damage';
 import { STRIKES, branchStrike, chainStrike, holdForNextBlow, stepGroundFires, strikeChainTicks, strikeGravityAt, queueChain, startStrike, stepStrike, strikeCancellable, strikeEvadable, strikeLength, strikePhaseAt, type HeldDirection, type StrikeImpactNotice, type StrikeState } from './strike';
@@ -702,7 +702,7 @@ export class World {
       const frozenPlayer = this.entities.find((entity) => entity.id === PLAYER_ID);
       if (frozenPlayer) {
         bufferGrabInput(frozenPlayer, pressedNow);
-        bufferTossExit(frozenPlayer, pressedNow);
+        bufferGrabExit(frozenPlayer, pressedNow);
       }
       if (this.strike && lightAttackEdge) {
         queueChain(this.strike, steadyDirection);
@@ -779,16 +779,16 @@ export class World {
         const inHitstun = player.hitstunTicks > 0;
         const isOpeningChest = this.chests.some((c) => c.state === 'opening');
 
-        // The follow-through of the Toss gives control back early: the action pressed (now or since the whip) runs on
-        // this same tick as if it had just been pressed.
-        bufferTossExit(player, pressedNow);
-        const tossExit = inHitstun ? null : leaveToss(player, pressedNow);
-        if (tossExit) {
-          lightAttackEdge = tossExit === 'light-attack';
-          heavyAttackPress = tossExit === 'heavy-attack';
-          grabEdge = tossExit === 'grab';
-          jumpEdge = tossExit === 'jump';
-          dodgePressed = tossExit.startsWith('dodge') ? tossExit : undefined;
+        // The follow-through of the Toss and of the Rip gives control back early: the action pressed (now or since the
+        // blow) runs on this same tick as if it had just been pressed.
+        bufferGrabExit(player, pressedNow);
+        const grabExit = inHitstun ? null : leaveGrab(player, pressedNow);
+        if (grabExit) {
+          lightAttackEdge = grabExit === 'light-attack';
+          heavyAttackPress = grabExit === 'heavy-attack';
+          grabEdge = grabExit === 'grab';
+          jumpEdge = grabExit === 'jump';
+          dodgePressed = grabExit.startsWith('dodge') ? grabExit : undefined;
           dodgeEdge = dodgePressed !== undefined;
         }
 

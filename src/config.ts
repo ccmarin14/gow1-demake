@@ -186,6 +186,11 @@ grab: {
   ripStretchTicks: 10,
   /** Follow-through: Kratos stays low with his hands apart after the tear and rises in the last `ripRiseTicks`. */
   ripRiseTicks: 8,
+  /**
+   * Ticks after the tear from which □, △, ○, a dodge or a jump cut the follow-through short, like `toss.cancelTicks`
+   * (it used to lock Kratos for ~31 ticks and drop every press). A press made from the tear on is kept until then.
+   */
+  ripCancelTicks: 12,
   /** Ticks recovering from the slam animation (~130 ms). */
   recoveryTicks: 8,
   /** Direct damage dealt to the victim on ground slam (○ / K / L). */

@@ -12,8 +12,8 @@ export interface GrabStepResult {
 /** Kratos stands over the fallen victim, who lies on the floor in front of him. */
 const FOLLOW_UPS: readonly GameAction[] = ['light-attack', 'heavy-attack', 'grab'];
 
-/** What cuts the follow-through of the Toss short. When several are pressed on one tick, the first of the list wins. */
-const TOSS_EXITS: readonly GameAction[] = [
+/** What cuts the follow-through of the Toss or the Rip short. When several are pressed on one tick, the first of the list wins. */
+const GRAB_EXITS: readonly GameAction[] = [
   'dodge',
   'dodge-forward',
   'dodge-back',
@@ -45,34 +45,42 @@ export function bufferGrabInput(player: EntityState, inputActions: readonly Game
 }
 
 /**
- * Remembers the last action pressed from the whip of the Toss on, until its follow-through can be cut short
- * (`leaveToss`). Presses made before the whip are the player mashing the choice, not the next move. Called by the
- * world also while the hitstop freezes the tick.
+ * Ticks of the current ending from which a press is kept (the whip of the Toss, the tear of the Rip) and from which it
+ * cuts the follow-through short; null in every other phase. Earlier presses are the player mashing the choice.
  */
-export function bufferTossExit(player: EntityState, inputActions: readonly GameAction[]): void {
-  const { releaseTick, snapTicks } = CONFIG.player.grab.toss;
-  if (player.grabPhase !== 'throw' || player.grabTicks < releaseTick - snapTicks) return;
-  const pressed = TOSS_EXITS.find((action) => inputActions.includes(action));
+function exitWindow(player: Readonly<EntityState>): { keepFrom: number; openFrom: number } | null {
+  const { toss, ripTick, ripCancelTicks } = CONFIG.player.grab;
+  if (player.grabPhase === 'throw') return { keepFrom: toss.releaseTick - toss.snapTicks, openFrom: toss.releaseTick + toss.cancelTicks };
+  if (player.grabPhase === 'break') return { keepFrom: ripTick, openFrom: ripTick + ripCancelTicks };
+  return null;
+}
+
+/**
+ * Remembers the last action pressed since the blow of the Toss or the Rip, until its follow-through can be cut short
+ * (`leaveGrab`). Called by the world also while the hitstop freezes the tick.
+ */
+export function bufferGrabExit(player: EntityState, inputActions: readonly GameAction[]): void {
+  const window = exitWindow(player);
+  if (!window || player.grabTicks < window.keepFrom) return;
+  const pressed = GRAB_EXITS.find((action) => inputActions.includes(action));
   if (pressed) player.grabBuffer = pressed;
 }
 
 /**
- * Ends the Toss early when the player pressed something and the throw has already had its weight (`cancelTicks` after
- * the release, or its recovery). Returns the action to run on this same tick, or null when the Toss goes on.
+ * Ends the Toss or the Rip early when the player pressed something and the blow has already had its weight (its cancel
+ * window, or the recovery after it). Returns the action to run on this same tick, or null when the grab goes on.
  */
-export function leaveToss(player: EntityState, inputActions: readonly GameAction[]): GameAction | null {
-  const { releaseTick, cancelTicks } = CONFIG.player.grab.toss;
-  const open =
-    (player.grabPhase === 'throw' && player.grabTicks >= releaseTick + cancelTicks) ||
-    (player.grabPhase === 'recovery' && player.grabTossRecovery === true);
+export function leaveGrab(player: EntityState, inputActions: readonly GameAction[]): GameAction | null {
+  const window = exitWindow(player);
+  const open = window ? player.grabTicks >= window.openFrom : player.grabPhase === 'recovery' && player.grabOpenRecovery === true;
   if (!open) return null;
-  const action = TOSS_EXITS.find((candidate) => inputActions.includes(candidate)) ?? player.grabBuffer ?? null;
+  const action = GRAB_EXITS.find((candidate) => inputActions.includes(candidate)) ?? player.grabBuffer ?? null;
   if (!action) return null;
   player.grabPhase = 'none';
   player.grabTicks = 0;
   player.grabTargetId = null;
   player.grabBuffer = null;
-  player.grabTossRecovery = false;
+  player.grabOpenRecovery = false;
   return action;
 }
 
@@ -168,7 +176,7 @@ export function startGrab(player: EntityState, targets: readonly EntityState[]):
   }
 
   player.grabBuffer = null;
-  player.grabTossRecovery = false;
+  player.grabOpenRecovery = false;
 
   const cfg = CONFIG.player.grab;
   let closestTarget: EntityState | null = null;
@@ -798,7 +806,7 @@ export function stepGrab(
         player.grabTicks = 0;
         return result;
       }
-      player.grabTossRecovery = player.grabPhase === 'throw';
+      player.grabOpenRecovery = player.grabPhase !== 'slam';
       player.grabPhase = 'recovery';
       player.grabTicks = 0;
       player.grabTargetId = null;
