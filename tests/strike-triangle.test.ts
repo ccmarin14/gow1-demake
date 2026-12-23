@@ -290,14 +290,14 @@ describe('triangle in the world', () => {
     assert.equal(world.snapshot().strike?.facing, -1);
   });
 
-  it('can be cut short by guarding or jumping from recall tick 2, not before', () => {
+  it('can be cut short by guarding or jumping, before it hits and in its recall', () => {
     // recall starts at tick 36 (4 + 5 + 3 + 6 + 3 + 5 + 6 + 4 = 36). Recall tick 2 is tick 38.
     const cancelTick = 38;
     const early = playingWorld();
     early.step(['heavy-attack']);
-    hold(early, cancelTick - 1, []);
+    hold(early, 3, []);
     early.step(['guard']);
-    assert.equal(early.snapshot().strike?.id, 'triangle', 'guard before recall tick 2 does nothing');
+    assert.equal(early.snapshot().strike, undefined, 'guard cuts the windup');
 
     const guard = playingWorld();
     guard.step(['heavy-attack']);

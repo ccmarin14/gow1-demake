@@ -83,18 +83,12 @@ describe('jumping around strikes', () => {
     });
   });
 
-  it('a jump pressed during a ground strike waits for it to end instead of being lost', () => {
+  it('a jump pressed during a basic ground strike cuts it and jumps at once', () => {
     const world = playingWorld();
     world.step(['light-attack']);
     hold(world, 4, []);
     world.step(['jump']);
-    assert.equal(player(world.snapshot()).grounded, true, 'not jumping yet');
-    let jumped = false;
-    for (let i = 0; i < 80 && !jumped; i += 1) {
-      world.step([]);
-      jumped = !player(world.snapshot()).grounded;
-    }
-    assert.ok(jumped, 'jumped once the strike ended');
+    assert.equal(player(world.snapshot()).grounded, false);
     assert.equal(world.snapshot().strike, undefined);
   });
 });

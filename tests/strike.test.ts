@@ -104,11 +104,8 @@ describe('square-1 strike in the world', () => {
     const world = playingWorld();
     const start = player(world.snapshot());
     world.step(['light-attack']);
-    // Holding back, jumping and rolling do nothing while the strike runs.
-    hold(world, 10, ['move-left']);
-    world.step(['move-left', 'jump']);
-    world.step(['move-left', 'dodge']);
-    hold(world, 21, ['move-left']);
+    // Holding back does nothing while the strike runs (evading and jumping cut it: strike-exits.test.ts).
+    hold(world, 33, ['move-left']);
     const end = player(world.snapshot());
     assert.equal(world.snapshot().strike?.tick, 33);
     assert.equal(end.facing, 1);

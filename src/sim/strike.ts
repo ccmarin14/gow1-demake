@@ -214,6 +214,8 @@ export interface BladeTrack {
    * hit it once each. No hits when absent.
    */
   active?: HitWindow | readonly HitWindow[];
+  /** The taut chain cuts too: a body between Kratos and the blade is hit (a cut that starts far out). */
+  chainHits?: boolean;
   /**
    * Track parameters where the trail breaks: once the blade passes one, the
    * trail behind it is dropped and a fresh one starts (e.g. at the low point
@@ -291,8 +293,13 @@ export interface StrikeDef {
    * the triangle's windup doubles as Ascension's hold threshold.
    */
   branch?: { atEndOf: string; ifHeld: 'heavy-attack'; into?: StrikeId };
-  /** From tick `fromTick` of phase `from` on, guarding or jumping cuts the strike short. */
+  /** From tick `fromTick` of phase `from` on, a defensive action or a grab cuts the strike short. */
   cancel?: { from: string; fromTick: number };
+  /**
+   * A basic blow: evading, jumping, guarding or magic cuts it on any tick, before it hits too (GoW lets almost all
+   * of them be cancelled so). Finishers commit until their `cancel` window.
+   */
+  basic?: boolean;
 }
 
 export interface StrikeImpact {
@@ -326,6 +333,7 @@ const CX: Readonly<Record<string, number>> = {
  */
 const SQUARE1: StrikeDef = {
   id: 'square1',
+  basic: true,
   hand: 'near',
   heldBlade: { from: 'back' },
   phases: [
@@ -372,6 +380,7 @@ const SQUARE1: StrikeDef = {
  */
 const SQUARE2: StrikeDef = {
   id: 'square2',
+  basic: true,
   hand: 'far',
   heldBlade: { from: 'previous', ticks: 9, sagPx: 5 },
   phases: [
@@ -444,6 +453,7 @@ const SQUARE_TRAIL = {
  */
 const SQUARE3: StrikeDef = {
   id: 'square3',
+  basic: true,
   hand: 'near',
   heldBlade: { from: 'previous', ticks: 9, sagPx: 5 },
   phases: [
@@ -482,11 +492,14 @@ const SQUARE3: StrikeDef = {
       trail: { kind: 'profile', ...SQUARE_TRAIL },
       // Once it rises (not while it drags), through the top.
       active: { fromS: 0.12 },
+      // It rises 50-75 px out: the chain catches the body right in front of Kratos.
+      chainHits: true,
     },
   },
   hitRadiusPx: 3.5,
   damage: 10,
-  hitstunTicks: 14,
+  // Reels until the chain window opens (tick 21).
+  hitstunTicks: 20,
   hitstopTicks: 4,
   trailSamplesPerTick: 6,
   trailFadeWidthPx: 4,
@@ -502,6 +515,7 @@ const SQUARE3: StrikeDef = {
  */
 const SQUARE4: StrikeDef = {
   id: 'square4',
+  basic: true,
   hand: 'near',
   heldBlade: { from: 'previous', ticks: 6, sagPx: 5 },
   phases: [
@@ -581,6 +595,7 @@ const SQUARE5_TRAIL = {
  */
 const SQUARE5: StrikeDef = {
   id: 'square5',
+  basic: true,
   hand: 'near',
   // Both blades are thrown from the first phase on; nothing is only held.
   heldBlade: { from: 'previous', ticks: 9, sagPx: 5 },
@@ -641,7 +656,8 @@ const SQUARE5: StrikeDef = {
   },
   hitRadiusPx: 3.5,
   damage: 14,
-  hitstunTicks: 14,
+  // Reels until the chain window opens (tick 24).
+  hitstunTicks: 24,
   hitstopTicks: 4,
   trailSamplesPerTick: 6,
   trailFadeWidthPx: 4,
@@ -701,6 +717,7 @@ const SQUARE6_HITS = [{ fromS: SQ6.back + 0.05, toS: SQ6.ring }, { fromS: SQ6.ri
  */
 const SQUARE6: StrikeDef = {
   id: 'square6',
+  basic: true,
   hand: 'near',
   // Both blades are thrown from the first phase on; nothing is only held.
   heldBlade: { from: 'previous', ticks: 9, sagPx: 5 },
@@ -777,6 +794,7 @@ const TRIANGLE_TRAIL = {
  */
 const TRIANGLE: StrikeDef = {
   id: 'triangle',
+  basic: true,
   hand: 'near',
   heldBlade: { from: 'back' },
   phases: [
@@ -1920,9 +1938,17 @@ function strikeHitSegmentsWithWindow(def: StrikeDef, tick: number): { segment: r
   const out: { segment: readonly [Vec2, Vec2]; window: number }[] = [];
   for (const hand of ['near', 'far'] as const) {
     const segment = strikeHitSegment(def, tick, hand);
-    if (segment) out.push({ segment, window: strikeHitWindowAt(def, tick, hand) });
+    if (!segment) continue;
+    const window = strikeHitWindowAt(def, tick, hand);
+    out.push({ segment, window });
+    if (def.blades[hand]?.chainHits) out.push({ segment: [shoulderAt(def, tick, hand), segment[1]], window });
   }
   return out;
+}
+
+/** Index of the strike's last hit window, whichever blade it is on. */
+function lastHitWindow(def: StrikeDef): number {
+  return Math.max(hitWindows(def, 'near').length, hitWindows(def, 'far').length) - 1;
 }
 
 /** First and last whole ticks on which any blade can hit. */
@@ -2065,10 +2091,24 @@ export function chainStrike(state: StrikeState, player: EntityState, direction: 
   return { ...startStrike(player, target), facing, entry };
 }
 
+/**
+ * Links two blows of a combo: whoever the first one hit and is still reeling keeps reeling until the next one has
+ * had its chance to land. He recovers as usual when the combo stops, or when the link comes after he recovered.
+ */
+export function holdForNextBlow(previous: StrikeState, next: StrikeState, targets: readonly EntityState[]): void {
+  const ticks = strikeActiveTicks(STRIKES[next.id]).last + 1;
+  for (const target of targets) {
+    if (target.aiState !== 'hitstun' || target.isDead) continue;
+    if (previous.hits.some((key) => key === target.id || key.startsWith(`${target.id}@`))) {
+      target.hitstunTicks = Math.max(target.hitstunTicks, ticks);
+    }
+  }
+}
+
 export interface StrikeStepResult {
   done: boolean;
-  /** Targets hit on this tick, with the blade's world position. */
-  hits: { target: EntityState; x: number; y: number }[];
+  /** Targets hit on this tick, with the blade's world position; `last` when the strike has no later cut for them. */
+  hits: { target: EntityState; x: number; y: number; last: boolean }[];
   /** The ground impact happened on this tick, at this world point. */
   impact?: StrikeImpactNotice;
   /** Fires the strike left burning on the ground on this tick (the world keeps them). */
@@ -2134,7 +2174,12 @@ function impactTouches(minX: number, maxX: number, groundY: number, impact: Stri
     && target.y - halfHeight * 2 <= groundY && target.y >= groundY - impact.heightPx;
 }
 
-/** Whether the strike can be cut short by guarding or jumping on its tick `tick`. */
+/** Whether evading, jumping, guarding or magic can cut the strike short on its tick `tick`. */
+export function strikeEvadable(def: StrikeDef, tick: number): boolean {
+  return def.basic === true || strikeCancellable(def, tick);
+}
+
+/** Whether the strike is in its closing cancel window on its tick `tick`. */
 export function strikeCancellable(def: StrikeDef, tick: number): boolean {
   return def.cancel !== undefined && tick >= phaseStart(def, def.cancel.from).start + def.cancel.fromTick;
 }
@@ -2248,7 +2293,7 @@ export function stepStrike(
         target.aiTicks = 0;
       }
     }
-    result.hits.push({ target, x: b[0], y: b[1] });
+    result.hits.push({ target, x: b[0], y: b[1], last: !def.impact && touching.window === lastHitWindow(def) });
   }
   // One-shot effects of a phase starting on this tick (flash, dust, shake).
   const { phase, start } = strikePhaseAt(def, state.tick);
@@ -2302,7 +2347,7 @@ export function stepStrike(
         target.aiState = 'hitstun';
         target.aiTicks = 0;
       }
-      result.hits.push({ target, x: target.x, y: player.y - 4 });
+      result.hits.push({ target, x: target.x, y: player.y - 4, last: true });
     }
   }
   return result;

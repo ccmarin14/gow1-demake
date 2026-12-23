@@ -424,6 +424,8 @@ export const CONFIG = {
       comboTurnMinTicks: 4,
       comboGraceTicks: 16,
       jumpQueueTicks: 10,
+      /** Ticks a roll or magic pressed during a strike that cannot be cut yet is remembered. */
+      escapeQueueTicks: 10,
       hoverStrikes: ['air1', 'air2', 'air3', 'airTriangle'] as const,
       hoverVyMin: -140,
       hoverVyMax: 40,

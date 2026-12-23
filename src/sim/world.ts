@@ -16,11 +16,11 @@ import { isRolling, startRoll, stepRoll } from './roll';
 import { isGuarding, startGuard, stepGuard } from './guard';
 import { stepLegionnaire } from './legionnaire';
 import { stepHydra } from './hydra';
-import { isCastingMagic, stepMagic } from './magic';
+import { canStartMagic, isCastingMagic, stepMagic } from './magic';
 import { bufferGrabInput, bufferTossExit, isGrabbing, isLastStab, leaveToss, startGrab, stepGrab, tossSide } from './grab';
 import { tossCircle } from './tossSpin';
 import { damageEnemy } from './damage';
-import { STRIKES, branchStrike, chainStrike, stepGroundFires, strikeChainTicks, strikeGravityAt, queueChain, startStrike, stepStrike, strikeCancellable, strikeLength, strikePhaseAt, type HeldDirection, type StrikeImpactNotice, type StrikeState } from './strike';
+import { STRIKES, branchStrike, chainStrike, holdForNextBlow, stepGroundFires, strikeChainTicks, strikeGravityAt, queueChain, startStrike, stepStrike, strikeCancellable, strikeEvadable, strikeLength, strikePhaseAt, type HeldDirection, type StrikeImpactNotice, type StrikeState } from './strike';
 import { buildLevel1Map, computeCameraScrollX, getSegmentAtX, type LevelMapData } from './map';
 
 const TICK_DT = 1 / CONFIG.sim.tickRate;
@@ -88,6 +88,8 @@ export class World {
   private strikeHitNotice: { x: number; y: number; power: number; kind: 'light' | 'heavy' | 'air' } | null = null;
   /** A jump pressed during a ground strike, remembered for a few ticks (it fires once the strike ends). */
   private jumpQueuedTicks = 0;
+  /** A roll or magic pressed while the world is frozen or a finisher commits, remembered for a few ticks. */
+  private escapeQueued: { action: GameAction; ticks: number } | null = null;
   /** A ground grab pressed during a strike's slash/hold/recall, fired once its chain window opens. */
   private grabQueuedTicks = 0;
   /** The strike that just ended, for a few ticks: a press then still carries the combo on. */
@@ -511,6 +513,7 @@ export class World {
     this.impactCount = 0;
     this.impactResetTicks = 0;
     this.jumpQueuedTicks = 0;
+    this.escapeQueued = null;
     this.grabQueuedTicks = 0;
     this.comboGrace = null;
     this.platforms = scenario.platforms;
@@ -661,7 +664,7 @@ export class World {
     this.grabHeld = wantsGrab;
 
     const wantsMagic = this.input.includes('magic');
-    const magicEdge = wantsMagic && !this.magicHeld;
+    let magicEdge = wantsMagic && !this.magicHeld;
     this.magicHeld = wantsMagic;
 
     const wantsLightAttack = this.input.includes('light-attack');
@@ -687,6 +690,11 @@ export class World {
     if (grabEdge) pressedNow.push('grab');
     if (jumpEdge) pressedNow.push('jump');
     if (dodgePressed) pressedNow.push(dodgePressed);
+
+    // A roll or magic pressed during a strike waits until the strike lets it out.
+    if (this.strike && !STRIKES[this.strike.id].air && (dodgePressed || magicEdge)) {
+      this.escapeQueued = { action: dodgePressed ?? 'magic', ticks: CONFIG.combat.feel.escapeQueueTicks };
+    }
 
     // A strike that connects freezes the whole world for a few ticks; a press
     // made meanwhile still queues the next strike of the combo.
@@ -799,8 +807,23 @@ export class World {
         if (this.strike && STRIKES[this.strike.id].air && player.grounded && (lightAttackEdge || heavyAttackPress || this.landingAttackBuffer)) {
           this.strike = null;
         }
-        if (this.strike && strikeCancellable(STRIKES[this.strike.id], this.strike.tick) && (wantsGuard || jumpEdge)) {
-          this.strike = null;
+        // Defence always wins over a basic blow: a roll, a jump, a guard or magic cuts it on the spot.
+        if (this.strike && player.grounded && strikeEvadable(STRIKES[this.strike.id], this.strike.tick)) {
+          const escape = this.escapeQueued?.action;
+          const casts = escape === 'magic' && canStartMagic(player);
+          if (casts) {
+            magicEdge = true;
+          } else if (escape && escape !== 'magic') {
+            dodgePressed = escape;
+            dodgeEdge = true;
+          }
+          if (casts || dodgeEdge || wantsGuard || jumpEdge || this.jumpQueuedTicks > 0) {
+            this.strike = null;
+          }
+        }
+        if (this.escapeQueued) {
+          this.escapeQueued.ticks -= 1;
+          if (this.strike === null || this.escapeQueued.ticks <= 0) this.escapeQueued = null;
         }
         // A jump pressed during a ground strike waits for it to end instead of being lost.
         if (this.strike && jumpEdge) {
@@ -944,6 +967,7 @@ export class World {
             queueChain(state, steadyDirection, grabAllowedForHarpoon ? 'grab' : heavyAttackPress ? 'heavy' : 'light');
             const next = chainStrike(state, player, steadyDirection);
             if (next) {
+              holdForNextBlow(state, next, this.targets);
               this.strike = next;
               startedNow = true;
               graceChained = true;
@@ -1017,6 +1041,7 @@ export class World {
                 };
                 bufferedNow = true;
               } else {
+                holdForNextBlow(this.strike, next, this.targets);
                 this.strike = next;
                 startedNow = true;
               }
@@ -1228,8 +1253,9 @@ export class World {
                 ? CONFIG.combat.feel.knockbackHeavy
                 : CONFIG.combat.feel.knockbackLight;
               for (const hit of result.hits) {
-                if (hit.target.kind !== 'hydra' && !hit.target.isDead && hit.target.grounded && hit.target.aiState !== 'juggle') {
-                  hit.target.vx = this.strike.facing * knock;
+                // Only the last cut of a blow throws him, and away from Kratos: the earlier ones keep him in its reach.
+                if (hit.last && hit.target.kind !== 'hydra' && !hit.target.isDead && hit.target.grounded && hit.target.aiState !== 'juggle') {
+                  hit.target.vx = (Math.sign(hit.target.x - player.x) || this.strike.facing) * knock;
                 }
               }
             }

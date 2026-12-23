@@ -29,12 +29,15 @@ export function isCastingMagic(entity: EntityState): boolean {
   return entity.magicPhase !== 'none';
 }
 
+/** Whether pressing magic now would cast it. */
+export function canStartMagic(player: EntityState): boolean {
+  return !player.isDead && player.hitstunTicks <= 0 && player.magicPhase === 'none'
+    && player.mp >= CONFIG.player.magic.poseidonsRage.cost;
+}
+
 export function startMagic(player: EntityState): boolean {
   const cfg = CONFIG.player.magic.poseidonsRage;
-  if (player.isDead || player.hitstunTicks > 0 || player.magicPhase !== 'none') {
-    return false;
-  }
-  if (player.mp < cfg.cost) {
+  if (!canStartMagic(player)) {
     return false;
   }
 
