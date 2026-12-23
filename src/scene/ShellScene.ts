@@ -17,7 +17,7 @@ import { GameFlowOverlay } from '../ui/GameFlowOverlay';
 import { PlayerView } from './PlayerView';
 import { TossChainLayer } from './TossChainLayer';
 import { EnemyView } from './EnemyView';
-import { grabImpactPoint, kratosGrabFrameKey, ripHalvesOrigin, tossNeckWorld } from './grabPose';
+import { grabImpactPoint, kratosGrabFrameKey, ripHalvesOrigin, tossHookWorld } from './grabPose';
 import { RipHalves } from './RipHalves';
 import { VfxLayer } from './VfxLayer';
 import { parryFeedbackCount } from './parryFeedback';
@@ -526,13 +526,14 @@ export class ShellScene extends Phaser.Scene {
           shake('toss');
           { const [ix, iy] = impactAt('toss-stab', 14, -14); this.vfxLayer.emitBloodSpurt(ix, iy, player.facing, 18); }
           this.soundManager?.playStab();
-        } else if (crosses(['throw'], grab.toss.releaseTick - grab.toss.snapTicks) && player.grabTicks < grab.toss.releaseTick) {
-          // the whip starts: the air cut by the soldier swung over Kratos' shoulder
+        } else if (player.grabTicks < grab.toss.releaseTick && [grab.toss.liftFrom, ...grab.toss.turnTicks].some((tick) => crosses(['throw'], tick))) {
+          // the air cut by the soldier at the start of the heave and of every half turn, and Kratos' feet as he pivots
           this.soundManager?.playGrabWhoosh();
+          if (player.grabTicks >= grab.toss.turnTicks[0]) this.vfxLayer.emitDust(player.x - player.facing * 8, player.y);
         } else if (crosses(['throw'], grab.toss.releaseTick)) {
           // Impulso y despegue del proyectil humano (Grab 3 - □ Throw): el chasquido del látigo, donde lo suelta
-          shake('toss');
-          const [nx, ny] = tossNeckWorld(player, grab.toss.releaseTick - 1);
+          shake('release');
+          const [nx, ny] = tossHookWorld(player, grab.toss.releaseTick);
           this.vfxLayer.emitParryFlash(nx, ny);
           this.vfxLayer.emitCombatSparks(nx, ny, 12, true);
           this.vfxLayer.emitDust(player.x - player.facing * 6, player.y);

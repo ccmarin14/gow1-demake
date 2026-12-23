@@ -39,7 +39,7 @@ export function stepLegionnaire(
 
   // Estado de muerte: permanece inerte en la cubierta
   if (enemy.aiState === 'death') {
-    enemy.vx = 0;
+    if (!enemy.thrownDead || enemy.grounded) enemy.vx = 0;
     if (enemy.aiTicks > 0) {
       enemy.aiTicks += 1;
     }

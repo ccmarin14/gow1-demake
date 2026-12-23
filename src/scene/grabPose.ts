@@ -6,7 +6,8 @@
 import KRATOS_ANCHORS from '../assets/kratos-anchors.json' with { type: 'json' };
 import LEGIONNAIRE_ANCHORS from '../assets/legionnaire-anchors.json' with { type: 'json' };
 import { CONFIG } from '../config';
-import { isLastStab, stabDuration } from '../sim/grab';
+import { isLastStab, stabDuration, tossSide } from '../sim/grab';
+import { tossCircle } from '../sim/tossSpin';
 import type { EntityState } from '../sim/types';
 
 const CANVAS_W = 64;
@@ -48,13 +49,15 @@ const SLAM_LIFT_FROM = 4;
 const SLAM_LIFT_TICKS = 5;
 /** The Toss: the soldier follows Kratos' hand over this many ticks after Kratos changes pose. */
 const TOSS_FOLLOW_TICKS = 4;
-/** The Toss wind-up: the soldier is dragged behind Kratos over this many ticks, then leans this far further back (px). */
-export const TOSS_DRAG_TICKS = 8;
-const TOSS_LEAN_PX = 3;
-/** How far beyond Kratos' near hand the soldier's neck ends up behind his back (px, on top of the grip). */
-const TOSS_DRAG_BACK_PX = 4;
-/** The top of the whip's arc, as the soldier's neck relative to Kratos' feet (px, facing right): over his shoulder. */
-const TOSS_OVER: Point = [6, -46];
+/** The spin of the Toss, as the soldier's waist relative to Kratos' feet (px): height at both ends of the turn... */
+const SPIN_Y = -30;
+/** ...and the circle seen from the side: how much lower he passes in front of Kratos, and how much higher behind him. */
+const SPIN_NEAR_PX = 8;
+const SPIN_FAR_PX = 12;
+/** Control point of the heave over Kratos' head (the curve passes about 65 px over the deck). */
+const SPIN_OVER: Point = [4, -98];
+/** Fraction of the heave over which the soldier still hangs bent on the blade; then he stretches out. */
+const SPIN_BENT = 0.35;
 /** The soldier is lifted from standing to hanging over this many ticks after Kratos arrives in the lunge. */
 const LIFT_TICKS = 3;
 /** A soldier killed by a punch falls from Kratos' hand to the deck over this many ticks. */
@@ -106,11 +109,11 @@ export function kratosGrabFrameKey(player: Readonly<EntityState>): string | null
       if (t < grab.chain.stabImpactTick) return 'kratos-grab-stab-up';
       return t < stabOutFrom(player) ? 'kratos-grab-stab-b' : 'kratos-grab-stab-a';
     case 'throw':
-      // Holds him at his side, raises the blade, goes in, winds up and lets go on the chain
+      // Holds him at his side, raises the blade, goes in, heaves him over his head, spins with him and lets go
       if (t < grab.toss.raiseFrom) return 'kratos-grab-hold';
       if (t < grab.toss.stabTick) return 'kratos-grab-toss-raise';
-      if (t < grab.toss.stabTick + 8) return 'kratos-grab-toss-stab';
-      return t < grab.toss.releaseTick - grab.toss.snapTicks ? 'kratos-grab-throw-a' : 'kratos-grab-throw-b';
+      if (t < grab.toss.liftFrom) return 'kratos-grab-toss-stab';
+      return spinFrameKey(t);
     case 'break':
       // Grips him, lifts him overhead (a), pulls him down to his chest (slam-c), stretches him between his hands (b);
       // after the tear he stays low with his hands apart (follow-through) and rises (slam-c) before the recovery
@@ -247,22 +250,23 @@ export function victimPose(player: Readonly<EntityState>, enemy: Readonly<Entity
       return hung;
     }
     case 'throw': {
-      // Toss: his neck stays in Kratos' far hand while he is held at the side and stabbed; Kratos turns and drags
-      // him far behind his back (slow), whips him over in an arc in `snapTicks` (the fastest movement of the whole
-      // grab) and lets go of him ahead; once let go he flies on his own, tumbling
-      if (t >= grab.toss.releaseTick) {
+      // Toss: his neck stays in Kratos' far hand while he is held at the side and stabbed; then he is swung round
+      // Kratos by the waist at the end of the chains, and once let go he flies on his own, tumbling
+      // (the tick of the release itself is frozen by the hitstop with him still on the chains)
+      if (t > grab.toss.releaseTick || (t === grab.toss.releaseTick && enemy.aiState !== 'grabbed')) {
+        // on the deck again he is drawn like any fallen soldier, not standing on his head in the last tumble frame
+        if (enemy.grounded) return null;
         return { x: enemy.x, y: enemy.y, textureKey: tumbleFrame(enemy), flipX: enemy.vx < 0, depth: DEPTH_FRONT };
       }
       const textureKey = t < grab.toss.raiseFrom ? HELD_FRAMES[0] : HELD_FRAMES[1];
-      const windFrom = tossWindUpFrom();
-      if (t >= windFrom) {
-        const neck = tossNeckWorld(player, t);
-        const at = placeByNeck(neck, textureKey, flipX);
-        // dragged across Kratos' body he is drawn in front of him (behind it he was hidden); once he is behind his
-        // back he is out of the silhouette and goes behind Kratos' hand; the whip passes in front again
-        const snapping = t >= grab.toss.releaseTick - grab.toss.snapTicks;
-        const crossing = t < windFrom + TOSS_DRAG_TICKS / 2;
-        return { ...at, y: Math.min(at.y, player.y), depth: snapping || crossing ? DEPTH_FRONT : DEPTH_BEHIND_HAND };
+      if (t >= grab.toss.liftFrom) {
+        const { waist, stretched } = spinAt(t);
+        const key = stretched ? 'legionnaire-flip-00' : HELD_FRAMES[1];
+        const letGoRight = tossSide(player) === 1;
+        // stretched out by the swing his head points away from Kratos; bent on the blade he still faces him
+        const flip = stretched ? waist[0] >= 0 === letGoRight : letGoRight;
+        const at = placeByAnchor('pelvis', tossHookWorld(player, t), key, flip);
+        return { ...at, depth: tossBehindKratos(player) ? DEPTH_BEHIND_HAND : DEPTH_FRONT };
       }
       const pose = attachedToHand(player, enemy, textureKey, flipX, [GRIP_PX, 0]);
       // When Kratos changes pose his hand jumps; the soldier follows it over the next ticks instead of in one
@@ -469,77 +473,81 @@ function attachedToHand(
   return { x, y, textureKey, flipX, depth: DEPTH_BEHIND_HAND };
 }
 
-/** Tick of the Toss from which Kratos pulls the soldier back (after the blade went in). */
-function tossWindUpFrom(): number {
-  return CONFIG.player.grab.toss.stabTick + 8;
-}
-
 const smoothstep = (k: number): number => {
   const c = Math.min(1, Math.max(0, k));
   return c * c * (3 - 2 * c);
 };
 
-/**
- * The three places of the whip, as the soldier's neck relative to Kratos' feet (facing right, px): `back` where he
- * is dragged to behind Kratos' back (past the near hand of `throw-a`), `over` the top of the arc and `ahead` where
- * he is let go (ahead of the far hand of `throw-b`, as far as the sim releases him: `releaseAheadPx`).
- */
-function tossPlaces(): { from: Point; back: Point; whipFrom: Point; over: Point; ahead: Point } {
-  const rel = (frame: string, anchor: string): Point => {
-    const a = KRATOS[frame]?.[anchor] ?? [CANVAS_W / 2, 20];
-    return [a[0] - CANVAS_W / 2, a[1] - CANVAS_H];
-  };
-  const from = rel('kratos-grab-toss-stab', 'farHand');
-  const backHand = rel('kratos-grab-throw-a', 'hand');
-  const aheadHand = rel('kratos-grab-throw-b', 'farHand');
-  return {
-    from: [from[0] + GRIP_PX, from[1]],
-    back: [backHand[0] - GRIP_PX - TOSS_DRAG_BACK_PX, backHand[1]],
-    // the whip starts where the lean ends
-    whipFrom: [backHand[0] - GRIP_PX - TOSS_DRAG_BACK_PX - TOSS_LEAN_PX, backHand[1]],
-    over: [TOSS_OVER[0], TOSS_OVER[1]],
-    ahead: [CONFIG.player.grab.toss.releaseAheadPx + 4, aheadHand[1]],
-  };
+interface SpinPoint {
+  /** The soldier's waist relative to Kratos' feet, as if he were let go to the right (px). */
+  waist: Point;
+  /** False while he still hangs bent on the blade at the start of the heave. */
+  stretched: boolean;
+}
+
+/** Where the soldier's waist is at the end of the stab, in the place Kratos holds him (px, facing right). */
+function spinStart(): Point {
+  const hand = KRATOS['kratos-grab-toss-stab']?.farHand ?? [CANVAS_W / 2, 20];
+  const soldier = LEGIONNAIRE[HELD_FRAMES[1]];
+  // he faces Kratos, so his sprite is mirrored
+  const y = hand[1] - CANVAS_H - (soldier.neck[1] - CANVAS_H);
+  return [hand[0] - CANVAS_W / 2 + GRIP_PX + soldier.neck[0] - soldier.pelvis[0], Math.min(0, y) + soldier.pelvis[1] - CANVAS_H];
 }
 
 /**
- * Where the soldier's neck is at tick `t` of the Toss once Kratos winds up (world px): dragged back along a small
- * arc over `TOSS_DRAG_TICKS` (eased: slow start, slow arrival), leaning a little further back until the snap, then
- * whipped along a curve over the top to the release point, one third of it per tick.
+ * The spin of the Toss at tick `t` (fractions allowed, for the fire). First the heave over Kratos' head to the end of
+ * the chains behind him; then a circle seen from the side: round in front of Kratos (lower), back behind him (higher)
+ * and the whip in front again, which stops where he is let go instead of at the end of the turn.
  */
-export function tossNeckWorld(player: Readonly<EntityState>, t: number): Point {
-  const { releaseTick, snapTicks } = CONFIG.player.grab.toss;
-  const f = player.facing === -1 ? -1 : 1;
-  const { from, back, whipFrom, over, ahead } = tossPlaces();
-  const snapFrom = releaseTick - snapTicks;
-  let rel: Point;
-  if (t < snapFrom) {
-    const k = smoothstep((t - tossWindUpFrom() + 1) / TOSS_DRAG_TICKS);
-    const lean = Math.max(0, t - (tossWindUpFrom() + TOSS_DRAG_TICKS - 1)) / Math.max(1, snapFrom - tossWindUpFrom() - TOSS_DRAG_TICKS);
-    rel = [from[0] + (back[0] - from[0]) * k - TOSS_LEAN_PX * Math.min(1, lean), from[1] + (back[1] - from[1]) * k - Math.sin(Math.PI * k) * 6];
-  } else {
-    rel = bezier(whipFrom, over, ahead, Math.min(1, (t - snapFrom + 1) / snapTicks));
+function spinAt(t: number): SpinPoint {
+  const { liftFrom, turnTicks, swingRadiusPx } = CONFIG.player.grab.toss;
+  const behind = turnTicks[0];
+  if (t < behind) {
+    const k = Math.max(0, (t - liftFrom + 1) / (behind - liftFrom + 1));
+    return { waist: bezier(spinStart(), SPIN_OVER, [-swingRadiusPx, SPIN_Y], smoothstep(k)), stretched: k > SPIN_BENT };
   }
-  return [player.x + f * rel[0], player.y + rel[1]];
+  const { x, near } = tossCircle(t) ?? { x: -swingRadiusPx, near: 0 };
+  return { waist: [x, SPIN_Y + near * (near > 0 ? SPIN_NEAR_PX : SPIN_FAR_PX)], stretched: true };
 }
 
+/** Kratos' body in the spin: over his head, leaning back against the weight, low as it passes, arms out after it. */
+function spinFrameKey(t: number): string {
+  const { liftFrom, turnTicks, releaseTick } = CONFIG.player.grab.toss;
+  if (t < turnTicks[0]) return t < (liftFrom + turnTicks[0]) / 2 ? 'kratos-grab-slam-a' : 'kratos-grab-throw-a';
+  const ends = [...turnTicks, releaseTick];
+  const leg = ends.findIndex((end, i) => t >= end && t < (ends[i + 1] ?? Infinity));
+  if (leg < 0 || leg === ends.length - 1) return 'kratos-grab-throw-b';
+  const k = (t - ends[leg]) / (ends[leg + 1] - ends[leg]);
+  if (k < 0.34) return 'kratos-grab-spin-a';
+  return k < 0.67 ? 'kratos-grab-spin-b' : 'kratos-grab-throw-b';
+}
+
+/** The soldier's waist at tick `t` of the spin, where the blades are stuck and the chains end (world px). */
+export function tossHookWorld(player: Readonly<EntityState>, t: number): Point {
+  const [x, y] = spinAt(t).waist;
+  return [player.x + tossSide(player) * x, player.y + y];
+}
+
+/** True while the soldier passes behind Kratos: he, the chains and the fire are drawn under him. */
+export function tossBehindKratos(player: Readonly<EntityState>): boolean {
+  const [, ahead, behindAgain] = CONFIG.player.grab.toss.turnTicks;
+  return player.grabPhase === 'throw' && player.grabTicks > ahead && player.grabTicks < behindAgain;
+}
+
+/** Ticks of the spin the fire behind the soldier lasts. */
+const SPIN_FIRE_TICKS = 5;
+
 /**
- * The whip of the Toss for the smear (world px): points of the neck's path from behind Kratos to where he is let
- * go, up to how far the whip has gone at tick `t` (all of it from the release on). Empty before the snap.
+ * The path the soldier has just been swung along, for the fire (px from Kratos' feet, as if let go to the right, oldest
+ * first). It never runs past the end of a half turn, where it would fold over itself. Empty out of the spin.
  */
-export function tossWhipPath(player: Readonly<EntityState>, t: number, samples = 12): Point[] {
-  const { releaseTick, snapTicks } = CONFIG.player.grab.toss;
-  const snapFrom = releaseTick - snapTicks;
-  if (t < snapFrom) return [];
-  const f = player.facing === -1 ? -1 : 1;
-  const { whipFrom, over, ahead } = tossPlaces();
-  const upTo = Math.min(1, (t - snapFrom + 1) / snapTicks);
-  const out: Point[] = [];
-  for (let i = 0; i <= samples; i += 1) {
-    const rel = bezier(whipFrom, over, ahead, (upTo * i) / samples);
-    out.push([player.x + f * rel[0], player.y + rel[1]]);
-  }
-  return out;
+export function tossFirePath(player: Readonly<EntityState>, samples = 24): Point[] {
+  const { liftFrom, turnTicks, releaseTick } = CONFIG.player.grab.toss;
+  const t = Math.min(player.grabTicks, releaseTick);
+  if (player.grabPhase !== 'throw' || t <= liftFrom) return [];
+  const legFrom = [...turnTicks].reverse().find((end) => end < t) ?? liftFrom;
+  const from = Math.max(legFrom, t - SPIN_FIRE_TICKS);
+  return Array.from({ length: samples + 1 }, (_, i) => spinAt(from + ((t - from) * i) / samples).waist);
 }
 
 function bezier(a: Point, b: Point, c: Point, s: number): Point {
@@ -547,11 +555,11 @@ function bezier(a: Point, b: Point, c: Point, s: number): Point {
   return [u * u * a[0] + 2 * s * u * b[0] + s * s * c[0], u * u * a[1] + 2 * s * u * b[1] + s * s * c[1]];
 }
 
-/** Places the soldier's sprite so that his neck sits at `neck` (world px). */
-function placeByNeck(neck: Point, textureKey: string, flipX: boolean): VictimPose {
-  const a = LEGIONNAIRE[textureKey]?.neck ?? [CANVAS_W / 2, 20];
+/** Places the soldier's sprite so that `anchor` sits at `at` (world px). */
+function placeByAnchor(anchor: string, at: Point, textureKey: string, flipX: boolean): VictimPose {
+  const a = LEGIONNAIRE[textureKey]?.[anchor] ?? [CANVAS_W / 2, 20];
   const vf = flipX ? -1 : 1;
-  return { x: neck[0] - vf * (a[0] - CANVAS_W / 2), y: neck[1] - (a[1] - CANVAS_H), textureKey, flipX, depth: DEPTH_BEHIND_HAND };
+  return { x: at[0] - vf * (a[0] - CANVAS_W / 2), y: at[1] - (a[1] - CANVAS_H), textureKey, flipX, depth: DEPTH_BEHIND_HAND };
 }
 
 /**

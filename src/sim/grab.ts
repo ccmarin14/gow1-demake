@@ -76,6 +76,18 @@ export function leaveToss(player: EntityState, inputActions: readonly GameAction
   return action;
 }
 
+/** Side the Toss lets the soldier go on (the one Kratos faced when it was chosen, unless the player aims back). */
+export function tossSide(player: Readonly<EntityState>): 1 | -1 {
+  return player.grabTossSide ?? (player.facing === -1 ? -1 : 1);
+}
+
+/** Kratos turns with the soldier he swings: he looks away from the throw only while the soldier goes back behind him. */
+function tossFacing(player: Readonly<EntityState>): 1 | -1 {
+  const [, ahead, behind] = CONFIG.player.grab.toss.turnTicks;
+  const side = tossSide(player);
+  return player.grabTicks >= ahead && player.grabTicks < behind ? (side === 1 ? -1 : 1) : side;
+}
+
 /** Kratos closes the gap to the victim at `lungeStepPx` per tick (it used to be all of it in one tick: 26 px in 16 ms). */
 function stepLunge(player: EntityState): number {
   const remaining = player.grabAdvancePx ?? 0;
@@ -266,6 +278,8 @@ export function stepGrab(
   targets: readonly EntityState[],
   inputActions: readonly GameAction[] = [],
   onKill?: (target: EntityState) => void,
+  /** Direction the player holds (-1 left, 1 right, 0 none): the Toss lets the soldier go that way. */
+  aim: -1 | 0 | 1 = 0,
 ): GrabStepResult {
   const result: GrabStepResult = {
     hit: false,
@@ -457,6 +471,7 @@ export function stepGrab(
     if (chooseThrow) {
       player.grabPhase = 'throw';
       player.grabTicks = 0;
+      player.grabTossSide = player.facing === -1 ? -1 : 1;
       player.grabBuffer = null;
       target.attackHits = [];
     } else if (chooseBreak) {
@@ -629,30 +644,31 @@ export function stepGrab(
     const target = targets.find((e) => e.id === player.grabTargetId);
 
     // 5.a Lanzamiento (Toss con □), como en el video y la guía de GoW 1:
-    // Kratos sujeta al soldado de lado, le hunde una espada (tick `stabTick`) y lo lanza a un costado
-    // (tick `releaseTick`: daño, velocidad de vuelo y paso a 'juggle'). Si la puñalada lo mata, no hay lanzamiento.
+    // Kratos sujeta al soldado de lado, le hunde una espada (tick `stabTick`), lo hace girar a su alrededor y lo
+    // suelta hacia donde apunta el jugador (tick `releaseTick`: daño, velocidad de vuelo y paso a 'juggle').
     if (player.grabPhase === 'throw') {
-      const { stabTick, stabDamage, releaseTick } = cfg.toss;
+      const { stabTick, stabDamage, releaseTick, turnTicks } = cfg.toss;
+      // The aim is read when he is ahead of Kratos. Seen from the other side that place is the end of the turn, so
+      // pointing back changes the side and goes straight on to the whip: he does not move from where he is
+      if (player.grabTicks === turnTicks[1] && aim === -tossSide(player)) {
+        player.grabTossSide = aim as 1 | -1;
+        player.grabTicks = turnTicks[2];
+      }
+      const side = tossSide(player);
       if (target && !target.isDead) {
         if (player.grabTicks < releaseTick) {
-          target.x = player.x + player.facing * 12;
+          target.x = player.x + side * 12;
           target.y = player.y - 12;
           target.vx = 0;
           target.vy = 0;
           target.aiState = 'grabbed';
           if (player.grabTicks === stabTick) {
-            const stabbed = damageEnemy(target, stabDamage, 14);
+            // the stab never kills: whoever goes on the blades is swung and thrown, and the throw finishes him
+            const dealt = Math.min(stabDamage, target.hp - 1);
+            damageEnemy(target, dealt, 14);
             result.hit = true;
             result.targetId = target.id;
-            result.damageDealt = stabDamage;
-            result.killed = stabbed;
-            if (stabbed) {
-              killVictim(target, onKill);
-              target.grounded = true;
-              target.y = player.y;
-            } else {
-              target.aiState = 'grabbed';
-            }
+            result.damageDealt = dealt;
           }
         } else if (player.grabTicks === releaseTick) {
           const knockdownTicks = CONFIG.enemy.legionnaire.knockdownTicks;
@@ -664,24 +680,18 @@ export function stepGrab(
           player.redOrbs = (player.redOrbs ?? 0) + cfg.orbs.toss;
 
           if (killed) {
-            target.aiState = 'death';
-            target.aiTicks = 0;
-            target.isDead = true;
-            target.grounded = true;
-            target.y = player.y;
-            if (onKill) {
-              onKill(target);
-            }
+            killVictim(target, onKill);
+            target.thrownDead = true;
           } else {
             target.aiState = 'juggle';
             target.aiTicks = 0;
-            target.grounded = false;
-            // let go at the end of the whip, ahead of Kratos (not on top of him)
-            target.x = player.x + player.facing * cfg.toss.releaseAheadPx;
-            target.vx = player.facing * cfg.throwVx;
-            target.vy = cfg.throwVy;
-            target.attackHits = [];
           }
+          target.grounded = false;
+          // let go at the end of the whip, ahead of Kratos (not on top of him)
+          target.x = player.x + side * cfg.toss.releaseAheadPx;
+          target.vx = side * cfg.throwVx;
+          target.vy = cfg.throwVy;
+          // `attackHits` goes on: whoever he hit in the spin is not hit again by the flight
         }
       }
     }
@@ -780,6 +790,7 @@ export function stepGrab(
     }
 
     player.grabTicks += 1;
+    if (player.grabPhase === 'throw') player.facing = tossFacing(player);
     const executionTicks = player.grabPhase === 'slam' ? cfg.slamTicks : player.grabPhase === 'throw' ? cfg.throwTicks : cfg.breakTicks;
     if (player.grabTicks >= executionTicks) {
       if (player.grabPhase === 'slam' && target && !target.isDead && target.heldLying) {

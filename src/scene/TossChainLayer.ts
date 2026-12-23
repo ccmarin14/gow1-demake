@@ -5,7 +5,7 @@ import { bladeDirection } from '../entities/strikeArt';
 import type { EntityState } from '../sim/types';
 import { drawTossChain, drawWhipFire, TossChainMotion } from './tossChain';
 
-/** World window of the pixel layers: the throw reaches ~150 px ahead of Kratos and the whip starts behind him. */
+/** World window of the pixel layers: the throw reaches ~150 px ahead of Kratos and the spin goes 50 px behind him. */
 const WINDOW_W = 440;
 const WINDOW_H = 120;
 const WINDOW_ABOVE = 100;
@@ -14,6 +14,10 @@ const WINDOW_ABOVE = 100;
 const DEPTH_WHIP = 0.5;
 const DEPTH_CHAIN = 1.1;
 const DEPTH_BLADE = 1.11;
+/** While the soldier (-0.01) passes behind Kratos, the three keep their order under him. */
+const DEPTH_WHIP_BEHIND = -0.02;
+const DEPTH_CHAIN_BEHIND = -0.008;
+const DEPTH_BLADE_BEHIND = -0.006;
 
 /** Draws the Toss: the fire of the whip, the two chains and the blades at their end. */
 export class TossChainLayer {
@@ -47,6 +51,9 @@ export class TossChainLayer {
     const victim = player?.grabTargetId ? victimOf(player.grabTargetId) : undefined;
     const view = player ? this.motion.update({ player, victim, frameKey, frame }) : null;
     this.out = view !== null;
+    const behind = view?.behind ?? false;
+    this.whip.setDepth(behind ? DEPTH_WHIP_BEHIND : DEPTH_WHIP);
+    this.chain.setDepth(behind ? DEPTH_CHAIN_BEHIND : DEPTH_CHAIN);
     if (player) {
       const x = Math.round(player.x) - WINDOW_W / 2;
       const y = Math.round(player.y) - WINDOW_ABOVE;
@@ -65,6 +72,7 @@ export class TossChainLayer {
       image
         .setTexture(`${BLADE_KEY}-dir-${bladeDirection(left ? 180 - blade.deg : blade.deg)}`)
         .setFlipX(left)
+        .setDepth((behind ? DEPTH_BLADE_BEHIND : DEPTH_BLADE) + i * 0.001)
         .setPosition(Math.round(blade.pos[0]), Math.round(blade.pos[1]));
     });
     this.whip.flush();

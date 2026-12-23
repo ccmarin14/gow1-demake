@@ -55,7 +55,8 @@ export class EnemyView {
     this.sprite.setDepth(victim ? victim.depth : 1);
 
     // Thrown by the Toss he tumbles in flight: four frames, a quarter turn each (pixel art is never rotated)
-    if (!isGrabVictim && enemy.aiState === 'juggle' && Math.abs(enemy.vx) >= 160) {
+    const thrownBody = enemy.thrownDead === true && !enemy.grounded;
+    if (!isGrabVictim && (enemy.aiState === 'juggle' || thrownBody) && Math.abs(enemy.vx) >= 160) {
       textureKey = tumbleFrame(enemy);
       flipX = enemy.vx < 0;
     }

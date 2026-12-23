@@ -175,7 +175,7 @@ grab: {
   slamTicks: 38,
   slamImpactTick: 22,
   /** Ticks of the Toss and of the Rip (the follow-ups that share the generic end of a grab execution). */
-  throwTicks: 66,
+  throwTicks: 80,
   breakTicks: 64,
   /**
    * The Rip: he is lifted overhead (ticks 4 to 16), pulled to Kratos' chest and stretched between his hands for the
@@ -195,21 +195,32 @@ grab: {
    * the soldier at his side, runs a sword through him (`stabTick`) and then heaves him aside (`releaseTick`).
    */
   toss: {
-    /**
-     * A whip (the user: "una velocidad de látigo"): he is held in front, the blade goes up and in, Kratos pulls him
-     * BACK slowly (the wind-up) and snaps him forward in `snapTicks`, so the throw is the fast part of the movement.
-     */
     raiseFrom: 6,
     stabTick: 14,
     stabDamage: 8,
     /**
-     * He is let go on the chains at `releaseTick`; the last `snapTicks` before it Kratos' arms whip forward and the
-     * soldier flies over in an arc from behind his back to `releaseAheadPx` ahead of him (it was 12 px: he was let go
-     * on top of Kratos and froze there for the hitstop). The wind-up before it is 13 ticks: slow, slow, FAST, still.
+     * The spin (GoW 1; user: "da un giro al rededor y luego lo manda a donde apunta", from side to side in 2D). At
+     * `liftFrom` he is heaved over Kratos' head on the blades to the end of the chains behind him. `turnTicks` are
+     * the ends of each side: behind; ahead, passing in front of Kratos; behind again, passing behind him. Then the
+     * whip (`snapTicks`) lets him go at `releaseTick`, `releaseAheadPx` ahead. Every half turn is faster than the last.
+     * The direction held at `turnTicks[1]`, when he is ahead, is the aim: pointing back, the whip starts right there
+     * and he goes to the other side.
      */
-    releaseTick: 38,
-    snapTicks: 3,
-    releaseAheadPx: 26,
+    liftFrom: 20,
+    turnTicks: [32, 41, 48] as readonly [number, number, number],
+    releaseTick: 52,
+    snapTicks: 4,
+    releaseAheadPx: 30,
+    /** How far from Kratos the soldier's waist gets on each side (px). */
+    swingRadiusPx: 50,
+    /**
+     * As in GoW 1 (guide: he "swings the enemy against others"), the soldier hits whoever is within `sweepReachPx` of
+     * his waist while he goes round: `collateralDamage`, like in the flight, once per Toss, and he is flung outwards
+     * (px/s).
+     */
+    sweepReachPx: 20,
+    sweepVx: 130,
+    sweepVy: -170,
     /** Ticks the two chains are out, from the release until the blades are back in his hands. */
     chainTicks: 26,
     /** The last of those ticks: the blades are torn out of the soldier and fly back. */
@@ -242,15 +253,16 @@ grab: {
    * The impact grammar of the circle blows (game feel): every blow freezes the world (`hitstop`, ticks) and shakes the
    * camera (`shake`: ms and px of a 480 px screen) on the tick of the contact, on one scale shared by all of them,
    * punch < stab < Toss < Rip < slam (the killing stab is the accent of the pummel, between the Toss and the Rip).
-   * `latch` is the grab connecting with the neck.
+   * `latch` is the grab connecting with the neck; `release` is the end of the Toss' spin, between the Toss and the Rip.
    */
-  hitstop: { punch: 2, stab: 3, lastStab: 5, toss: 4, rip: 7, slam: 8 },
+  hitstop: { punch: 2, stab: 3, lastStab: 5, toss: 4, release: 6, rip: 7, slam: 8 },
   shake: {
     latch: { ms: 40, px: 1 },
     punch: { ms: 60, px: 1.5 },
     stab: { ms: 70, px: 2 },
     lastStab: { ms: 110, px: 3.5 },
     toss: { ms: 90, px: 3 },
+    release: { ms: 130, px: 4.5 },
     rip: { ms: 160, px: 5 },
     slam: { ms: 180, px: 6 },
   },
@@ -590,12 +602,14 @@ export const CONFIG = {
     },
     /**
      * The chains of the Toss (`tossChain.ts`): iron links `pitchPx` apart, the second chain darker behind the first,
-     * the last `hotPx` red-hot from the blade. `whipWidthPx` is the widest part of the fire arc of the whip.
+     * the last `hotPx` red-hot from the blade. `swingWidthPx` and `whipWidthPx` are the widest
+     * part of the fire behind the soldier while he is swung round and in the final whip.
      */
     tossChain: {
       pitchPx: 3,
       hotPx: 16,
-      whipWidthPx: 5,
+      whipWidthPx: 7,
+      swingWidthPx: 4,
       glintColor: 0xfff4d8,
       iron: { light: 0xd8ccb8, mid: 0xa09488, dark: 0x7c7074, hole: 0x140f14 },
       backIron: { light: 0x837870, mid: 0x5e5456, dark: 0x453c44, hole: 0x140f14 },

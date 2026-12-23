@@ -209,6 +209,8 @@ export interface EntityState {
   /** A follow-up pressed while a punch was landing (or frozen by its hitstop): it is used as soon as he holds the victim again. */
   grabBuffer?: GameAction | null;
   grabBufferTicks?: number;
+  /** Side (1 right, -1 left) the spin of the Toss lets the soldier go on; Kratos' `facing` turns with the soldier. */
+  grabTossSide?: 1 | -1;
   /** True in the recovery that ends a Toss: unlike the other recoveries, a press cuts it short. */
   grabTossRecovery?: boolean;
   /** Ticks since Kratos arrived at the victim in the lunge (the soldier is lifted over the next few ticks). */
@@ -217,6 +219,8 @@ export interface EntityState {
   grabBreakFreeTicks?: number;
   /** The victim of a Circle grab lies on the floor under Kratos (after the throw to the floor). */
   heldLying?: boolean;
+  /** Killed by the throw of the Toss: the body keeps flying until it lands. */
+  thrownDead?: boolean;
   /** Torn in two by the Rip (○ then △): the presentation draws the two halves instead of the body. */
   ripped?: boolean;
   qteAction: GameAction | null;

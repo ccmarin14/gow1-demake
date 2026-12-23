@@ -36,7 +36,7 @@ function record(facing: 1 | -1, cutAt?: number): Shot[] {
   const motion = new TossChainMotion();
   const shots: Shot[] = [];
   let chosen = false;
-  for (let i = 0; i < 130; i += 1) {
+  for (let i = 0; i < 150; i += 1) {
     const actions: GameAction[] = [];
     if (i === 0) actions.push('grab');
     else if (!chosen && p.grabPhase === 'hold' && p.grabTicks >= 4) {

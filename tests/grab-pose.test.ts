@@ -10,9 +10,8 @@ import {
   kratosAnchorWorld,
   kratosGrabFrameKey,
   ripTremble,
-  TOSS_DRAG_TICKS,
   tossChainLines,
-  tossNeckWorld,
+  tossHookWorld,
   victimAnchorWorld,
   victimPose,
 } from '../src/scene/grabPose';
@@ -168,9 +167,9 @@ describe('circle grab: the drawings in contact (BL-45)', () => {
     }
   });
 
-  it('the Toss holds him in the frames of a soldier off his feet until he is let go', () => {
-    const toss = record(TOSS, 60).filter((k) => k.phase === 'throw' && k.t < CONFIG.player.grab.toss.releaseTick);
-    assert.ok(toss.length >= CONFIG.player.grab.toss.releaseTick - 1);
+  it('the Toss holds him in the frames of a soldier off his feet until he is heaved up', () => {
+    const toss = record(TOSS, 60).filter((k) => k.phase === 'throw' && k.t < CONFIG.player.grab.toss.liftFrom);
+    assert.ok(toss.length >= CONFIG.player.grab.toss.liftFrom - 1);
     for (const k of toss) {
       assert.ok((HELD_FRAMES as readonly string[]).includes(k.pose!.textureKey), `toss ${k.t}: ${k.pose!.textureKey}`);
     }
@@ -269,70 +268,27 @@ describe('circle grab: the Toss takes its time (audit B7)', () => {
   const run = record(TOSS, 130);
   const phase = run.filter((k) => k.phase === 'throw');
 
-  it('Kratos holds him, raises the blade, goes in, pulls him back slowly and whips him forward, in that order', () => {
+  it('Kratos holds him, raises the blade, goes in, heaves him over his head and only then spins (grab-toss-spin.test.ts)', () => {
     const order: string[] = [];
-    for (const k of phase) if (k.frameKey && order[order.length - 1] !== k.frameKey) order.push(k.frameKey);
-    assert.deepEqual(order, ['kratos-grab-hold', 'kratos-grab-toss-raise', 'kratos-grab-toss-stab', 'kratos-grab-throw-a', 'kratos-grab-throw-b']);
-    assert.ok(phase.length >= toss.releaseTick, 'the throw runs at least until the release');
-    assert.ok(toss.releaseTick >= 30 && toss.stabTick >= 12, 'it used to be 12 and 5 ticks');
-    // a whip: the pull back is slow (the wind-up) and the snap forward is fast
-    const windUp = phase.filter((k) => k.frameKey === 'kratos-grab-throw-a').length;
-    const snap = phase.filter((k) => k.frameKey === 'kratos-grab-throw-b' && k.t < toss.releaseTick).length;
-    assert.ok(windUp >= 3 * snap, `wind-up ${windUp} ticks, snap ${snap}: the throw is the fast part`);
-    assert.equal(snap, toss.snapTicks);
+    for (const k of phase) if (k.frameKey && k.t < toss.turnTicks[0] && order[order.length - 1] !== k.frameKey) order.push(k.frameKey);
+    assert.deepEqual(order, ['kratos-grab-hold', 'kratos-grab-toss-raise', 'kratos-grab-toss-stab', 'kratos-grab-slam-a', 'kratos-grab-throw-a']);
+    assert.ok(phase.filter((k) => k.t >= toss.releaseTick).every((k) => k.frameKey === 'kratos-grab-throw-b'), 'arms out after letting go');
   });
 
-  it('the neck stays in his hand until he is let go and he never jumps more than 24 px between two ticks', () => {
-    const held = phase.filter((k) => k.t < toss.releaseTick);
-    for (let i = 1; i < held.length; i += 1) {
-      const [a, b] = [held[i - 1].pose!, held[i].pose!];
-      const jump = Math.hypot(b.x - a.x, b.y - a.y);
-      assert.ok(jump <= 24, `toss ${held[i].t}: the soldier moved ${jump.toFixed(1)} px in one tick`);
-    }
-    const windFrom = toss.stabTick + 8;
+  it('the neck stays in his hand until he is heaved up', () => {
+    const held = phase.filter((k) => k.t < toss.liftFrom);
     for (let i = 4; i < held.length; i += 1) {
       const k = held[i];
-      // right after Kratos changes pose the soldier is still catching up with his hand (on purpose, 4 ticks), and
-      // while he is dragged behind Kratos' back (TOSS_DRAG_TICKS) or whipped over (snapTicks) he is in transit
+      // right after Kratos changes pose the soldier is still catching up with his hand (on purpose, 4 ticks)
       if (held.slice(i - 3, i).some((h) => h.frameKey !== k.frameKey)) continue;
-      if (k.t >= windFrom && k.t < windFrom + TOSS_DRAG_TICKS - 1) continue;
-      // in the wind-up the near hand drags him behind the back; before it the far hand holds him at the side
-      const hand = kratosAnchorWorld(k.player, k.frameKey!, k.t >= windFrom ? 'hand' : 'farHand')!;
+      const hand = kratosAnchorWorld(k.player, k.frameKey!, 'farHand')!;
       const neck = victimAnchorWorld(k.pose!, 'neck')!;
       if (k.pose!.y < k.player.y) assert.ok(Math.hypot(hand[0] - neck[0], hand[1] - neck[1]) <= 12.5, `toss ${k.t}: neck away from the hand`);
     }
   });
 
-  it('the whip reads (user: "no lo llevaba hacia atrás"): dragged far behind Kratos, then the fastest movement of the grab, let go ahead of him', () => {
-    const neckX = (k: Tick): number => victimAnchorWorld(k.pose!, 'neck')![0] - k.player.x;
-    const snapFrom = toss.releaseTick - toss.snapTicks;
-    const lastWindUp = phase.find((k) => k.t === snapFrom - 1)!;
-    // behind his back and out of his silhouette (his body spans about 10 px to each side of his feet)
-    assert.ok(neckX(lastWindUp) <= -25, `at the end of the wind-up the neck is ${neckX(lastWindUp).toFixed(1)} px from Kratos`);
-    assert.ok(lastWindUp.pose!.depth < 0, 'behind Kratos once he is out of the silhouette');
-    // speeds (px per tick of the neck): the wind-up is slow, the snap at least three times faster
-    const held = phase.filter((k) => k.t < toss.releaseTick);
-    const speed = (i: number): number => {
-      const [a, b] = [victimAnchorWorld(held[i - 1].pose!, 'neck')!, victimAnchorWorld(held[i].pose!, 'neck')!];
-      return Math.hypot(b[0] - a[0], b[1] - a[1]);
-    };
-    const windUp: number[] = [];
-    const snap: number[] = [];
-    for (let i = 1; i < held.length; i += 1) {
-      if (held[i].t > toss.stabTick + 8 && held[i].t < snapFrom) windUp.push(speed(i));
-      if (held[i].t >= snapFrom) snap.push(speed(i));
-    }
-    assert.equal(snap.length, toss.snapTicks);
-    const slowest = Math.min(...snap);
-    const windUpAverage = windUp.reduce((a, b) => a + b, 0) / windUp.length;
-    assert.ok(slowest >= 3 * windUpAverage, `snap ${slowest.toFixed(1)} px/tick vs wind-up ${windUpAverage.toFixed(1)}`);
-    // let go ahead of Kratos, not on top of him: the first flying tick starts there
-    const flying = run.find((k) => k.phase === 'throw' && k.t === toss.releaseTick + 1)!;
-    assert.ok((flying.victim.x - flying.player.x) * flying.player.facing >= toss.releaseAheadPx, 'let go ahead of Kratos');
-  });
-
   it('once let go he tumbles through four frames instead of sliding as one cut-out', () => {
-    const flying = run.filter((k) => k.phase === 'throw' && k.t >= toss.releaseTick + 1);
+    const flying = run.filter((k) => k.phase === 'throw' && k.t >= toss.releaseTick + 1 && !k.victim.grounded);
     const frames = new Set(flying.map((k) => k.pose!.textureKey));
     assert.ok(frames.size >= 3, `${[...frames].join(',')}`);
     for (const f of frames) assert.ok(f.startsWith('legionnaire-tumble-'), f);
@@ -345,8 +301,8 @@ describe('circle grab: the two Toss chains are one whip (user: "se ven las dos c
     const run = record(TOSS, 130).filter((k) => k.phase === 'throw' && k.t >= toss.releaseTick - toss.snapTicks && k.t < toss.releaseTick + 8);
     assert.ok(run.length >= toss.snapTicks + 8);
     for (const k of run) {
-      // the hook the scene uses: the soldier's neck while he is whipped over, his body once he flies
-      const hook: readonly [number, number] = k.t < toss.releaseTick ? tossNeckWorld(k.player, k.t) : [k.victim.x, k.victim.y - 20];
+      // the hook the scene uses: the soldier's waist while he is swung, his body once he flies
+      const hook: readonly [number, number] = k.t < toss.releaseTick ? tossHookWorld(k.player, k.t) : [k.victim.x, k.victim.y - 20];
       const lines = tossChainLines(k.player, k.frameKey!, hook);
       assert.equal(lines.length, 2);
       const [[a0, a1], [b0, b1]] = lines;

@@ -78,7 +78,7 @@ describe('circle grab: hitstop on every blow (audit)', () => {
     const afterGrab = (action: GameAction) => (tick: number): GameAction[] => (tick === 3 ? [action] : []);
     assert.equal(frozenTicksAt('break', CONFIG.player.grab.ripTick, (t, p) => (t === 0 ? ['grab'] : afterGrab('heavy-attack')(t))), hitstop.rip);
     assert.equal(frozenTicksAt('throw', CONFIG.player.grab.toss.stabTick, (t) => (t === 0 ? ['grab'] : afterGrab('light-attack')(t))), hitstop.toss);
-    assert.equal(frozenTicksAt('throw', CONFIG.player.grab.toss.releaseTick, (t) => (t === 0 ? ['grab'] : afterGrab('light-attack')(t))), hitstop.toss);
+    assert.equal(frozenTicksAt('throw', CONFIG.player.grab.toss.releaseTick, (t) => (t === 0 ? ['grab'] : afterGrab('light-attack')(t))), hitstop.release);
   });
 });
 
@@ -167,8 +167,8 @@ describe('circle grab: the floor stabs are a furious burst (user: "chan, chan, c
 describe('circle grab: one impact grammar for every blow (game feel)', () => {
   const { hitstop, shake } = CONFIG.player.grab;
 
-  it('freeze and shake grow on the same scale: punch < stab < Toss < Rip < slam, the killing stab between the stab and the Rip', () => {
-    const order = ['punch', 'stab', 'toss', 'rip', 'slam'] as const;
+  it('freeze and shake grow on the same scale: punch < stab < Toss < its release < Rip < slam, the killing stab between the stab and the Rip', () => {
+    const order = ['punch', 'stab', 'toss', 'release', 'rip', 'slam'] as const;
     for (let i = 1; i < order.length; i += 1) {
       assert.ok(hitstop[order[i]] > hitstop[order[i - 1]], `hitstop ${order[i - 1]} ${hitstop[order[i - 1]]} < ${order[i]} ${hitstop[order[i]]}`);
       assert.ok(shake[order[i]].px > shake[order[i - 1]].px, `shake ${order[i - 1]} < ${order[i]}`);

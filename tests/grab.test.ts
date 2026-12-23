@@ -741,12 +741,14 @@ describe('Toss (□): the sword goes in, then he is thrown aside (GoW 1 video an
     assert.equal(victim.aiState, 'grabbed', 'still held after the stab');
   });
 
-  it('a victim the stab kills is not thrown: it just dies', () => {
+  it('the stab never kills him: whoever goes on the blade is swung and thrown, and the throw finishes him', () => {
     const { world, victim } = held(CONFIG.player.grab.toss.stabDamage);
     stepTicks(world, [], CONFIG.player.grab.toss.stabTick);
-    assert.equal(victim.isDead, true);
-    stepTicks(world, [], CONFIG.player.grab.toss.releaseTick);
-    assert.equal(victim.aiState, 'death', 'no flight after dying on the blade');
+    assert.equal(victim.isDead, false);
+    assert.equal(victim.hp, 1);
+    stepTicks(world, [], CONFIG.player.grab.toss.releaseTick - CONFIG.player.grab.toss.stabTick);
+    assert.equal(victim.isDead, true, 'the throw kills him');
+    assert.equal(victim.vx, CONFIG.player.grab.throwVx, 'and he flies all the same');
   });
 });
 

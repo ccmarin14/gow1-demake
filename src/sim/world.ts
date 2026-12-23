@@ -17,7 +17,8 @@ import { isGuarding, startGuard, stepGuard } from './guard';
 import { stepLegionnaire } from './legionnaire';
 import { stepHydra } from './hydra';
 import { isCastingMagic, stepMagic } from './magic';
-import { bufferGrabInput, bufferTossExit, isGrabbing, isLastStab, leaveToss, startGrab, stepGrab } from './grab';
+import { bufferGrabInput, bufferTossExit, isGrabbing, isLastStab, leaveToss, startGrab, stepGrab, tossSide } from './grab';
+import { tossCircle } from './tossSpin';
 import { damageEnemy } from './damage';
 import { STRIKES, branchStrike, chainStrike, stepGroundFires, strikeChainTicks, strikeGravityAt, queueChain, startStrike, stepStrike, strikeCancellable, strikeLength, strikePhaseAt, type HeldDirection, type StrikeImpactNotice, type StrikeState } from './strike';
 import { buildLevel1Map, computeCameraScrollX, getSegmentAtX, type LevelMapData } from './map';
@@ -230,6 +231,46 @@ export class World {
       this.savedPlayerData = capturePlayerData(p);
     }
     return ok;
+  }
+
+  /** `body`, a soldier swung or thrown by the Toss, crashes into `other`. Returns true when it kills him. */
+  private hitWithBody(other: EntityState, body: EntityState, blow: 'stab' | 'toss'): boolean {
+    const { collateralDamage, hitstop, shake } = CONFIG.player.grab;
+    body.attackHits.push(other.id);
+    const killed = damageEnemy(other, collateralDamage, CONFIG.enemy.legionnaire.knockdownTicks);
+    this.registerImpacts(1);
+    this.hitstopTicks = Math.max(this.hitstopTicks, hitstop[blow]);
+    this.strikeHitNotice = { x: other.x, y: other.y - 14, power: 20, kind: 'heavy' };
+    this.strikeImpactNotice = {
+      x: other.x,
+      y: other.y,
+      dust: [other.x - 8, other.x + 8],
+      shake: { px: shake[blow].px, ticks: Math.round((shake[blow].ms * 60) / 1000) },
+    };
+    return killed;
+  }
+
+  /** The soldier Kratos swings round in the Toss hits everyone on the stretch he covered in this tick. */
+  private sweepWithToss(player: EntityState): void {
+    if (player.grabPhase !== 'throw') return;
+    const { releaseTick, sweepReachPx, sweepVx, sweepVy } = CONFIG.player.grab.toss;
+    const now = player.grabTicks <= releaseTick ? tossCircle(player.grabTicks) : null;
+    const body = this.targets.find((t) => t.id === player.grabTargetId);
+    if (!now || !body) return;
+    const before = tossCircle(player.grabTicks - 1) ?? now;
+    const side = tossSide(player);
+    for (const other of this.targets) {
+      if (!canBeBowledOver(other, body) || other.aiState === 'knockdown') continue;
+      const dx = (other.x - player.x) * side;
+      if (dx < Math.min(before.x, now.x) - sweepReachPx || dx > Math.max(before.x, now.x) + sweepReachPx) continue;
+      if (Math.abs(other.y - player.y) > 28) continue;
+      if (this.hitWithBody(other, body, 'stab')) continue;
+      other.aiState = 'juggle';
+      other.aiTicks = 0;
+      other.grounded = false;
+      other.vx = (other.x < player.x ? -1 : 1) * sweepVx;
+      other.vy = sweepVy;
+    }
   }
 
   spawnEnemy(kind: 'legionnaire' | 'archer', x: number, facing: -1 | 1 = -1, immediate = true): EntityState {
@@ -842,11 +883,12 @@ export class World {
             if (jumpEdge) followUpEdges.push('jump');
             if (dodgeEdge) followUpEdges.push('dodge');
           }
-          stepGrab(player, this.targets, followUpEdges);
+          stepGrab(player, this.targets, followUpEdges, undefined, steadyDirection);
           // Only the freeze is simulation: the shake, blood, sparks and sound of each circle blow are fired once by the
           // scene on the tick of the contact, from the same scale (`CONFIG.player.grab.shake`). These blows used to
           // also raise the strike notices, so the punch and the slam sounded twice and the first, weaker shake won.
           const grabHitstop = CONFIG.player.grab.hitstop;
+          this.sweepWithToss(player);
           if (player.grabPhase === 'pummel' && player.grabTicks === 4) {
             this.hitstopTicks = grabHitstop.punch;
             this.registerImpacts(1);
@@ -857,7 +899,7 @@ export class World {
             this.hitstopTicks = grabHitstop.toss;
             this.registerImpacts(1);
           } else if (player.grabPhase === 'throw' && player.grabTicks === CONFIG.player.grab.toss.releaseTick) {
-            this.hitstopTicks = grabHitstop.toss;
+            this.hitstopTicks = grabHitstop.release;
             this.registerImpacts(1);
           } else if (player.grabPhase === 'break' && player.grabTicks === CONFIG.player.grab.ripTick) {
             this.hitstopTicks = grabHitstop.rip;
@@ -1303,48 +1345,22 @@ export class World {
             target.aiState === 'juggle' &&
             target.vy > 100 &&
             target.vx * player.facing < 0 &&
-            (target.x - player.x) * player.facing <= 18
+            (target.x - player.x) * player.facing <= 18 &&
+            // (not whoever the Toss flung away behind Kratos)
+            (target.x - player.x) * player.facing > -18
           ) {
             target.x = player.x + player.facing * 18;
             target.vx = 0;
           }
           // Si el enemigo fue lanzado como proyectil humano (□ en agarre), derriba a otros enemigos en su trayectoria
-          if (target.aiState === 'juggle' && Math.abs(target.vx) >= 180) {
+          const thrownBody = target.thrownDead === true && !target.grounded;
+          if ((target.aiState === 'juggle' || thrownBody) && Math.abs(target.vx) >= 180) {
             for (let j = 0; j < this.targets.length; j += 1) {
               const other = this.targets[j];
-              if (
-                other.id === target.id ||
-                other.id === PLAYER_ID ||
-                other.isDead ||
-                other.aiState === 'death' ||
-                other.kind === 'hydra' ||
-                target.attackHits.includes(other.id)
-              ) {
-                continue;
-              }
+              if (!canBeBowledOver(other, target)) continue;
               if (Math.abs(other.x - target.x) <= 24 && Math.abs(other.y - target.y) <= 28) {
-                target.attackHits.push(other.id);
-                const killed = damageEnemy(
-                  other,
-                  CONFIG.player.grab.collateralDamage,
-                  CONFIG.enemy.legionnaire.knockdownTicks,
-                );
-                this.registerImpacts(1);
                 // a soldier thrown by the Toss knocks another one down: a Toss blow of the circle grammar
-                const tossShake = CONFIG.player.grab.shake.toss;
-                this.hitstopTicks = Math.max(this.hitstopTicks, CONFIG.player.grab.hitstop.toss);
-                this.strikeHitNotice = { x: other.x, y: other.y - 14, power: 20, kind: 'heavy' };
-                this.strikeImpactNotice = {
-                  x: other.x,
-                  y: other.y,
-                  dust: [other.x - 8, other.x + 8],
-                  shake: { px: tossShake.px, ticks: Math.round((tossShake.ms * 60) / 1000) },
-                };
-                if (killed) {
-                  other.aiState = 'death';
-                  other.aiTicks = 0;
-                  other.isDead = true;
-                } else {
+                if (!this.hitWithBody(other, target, 'toss')) {
                   other.aiState = 'knockdown';
                   other.aiTicks = 0;
                   other.grounded = true;
@@ -1387,6 +1403,14 @@ export class World {
                   if (target.aiState === 'spawning') {
                     target.aiState = target.kind === 'archer' ? 'reposition' : 'approach';
                     target.aiTicks = 0;
+                  } else if (target.thrownDead && target.isDead) {
+                    target.vx = 0;
+                    this.strikeImpactNotice = {
+                      x: target.x,
+                      y: target.y,
+                      dust: [target.x - 12, target.x + 12],
+                      shake: { px: 3, ticks: 5 },
+                    };
                   } else if (target.kind === 'legionnaire' && target.aiState === 'juggle') {
                     const wasThrownFlight = Math.abs(target.vx) >= 120;
                     target.aiState = 'knockdown';
@@ -1593,6 +1617,18 @@ function limitContactAdvance(startX: number, nextX: number, otherX: number, gap:
 }
 
 /** Ticks a direction must be held before a combo link turns toward it. */
+/** Whether `body`, swung or thrown by the Toss, can still crash into `other` (once per Toss; the hydra is too big). */
+function canBeBowledOver(other: Readonly<EntityState>, body: Readonly<EntityState>): boolean {
+  return (
+    other.id !== body.id &&
+    other.id !== PLAYER_ID &&
+    !other.isDead &&
+    other.aiState !== 'death' &&
+    other.kind !== 'hydra' &&
+    !body.attackHits.includes(other.id)
+  );
+}
+
 /** Left or right held (-1 / 1), or neither or both (0). */
 function heldDirection(input: readonly GameAction[]): HeldDirection {
   const left = input.includes('move-left');

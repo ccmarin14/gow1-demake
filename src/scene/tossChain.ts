@@ -1,12 +1,14 @@
 import { CONFIG } from '../config';
 import { crescentBands, fillPixelPolygon } from '../entities/strikeArt';
 import type { PixelSink } from '../entities/pixelBuffer';
+import { tossSide } from '../sim/grab';
 import type { EntityState } from '../sim/types';
-import { tossChainLines, tossNeckWorld, tossWhipPath } from './grabPose';
+import { tossBehindKratos, tossChainLines, tossFirePath, tossHookWorld } from './grabPose';
 
 /**
  * The chains of the Toss (user: the dashed white line was ugly and the stretch did not read). As in GoW 1, two iron
- * chains end in the burning Blades of Chaos stuck in the soldier. They leave rippling, snap tight when he reaches
+ * chains end in the burning Blades of Chaos stuck in the soldier. Kratos swings him round at the end of them, and
+ * when he is let go they leave rippling, snap tight when he reaches
  * the end of them, and the blades are torn out and fly back to Kratos' hands, on fire, with the chain bunching up
  * behind them. `TossChainMotion` decides where everything is (no Phaser: tests run it) and `drawTossChain` draws it.
  */
@@ -21,6 +23,8 @@ export interface TossChainView {
   flame: { dir: Point; lengthPx: number };
   /** 0..1 along the chain: where the glint of the snap runs, or null. */
   glint: number | null;
+  /** True while the soldier passes behind Kratos: the chains go under him too. */
+  behind: boolean;
 }
 
 export interface TossChainInput {
@@ -61,7 +65,7 @@ export class TossChainMotion {
   update({ player, victim, frameKey, frame }: TossChainInput): TossChainView | null {
     const toss = CONFIG.player.grab.toss;
     const t = player.grabTicks;
-    const out = player.grabPhase === 'throw' && t >= toss.releaseTick - toss.snapTicks;
+    const out = player.grabPhase === 'throw' && t >= toss.liftFrom;
     const last = this.motion;
     if (player.isDead || player.hitstunTicks > 0 || (last && frame < last.frame) || (!out && !last)) {
       this.motion = null;
@@ -85,7 +89,7 @@ export class TossChainMotion {
     else if (m.phase === 'out') {
       const pullAt = toss.chainTicks - toss.chainReturnTicks;
       if (!out) startReturn(toss.cancelReelTicks);
-      else if (since < 0) m.hook = tossNeckWorld(player, t);
+      else if (since < 0 || (since === 0 && victim?.aiState === 'grabbed')) m.hook = tossHookWorld(player, t);
       else if (victim && since < pullAt && (since === 0 || !victim.grounded)) m.hook = [victim.x, victim.y - BODY_CENTER_PX];
       else startReturn(toss.chainReturnTicks);
     }
@@ -115,6 +119,7 @@ export class TossChainMotion {
       // stuck in the soldier, the fire is blown back along the chain
       flame: { dir: unit(m.hook, grip), lengthPx: since < 0 ? 6 : 9 + (since % 3) * 2 },
       glint: tight >= 0 ? (tight + 1) / TIGHT_TICKS : null,
+      behind: tossBehindKratos(player),
     };
   }
 
@@ -140,6 +145,7 @@ export class TossChainMotion {
       // pulled by the hilt: the fire streams away from Kratos, longer as they speed up
       flame: { dir: unit(grip, at), lengthPx: 10 + Math.round(10 * k) + (Math.floor(m.progress) % 2) * 2 },
       glint: null,
+      behind: false,
     };
   }
 }
@@ -251,19 +257,20 @@ export function drawTossChain(g: PixelSink, view: TossChainView): void {
 /** Ticks after the release in which the arc of the whip burns out. */
 export const WHIP_FIRE_FADE_TICKS = 5;
 
-/** The arc the soldier is whipped along, as a fire crescent that burns out from its tail (it was a pale bar). */
+/** The fire behind the soldier as he is swung; after the release it burns out from its tail. */
 export function drawWhipFire(g: PixelSink, player: Readonly<EntityState>): void {
   const { releaseTick, snapTicks } = CONFIG.player.grab.toss;
   const { trail } = CONFIG.presentation.strikeArt;
-  const t = player.grabTicks;
-  const since = t - releaseTick;
-  if (player.grabPhase !== 'throw' || t < releaseTick - snapTicks || since >= WHIP_FIRE_FADE_TICKS) return;
+  const { whipWidthPx, swingWidthPx } = CONFIG.presentation.tossChain;
+  const since = player.grabTicks - releaseTick;
+  if (player.grabPhase !== 'throw' || since >= WHIP_FIRE_FADE_TICKS) return;
   const gone = Math.max(0, since) / WHIP_FIRE_FADE_TICKS;
-  const facing = player.facing === -1 ? -1 : 1;
-  // built facing right at the origin (the crescent grows to the inside of a clockwise sweep), then mirrored
-  const path = tossWhipPath({ ...player, x: 0, y: 0, facing: 1 }, t, 40);
+  const width = since >= -snapTicks ? whipWidthPx : swingWidthPx;
+  // built as if he were let go to the right, then mirrored
+  const path = tossFirePath(player);
   const burning = path.slice(Math.floor(gone * (path.length - 3)));
-  for (const band of crescentBands(burning, CONFIG.presentation.tossChain.whipWidthPx * (1 - gone * 0.6), trail)) {
-    fillPixelPolygon(g, band.points.map(([x, y]): [number, number] => [player.x + facing * x, player.y + y]), band.color);
+  const side = tossSide(player);
+  for (const band of crescentBands(burning, width * (1 - gone * 0.6), trail)) {
+    fillPixelPolygon(g, band.points.map(([x, y]): [number, number] => [player.x + side * x, player.y + Math.min(-1, y)]), band.color);
   }
 }

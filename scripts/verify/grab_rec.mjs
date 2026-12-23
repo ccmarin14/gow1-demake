@@ -1,5 +1,5 @@
 // Records every tick of a grab sequence from the real game (full canvas) -> docs/tmp/grab-rec/<name>/<tick>_<phase>_<grabTicks>.png (BL-45).
-// Usage: node scripts/verify/grab_rec.mjs <cdpPort> <url> <name> <steps>   steps: comma list of l (○), j (□), i (△), a / d (turn), s (dodge), wNNN (wait ms), @phase (wait for a grab phase)
+// Usage: node scripts/verify/grab_rec.mjs <cdpPort> <url> <name> <steps>   steps: comma list of l (○), j (□), i (△), a / d (turn), s (dodge), a key and ms to hold it (a900), +N / +-N (spawns a legionnaire N px from Kratos), wNNN (wait ms), @phase (wait for a grab phase)
 import { writeFileSync, mkdirSync } from 'node:fs';
 const [port, url, name, seq] = [process.argv[2], process.argv[3], process.argv[4], process.argv[5]];
 const out = `docs/tmp/grab-rec/${name}`; mkdirSync(out, { recursive: true });
@@ -33,7 +33,13 @@ const waitPhase = async (ph, ms = 3000) => { for (let i = 0; i < ms / 10; i++) {
 for (const step of seq.split(',')) {
   if (step.startsWith('w')) { await sleep(Number(step.slice(1))); continue; }
   if (step.startsWith('@')) { await waitPhase(step.slice(1)); continue; }
-  await key(step);
+  if (step.startsWith('+')) {
+    await ev(`(() => { const g = window.__GOW8B; const p = g.snapshot().entities.find((e) => e.kind === 'player'); g.spawnEnemy('legionnaire', p.x + ${Number(step.slice(1))}); return true; })()`);
+    continue;
+  }
+  const held = /^([a-z])(\d+)$/.exec(step);
+  if (held) await key(held[1], Number(held[2]));
+  else await key(step);
 }
 await sleep(900);
 await ev('window.__capOn = false; true');
