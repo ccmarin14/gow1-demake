@@ -1,12 +1,37 @@
 {
   "character": "ui",
-  "palette": "hud.json",
+  "palette": "ui.json",
   "frame_size": {
-    "w": 48,
-    "h": 20
+    "w": 224,
+    "h": 40
   },
   "anchors": {
-    "ground": 27
+    "ground": 39
   },
-  "frames": []
+  "frames": [
+    {
+      "file": "menu-font-display.txt",
+      "state": "menu",
+      "grounded": false,
+      "png": "menu-font-display"
+    },
+    {
+      "file": "menu-font-body.txt",
+      "state": "menu",
+      "grounded": false,
+      "png": "menu-font-body"
+    },
+    {
+      "file": "menu-title.txt",
+      "state": "menu",
+      "grounded": false,
+      "png": "menu-title"
+    },
+    {
+      "file": "menu-icons.txt",
+      "state": "menu",
+      "grounded": false,
+      "png": "menu-icons"
+    }
+  ]
 }

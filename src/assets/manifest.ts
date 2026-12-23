@@ -1,5 +1,6 @@
 import { PLAYER_SPRITE_HEIGHT, PLAYER_SPRITE_WIDTH } from '../config';
 import { STRIKES } from '../sim/strike';
+import { SHEET_KEYS } from '../ui/menu/menuArt';
 
 export type AssetDomain =
   | 'characters'
@@ -150,6 +151,7 @@ export const ASSETS: Record<AssetDomain, readonly AssetEntry[]> = {
   ui: [
     { key: 'hud-sword-pixel', path: 'assets/ui/hud-sword-pixel.png' },
     { key: 'hud-sword-faithful', path: 'assets/ui/hud-sword-faithful.png' },
+    ...SHEET_KEYS.map((key) => ({ key, path: `assets/ui/${key}.png` })),
   ],
   fx: [],
   audio: [],

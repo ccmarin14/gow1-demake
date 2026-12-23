@@ -179,9 +179,41 @@ body.has-touch-controls .test-controls button {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Pause: in portrait over the movement buttons, level with L1 (the top of the 236 px combat grid). */
+.touch-system {
+  position: absolute;
+  left: 4px;
+  bottom: calc(max(4px, env(safe-area-inset-bottom)) + 192px);
+  pointer-events: auto;
+}
+
+.action-pause {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.action-pause::before,
+.action-pause::after {
+  content: '';
+  width: 5px;
+  height: 18px;
+  background: currentColor;
+}
+
 @media (orientation: landscape) {
   body.has-touch-controls { place-items: center; }
   .touch-pad { inset: 0 0 0 0; }
+  /* The free corner above R1. */
+  .touch-system {
+    inset: max(4px, env(safe-area-inset-top)) 4px auto auto;
+  }
+}
+
+/* A shorter screen leaves no room above R1: the corner over the movement buttons is always free. */
+@media (orientation: landscape) and (max-height: 345px) {
+  .touch-system { inset: max(4px, env(safe-area-inset-top)) auto auto 4px; }
 }
 
 .touch-button.is-held {

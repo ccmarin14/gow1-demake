@@ -1,22 +1,25 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { installTouchControls, touchActions, consumeTouchTaps } from '../src/input/touchControls';
+import { World } from '../src/sim/world';
 
-it('provides magic alongside existing touch actions and releases them', () => {
-  class Element {
-    type = '';
-    className = '';
-    textContent: string | null = null;
-    children: Element[] = [];
-    attributes: Record<string, string> = {};
-    listeners: Record<string, (event: any) => void> = {};
-    classList = { add() {}, remove() {} };
-    appendChild(child: Element) { this.children.push(child); }
-    setAttribute(name: string, value: string) { this.attributes[name] = value; }
-    addEventListener(name: string, listener: (event: any) => void) { this.listeners[name] = listener; }
-    setPointerCapture() {}
-    querySelectorAll() { return []; }
-  }
+class Element {
+  type = '';
+  className = '';
+  textContent: string | null = null;
+  children: Element[] = [];
+  attributes: Record<string, string> = {};
+  listeners: Record<string, (event: any) => void> = {};
+  classList = { add() {}, remove() {} };
+  appendChild(child: Element) { this.children.push(child); }
+  setAttribute(name: string, value: string) { this.attributes[name] = value; }
+  addEventListener(name: string, listener: (event: any) => void) { this.listeners[name] = listener; }
+  setPointerCapture() {}
+  querySelectorAll() { return []; }
+}
+
+/** Installs the controls on a stand-in touch page and hands its buttons to the check. */
+function withTouchPage(check: (buttons: Element[], groups: Element[]) => void): void {
   const body = new Element();
   const oldWindow = globalThis.window;
   const oldDocument = globalThis.document;
@@ -26,16 +29,56 @@ it('provides magic alongside existing touch actions and releases them', () => {
   });
   try {
     installTouchControls();
-    const buttons = body.children[0].children.flatMap(group => group.children);
+    const groups = body.children[0].children;
+    check(groups.flatMap(group => group.children), groups);
+  } finally {
+    Object.assign(globalThis, { window: oldWindow, document: oldDocument });
+  }
+}
+
+const press = { preventDefault() {}, pointerId: 1 };
+const named = (buttons: Element[], action: string) => buttons.find(button => button.attributes['aria-label'] === action)!;
+
+it('provides magic alongside existing touch actions and releases them', () => {
+  withTouchPage((buttons) => {
     const actions = buttons.map(button => button.attributes['aria-label']);
-    assert.deepEqual(actions, ['move-left', 'move-down', 'move-right', 'guard', 'magic', 'context-action', 'light-attack', 'heavy-attack', 'grab', 'jump', 'dodge-back', 'dodge-forward']);
-    const magic = buttons.find(button => button.attributes['aria-label'] === 'magic')!;
-    magic.listeners.pointerdown({ preventDefault() {}, pointerId: 1 });
+    assert.deepEqual(actions, ['move-left', 'move-down', 'move-right', 'guard', 'magic', 'context-action', 'light-attack', 'heavy-attack', 'grab', 'jump', 'dodge-back', 'dodge-forward', 'pause']);
+    const magic = named(buttons, 'magic');
+    magic.listeners.pointerdown(press);
     assert.ok(touchActions().has('magic'));
     magic.listeners.pointerup({});
     assert.ok(!touchActions().has('magic'));
     assert.ok(consumeTouchTaps().has('magic'));
-  } finally {
-    Object.assign(globalThis, { window: oldWindow, document: oldDocument });
-  }
+  });
+});
+
+it('has a pause button of its own, away from the combat buttons', () => {
+  withTouchPage((buttons, groups) => {
+    const group = groups.find(candidate => candidate.children.includes(named(buttons, 'pause')))!;
+    assert.equal(group.className, 'touch-system');
+    assert.equal(group.children.length, 1);
+  });
+});
+
+it('pauses and resumes the game with one press of the pause button each', () => {
+  withTouchPage((buttons) => {
+    const world = new World();
+    world.loadScenario('movement');
+    const pause = named(buttons, 'pause');
+    // one simulation tick reading the controls the way InputManager does
+    const tick = () => {
+      const taps = consumeTouchTaps();
+      world.step([...new Set([...touchActions(), ...taps])]);
+      return world.getFlowState();
+    };
+    assert.equal(tick(), 'playing');
+    pause.listeners.pointerdown(press);
+    assert.equal(tick(), 'paused');
+    assert.equal(tick(), 'paused', 'holding it does not toggle again');
+    pause.listeners.pointerup({});
+    tick();
+    pause.listeners.pointerdown(press);
+    pause.listeners.pointerup({});
+    assert.equal(tick(), 'playing', 'a tap shorter than a frame counts');
+  });
 });

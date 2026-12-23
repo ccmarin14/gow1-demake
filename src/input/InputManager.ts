@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import type { GameAction } from '../sim/types';
 import { DOMAIN_ACTIONS } from '../sim/types';
+import { MENU_KEYBOARD, menuKeysFrom } from '../ui/menu/menuInput';
+import type { MenuKey } from '../ui/menu/menuNav';
 import { consumeTouchTaps, touchActions } from './touchControls';
 
 const { KeyCodes } = Phaser.Input.Keyboard;
@@ -34,8 +36,11 @@ interface ActionBinding {
 
 export class InputManager {
   private readonly bindings: ActionBinding[] = [];
+  private readonly keyboard: Phaser.Input.Keyboard.KeyboardPlugin | null;
+  private menuKeys: Map<string, Phaser.Input.Keyboard.Key> | null = null;
 
   constructor(scene: Phaser.Scene) {
+    this.keyboard = scene.input.keyboard;
     const keyboard = scene.input.keyboard;
     if (!keyboard) {
       return;
@@ -46,11 +51,31 @@ export class InputManager {
     }
   }
 
+  /** What is held on the keyboard, the gamepad and the touch buttons, as menu keys. Call it instead of `poll` while a menu is open. */
+  pollMenu(): Set<MenuKey> {
+    const { keyboard } = this;
+    if (keyboard && !this.menuKeys) {
+      this.menuKeys = new Map();
+      for (const name of Object.values(MENU_KEYBOARD).flat()) {
+        this.menuKeys.set(name, keyboard.addKey(KeyCodes[name as keyof typeof KeyCodes], false));
+      }
+    }
+    return menuKeysFrom(
+      (name) => this.menuKeys?.get(name)?.isDown ?? false,
+      this.standardPad(),
+      new Set([...touchActions(), ...consumeTouchTaps()]),
+    );
+  }
+
+  private standardPad(): Gamepad | null | undefined {
+    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
+    return Array.from(pads).find((candidate) => candidate?.connected && candidate.mapping === 'standard');
+  }
+
   poll(): GameAction[] {
     const active: GameAction[] = [];
     const taps = consumeTouchTaps();
-    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
-    const pad = Array.from(pads).find((candidate) => candidate?.connected && candidate.mapping === 'standard');
+    const pad = this.standardPad();
     const gamepadActions = new Set<GameAction>();
     if (pad) {
       if (pad.axes[0] < -0.35) gamepadActions.add('move-left');

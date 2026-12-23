@@ -33,6 +33,9 @@ const ACTION_BUTTONS: readonly TouchButton[] = [
   { label: 'Adelante', action: 'dodge-forward' },
 ];
 
+/** Kept apart from the combat buttons so a thumb never pauses by accident. The two bars are drawn in CSS. */
+const SYSTEM_BUTTONS: readonly TouchButton[] = [{ label: '', action: 'pause' }];
+
 /** Actions currently held on the touch controls. */
 export function touchActions(): ReadonlySet<GameAction> {
   return held;
@@ -91,6 +94,7 @@ export function installTouchControls(): void {
   pad.className = 'touch-pad';
   pad.appendChild(makeGroup('touch-move', MOVE_BUTTONS));
   pad.appendChild(makeGroup('touch-actions', ACTION_BUTTONS));
+  pad.appendChild(makeGroup('touch-system', SYSTEM_BUTTONS));
   document.body.appendChild(pad);
   // A finger leaving the page (app switch, notification) must not leave keys stuck.
   window.addEventListener('blur', () => {
