@@ -478,6 +478,18 @@
       "png": "kratos-grab-hold"
     },
     {
+      "file": "grab-spin-a.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-grab-spin-a"
+    },
+    {
+      "file": "grab-spin-b.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-grab-spin-b"
+    },
+    {
       "file": "grab-throw-a.txt",
       "state": "grab",
       "grounded": true,

@@ -79,6 +79,8 @@
     "asc-b": { "action": "Jump_Start", "frame": 4, "pose": "asc-b.json", "ground": true },
     "grab-lunge": { "action": "Idle_Loop", "frame": 0, "pose": "grab-lunge.json", "ground": true },
     "grab-hold": { "action": "Idle_Loop", "frame": 0, "pose": "grab-hold.json", "ground": true },
+    "grab-spin-a": { "action": "Idle_Loop", "frame": 0, "pose": "grab-spin-a.json", "ground": true },
+    "grab-spin-b": { "action": "Idle_Loop", "frame": 0, "pose": "grab-spin-b.json", "ground": true },
     "grab-throw-a": { "action": "Idle_Loop", "frame": 0, "pose": "grab-throw-a.json", "ground": true },
     "grab-throw-b": { "action": "Idle_Loop", "frame": 0, "pose": "grab-throw-b.json", "ground": true },
     "grab-break-a": { "action": "Idle_Loop", "frame": 0, "pose": "grab-break-a.json", "ground": true },

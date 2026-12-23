@@ -70,6 +70,8 @@ export const STRIKE_KEYS: readonly string[] = [
 export const GRAB_KEYS: readonly string[] = [
   'kratos-grab-lunge',
   'kratos-grab-hold',
+  'kratos-grab-spin-a',
+  'kratos-grab-spin-b',
   'kratos-grab-throw-a',
   'kratos-grab-throw-b',
   'kratos-grab-break-a',

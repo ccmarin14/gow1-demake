@@ -2206,5 +2206,51 @@
       34.2,
       21.6
     ]
+  },
+  "kratos-grab-spin-a": {
+    "back": [
+      32.9,
+      31.9
+    ],
+    "spineRad": 1.93,
+    "hand": [
+      17.4,
+      23.8
+    ],
+    "farHand": [
+      27.4,
+      25.2
+    ],
+    "shoulder": [
+      29.9,
+      28.0
+    ],
+    "farShoulder": [
+      38.8,
+      31.1
+    ]
+  },
+  "kratos-grab-spin-b": {
+    "back": [
+      33.1,
+      33.0
+    ],
+    "spineRad": 1.985,
+    "hand": [
+      39.1,
+      39.6
+    ],
+    "farHand": [
+      43.5,
+      37.6
+    ],
+    "shoulder": [
+      32.4,
+      30.9
+    ],
+    "farShoulder": [
+      36.6,
+      30.3
+    ]
   }
 }
