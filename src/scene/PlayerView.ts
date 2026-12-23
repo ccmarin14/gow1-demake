@@ -93,8 +93,8 @@ export class PlayerView {
     return this.sprite.texture.key;
   }
 
-  updateWeapon(player: Readonly<EntityState> | null, strike: Readonly<StrikeSnapshot> | null = null): void {
-    this.weaponLayer.update(player, this.sprite.texture.key, strike);
+  updateWeapon(player: Readonly<EntityState> | null, strike: Readonly<StrikeSnapshot> | null = null, bladesOut = false): void {
+    this.weaponLayer.update(player, this.sprite.texture.key, strike, bladesOut);
   }
 
   /** Fire left burning on the ground by strikes (Plume). */

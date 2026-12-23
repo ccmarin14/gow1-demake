@@ -1,5 +1,5 @@
 // Records every tick of a grab sequence from the real game (full canvas) -> docs/tmp/grab-rec/<name>/<tick>_<phase>_<grabTicks>.png (BL-45).
-// Usage: node scripts/verify/grab_rec.mjs <cdpPort> <url> <name> <steps>   steps: comma list of l (○), j (□), i (△), wNNN (wait ms), @phase (wait for a grab phase)
+// Usage: node scripts/verify/grab_rec.mjs <cdpPort> <url> <name> <steps>   steps: comma list of l (○), j (□), i (△), a / d (turn), s (dodge), wNNN (wait ms), @phase (wait for a grab phase)
 import { writeFileSync, mkdirSync } from 'node:fs';
 const [port, url, name, seq] = [process.argv[2], process.argv[3], process.argv[4], process.argv[5]];
 const out = `docs/tmp/grab-rec/${name}`; mkdirSync(out, { recursive: true });
@@ -16,7 +16,7 @@ await send('Emulation.setDeviceMetricsOverride', { width: 960, height: 540, devi
 await send('Page.navigate', { url });
 for (let i = 0; i < 100 && !(await ev('!!window.__GOW8B')); i++) await sleep(100);
 await sleep(1500);
-const K = { ' ': [' ', 'Space', 32], l: ['l', 'KeyL', 76], j: ['j', 'KeyJ', 74], i: ['i', 'KeyI', 73] };
+const K = { ' ': [' ', 'Space', 32], l: ['l', 'KeyL', 76], j: ['j', 'KeyJ', 74], i: ['i', 'KeyI', 73], a: ['a', 'KeyA', 65], d: ['d', 'KeyD', 68], s: ['Shift', 'ShiftLeft', 16] };
 const key = async (k, hold = 50) => { const [a, b, c] = K[k]; await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: a, code: b, windowsVirtualKeyCode: c, nativeVirtualKeyCode: c }); await sleep(hold); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: a, code: b, windowsVirtualKeyCode: c, nativeVirtualKeyCode: c }); };
 await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 480, y: 270, button: 'left', clickCount: 1 });
 await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 480, y: 270, button: 'left', clickCount: 1 });

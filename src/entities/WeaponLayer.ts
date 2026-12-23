@@ -116,12 +116,14 @@ export class WeaponLayer {
     this.groundFires = scene.add.graphics().setDepth(DEPTH_TRAIL_FRONT);
   }
 
-  update(player: Readonly<EntityState> | null, frameKey = '', strike: Readonly<StrikeSnapshot> | null = null): void {
+  /** `bladesOut`: both blades are at the end of the Toss chains (`TossChainLayer`), neither in hand nor on the back. */
+  update(player: Readonly<EntityState> | null, frameKey = '', strike: Readonly<StrikeSnapshot> | null = null, bladesOut = false): void {
     const alive = CONFIG.presentation.weaponArt && player !== null && !player.isDead;
     const striking = alive && strike !== null && this.directions.keys.length > 0;
     const isGrabStab =
       alive &&
       !striking &&
+      !bladesOut &&
       player !== null &&
       (player.grabPhase === 'floorhold' ||
         player.grabPhase === 'stab' ||
@@ -131,7 +133,7 @@ export class WeaponLayer {
     const guarding =
       alive && !striking && player !== null && player.guardPhase !== 'none' && this.directions.keys.length > 0;
 
-    this.updateBackBlades(alive && !striking ? player : null, frameKey, isGrabStab, guarding);
+    this.updateBackBlades(alive && !striking && !bladesOut ? player : null, frameKey, isGrabStab, guarding);
     if (striking && player && strike) {
       this.drawStrike(player, strike);
     } else if (isGrabStab && player) {

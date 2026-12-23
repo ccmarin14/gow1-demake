@@ -210,8 +210,10 @@ grab: {
     releaseTick: 38,
     snapTicks: 3,
     releaseAheadPx: 26,
-    /** Ticks the two chains stay on the flying soldier (and then reel back). */
+    /** Ticks the two chains are out, from the release until the blades are back in his hands. */
     chainTicks: 26,
+    /** The last of those ticks: the blades are torn out of the soldier and fly back. */
+    chainReturnTicks: 9,
     /**
      * Ticks after the release from which □, △, ○, a dodge or a jump cut the follow-through short (it used to lock
      * Kratos for ~35 ticks and drop every press). A press made from the whip on is kept until then.
@@ -585,6 +587,19 @@ export const CONFIG = {
       glintColor: 0xffe2aa,
       /** The glint shows during the first `glintFraction` of the hold phase. */
       glintFraction: 0.15,
+    },
+    /**
+     * The chains of the Toss (`tossChain.ts`): iron links `pitchPx` apart, the second chain darker behind the first,
+     * the last `hotPx` red-hot from the blade. `whipWidthPx` is the widest part of the fire arc of the whip.
+     */
+    tossChain: {
+      pitchPx: 3,
+      hotPx: 16,
+      whipWidthPx: 5,
+      glintColor: 0xfff4d8,
+      iron: { light: 0xd8ccb8, mid: 0xa09488, dark: 0x7c7074, hole: 0x140f14 },
+      backIron: { light: 0x837870, mid: 0x5e5456, dark: 0x453c44, hole: 0x140f14 },
+      hot: { light: 0xffc266, mid: 0xe86c24, dark: 0x9c2416, hole: 0x3c0c10 },
     },
     /**
      * `weaponArt` draws the Blades of Chaos on Kratos' back (`WeaponLayer`).

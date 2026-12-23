@@ -15,13 +15,9 @@ import { InputManager } from '../input/InputManager';
 import { HudLayer } from '../ui/HudLayer';
 import { GameFlowOverlay } from '../ui/GameFlowOverlay';
 import { PlayerView } from './PlayerView';
+import { TossChainLayer } from './TossChainLayer';
 import { EnemyView } from './EnemyView';
-import { drawChain } from '../entities/strikeArt';
-import { grabImpactPoint, kratosGrabFrameKey, ripHalvesOrigin, tossChainLines, tossNeckWorld, tossWhipPath } from './grabPose';
-
-/** The Toss whip: the smear fades over this many ticks after the release; the chains stay taut this many while he flies. */
-const TOSS_SMEAR_FADE_TICKS = 4;
-const TOSS_TAUT_TICKS = 14;
+import { grabImpactPoint, kratosGrabFrameKey, ripHalvesOrigin, tossNeckWorld } from './grabPose';
 import { RipHalves } from './RipHalves';
 import { VfxLayer } from './VfxLayer';
 import { parryFeedbackCount } from './parryFeedback';
@@ -71,10 +67,8 @@ export class ShellScene extends Phaser.Scene {
   hudLayer!: HudLayer;
   flowOverlay!: GameFlowOverlay;
   vfxLayer!: VfxLayer;
-  /** The chain that tethers the thrown soldier to Kratos for a moment after the Toss. */
-  private tossChain!: Phaser.GameObjects.Graphics;
-  /** The last tick of the Toss drawn, to reel its chains back when the player cuts it short. */
-  private tossReel: { victimId: string | null; grabTicks: number; frame: number } | null = null;
+  /** The chains and blades that tether the thrown soldier to Kratos for a moment after the Toss. */
+  private tossChain!: TossChainLayer;
   /** The two halves of a soldier torn in two by the Rip. */
   private ripHalves!: RipHalves;
   soundManager!: SoundManager;
@@ -138,7 +132,7 @@ export class ShellScene extends Phaser.Scene {
     this.hudLayer = new HudLayer(this);
     this.flowOverlay = new GameFlowOverlay(this);
     this.vfxLayer = new VfxLayer(this);
-    this.tossChain = this.add.graphics().setDepth(1.1);
+    this.tossChain = new TossChainLayer(this);
     this.ripHalves = new RipHalves(
       this,
       (x, y) => this.vfxLayer.emitBloodBurst(x, y - 6, 14),
@@ -571,13 +565,6 @@ export class ShellScene extends Phaser.Scene {
         this.prevFxTicks = player.grabTicks;
       }
 
-      this.tossChain.clear();
-      if (player && player.grabPhase === 'throw') {
-        this.drawTossWhip(player);
-        this.tossReel = { victimId: player.grabTargetId, grabTicks: player.grabTicks, frame: this.simulation.world.frame };
-      } else if (player && this.tossReel) {
-        this.drawCutTossChains(player, this.tossReel);
-      }
       if (flowState !== 'paused') this.ripHalves.update(delta / 1000);
       this.vfxLayer.update(delta / 1000, flowState === 'paused');
     }
@@ -599,7 +586,10 @@ export class ShellScene extends Phaser.Scene {
     }
 
     const isPlayerAlive = Boolean(player && !player.isDead);
-    this.playerView?.updateWeapon(isPlayerAlive ? player : null, this.simulation.world.peekStrike());
+    const world = this.simulation.world;
+    const strike = world.peekStrike();
+    this.tossChain.update(player ?? null, (id) => world.peekEntity(id), this.playerView?.frameKey ?? '', world.frame, strike !== null);
+    this.playerView?.updateWeapon(isPlayerAlive ? player : null, strike, this.tossChain.bladesOut);
     this.playerView?.updateGroundFires(this.simulation.world.peekGroundFires());
     this.updateTargets(player);
     this.updateOrbs();
@@ -638,64 +628,6 @@ export class ShellScene extends Phaser.Scene {
         this.lastDebugText = nextText;
         this.debugText.setText(nextText);
       }
-    }
-  }
-
-  /**
-   * The Toss whip (game feel, user: "que se note más el latigazo"): while Kratos snaps the soldier over and for a
-   * few ticks after he lets go, a pale smear follows the arc the soldier's neck swept; the two chains run together
-   * out of Kratos' hands to one hook on the soldier, white and taut at the snap, taut while he flies, slack when
-   * he lands and they reel back.
-   */
-  private drawTossWhip(player: Readonly<EntityState>): void {
-    const toss = CONFIG.player.grab.toss;
-    const t = player.grabTicks;
-    const snapFrom = toss.releaseTick - toss.snapTicks;
-    const since = t - toss.releaseTick;
-    if (t < snapFrom || since >= toss.chainTicks) return;
-    const g = this.tossChain;
-    // the smear: dense along the arc, its tail fading, gone 4 ticks after the release
-    const fade = since < 0 ? 1 : 1 - since / TOSS_SMEAR_FADE_TICKS;
-    if (fade > 0) {
-      const path = tossWhipPath(player, t, 40);
-      path.forEach(([x, y], i) => {
-        const k = i / Math.max(1, path.length - 1);
-        g.fillStyle(0xf4eee0, fade * (0.15 + 0.55 * k));
-        g.fillRect(Math.round(x) - 2, Math.round(y) - 2, 5, 5);
-        g.fillStyle(0xffffff, fade * k);
-        g.fillRect(Math.round(x), Math.round(y), 1, 1);
-      });
-    }
-    // the chains: from both hands (4 px apart, along the chain) to one hook, side by side 1 px apart
-    const thrown = player.grabTargetId ? this.simulation.world.peekEntity(player.grabTargetId) : undefined;
-    if (!thrown) return;
-    const hook: readonly [number, number] = since < 0 ? tossNeckWorld(player, t) : [thrown.x, thrown.y - 20];
-    const reel = Math.min(1, Math.max(0, (since - (toss.chainTicks - 8)) / 8));
-    const slack = since < TOSS_TAUT_TICKS ? 0 : Math.min(4, (since - TOSS_TAUT_TICKS) / 2);
-    const sag = Math.max(slack, reel * 6);
-    const colors = since <= 1 ? [0xffffff, 0xd0ccd6] : [0xd0ccd6, 0x6c6674];
-    for (const [start, end] of tossChainLines(player, kratosGrabFrameKey(player) ?? 'kratos-grab-throw-b', hook, reel)) {
-      // each chain two pixels thick so it reads at 1x; the second lies right under the first
-      drawChain(g, start, end, sag, colors);
-      drawChain(g, [start[0], start[1] + 1], [end[0], end[1] + 1], sag, colors);
-    }
-  }
-
-  /** The player cut the Toss short with the chains still out: they reel back to his hands instead of vanishing. */
-  private drawCutTossChains(player: Readonly<EntityState>, cut: NonNullable<ShellScene['tossReel']>): void {
-    const { releaseTick, chainTicks, cancelReelTicks } = CONFIG.player.grab.toss;
-    const elapsed = this.simulation.world.frame - cut.frame;
-    const thrown = cut.victimId ? this.simulation.world.peekEntity(cut.victimId) : undefined;
-    const out = cut.grabTicks >= releaseTick && cut.grabTicks - releaseTick < chainTicks;
-    if (!out || !thrown || player.isDead || elapsed < 0 || elapsed >= cancelReelTicks) {
-      this.tossReel = null;
-      return;
-    }
-    const hook: readonly [number, number] = [thrown.x, thrown.y - 20];
-    const reel = elapsed / cancelReelTicks;
-    for (const [start, end] of tossChainLines(player, this.playerView?.frameKey ?? 'kratos-grab-throw-b', hook, reel)) {
-      drawChain(this.tossChain, start, end, reel * 6, [0xd0ccd6, 0x6c6674]);
-      drawChain(this.tossChain, [start[0], start[1] + 1], [end[0], end[1] + 1], reel * 6, [0xd0ccd6, 0x6c6674]);
     }
   }
 
