@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { CONFIG } from '../src/config';
+import { PixelBuffer } from '../src/entities/pixelBuffer';
 import { drawTossChain, drawWhipFire, TossChainMotion, type TossChainView } from '../src/scene/tossChain';
 import { kratosGrabFrameKey, tossChainLines } from '../src/scene/grabPose';
 import { PLAYER_ID } from '../src/sim/types';
@@ -163,5 +165,20 @@ describe('the chains of the Toss', () => {
       drawWhipFire(sink(fire, () => { whip += 1; }), shot.player);
     }
     assert.ok(links > 0 && whip > 0);
+  });
+
+  it('keep the approved drawing, pixel by pixel (the strikes share the links)', () => {
+    const hash = createHash('sha256');
+    const buffer = new PixelBuffer(440, 120);
+    for (const [facing, cutAt] of [[1, undefined], [-1, undefined], [1, toss.cancelTicks]] as const) {
+      for (const { view, player } of record(facing, cutAt)) {
+        if (!view) continue;
+        buffer.clear();
+        buffer.setOrigin(Math.round(player.x) - 220, Math.round(player.y) - 100);
+        drawTossChain(buffer, view);
+        hash.update(buffer.bytes);
+      }
+    }
+    assert.equal(hash.digest('hex'), '4b01218fa08119259d6f56502c8366d97cb2cc844ca0c97e86231544998739c3');
   });
 });

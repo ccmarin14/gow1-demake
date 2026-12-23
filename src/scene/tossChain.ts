@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { drawLinks } from '../entities/chainLinks';
 import { crescentBands, fillPixelPolygon } from '../entities/strikeArt';
 import type { PixelSink } from '../entities/pixelBuffer';
 import { tossSide } from '../sim/grab';
@@ -176,56 +177,6 @@ function strand(a: Point, b: Point, wave: (u: number) => number, floorY: number)
     points.push([a[0] + (b[0] - a[0]) * u - dy * across, Math.min(floorY - 2, a[1] + (b[1] - a[1]) * u + dx * across)]);
   }
   return points;
-}
-
-/** Iron of a link: lit edge, body, shaded edge and the dark inside it. */
-interface LinkColors {
-  light: number;
-  mid: number;
-  dark: number;
-  hole: number;
-}
-
-/**
- * Links along `points`, every other one seen face-on (a ring 5 px long and 3 px wide) and edge-on (a bar), like a
- * real chain. The last px before the blade glow with its heat, and `glint` lights the links it runs over.
- */
-export function drawLinks(g: PixelSink, points: readonly Point[], iron: LinkColors, hot: LinkColors, glint: number | null): void {
-  const { pitchPx, hotPx, glintColor } = CONFIG.presentation.tossChain;
-  const along: number[] = [0];
-  for (let i = 1; i < points.length; i += 1) {
-    along.push(along[i - 1] + Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]));
-  }
-  const total = along[along.length - 1];
-  let k = 1;
-  // counted from the blade, so the links do not crawl along the chain while it pays out
-  const count = Math.floor(total / pitchPx);
-  for (let link = count; link >= 0; link -= 1) {
-    const s = total - link * pitchPx;
-    while (k < along.length - 1 && along[k] < s) k += 1;
-    const [a, b] = [points[k - 1], points[k]];
-    const f = Math.min(1, Math.max(0, (s - along[k - 1]) / Math.max(1e-6, along[k] - along[k - 1])));
-    const [cos, sin] = unit(a, b);
-    const cx = Math.round(a[0] + (b[0] - a[0]) * f);
-    const cy = Math.round(a[1] + (b[1] - a[1]) * f);
-    const lit = glint !== null && Math.abs(s / Math.max(1, total) - glint) < 0.12;
-    const colors = total - s < hotPx ? hot : iron;
-    const face = link % 2 === 0;
-    for (let dy = -3; dy <= 3; dy += 1) {
-      for (let dx = -3; dx <= 3; dx += 1) {
-        const u = Math.abs(dx * cos + dy * sin);
-        const v = -dx * sin + dy * cos;
-        const inside = face ? u <= 2.5 && Math.abs(v) <= (u > 1.5 ? 0.5 : 1.5) : u <= 1.6 && Math.abs(v) <= 0.5;
-        if (!inside) continue;
-        const hole = face && u <= 1.5 && Math.abs(v) <= 0.5;
-        // the light comes from above whatever side the chain leaves to
-        const up = v * (cos < 0 ? -1 : 1);
-        const color = hole ? colors.hole : lit ? glintColor : !face ? colors.mid : up < -0.5 ? colors.light : up > 0.5 ? colors.dark : colors.mid;
-        g.fillStyle(color, 1);
-        g.fillRect(cx + dx, cy + dy, 1, 1);
-      }
-    }
-  }
 }
 
 /** A flame that streams from the blades: four flat bands, like the fire of the other strikes. */

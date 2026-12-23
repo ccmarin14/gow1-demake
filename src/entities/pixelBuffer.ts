@@ -77,7 +77,10 @@ export class PixelBuffer implements PixelSink {
     for (let row = y0; row < y1; row += 1) {
       this.words.fill(this.color, row * this.width + x0, row * this.width + x1);
     }
-    this.dirty = this.dirty ? union(this.dirty, x0, y0, x1, y1) : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    // most rects fall inside what is already drawn: a new bounds object only when they grow it
+    const d = this.dirty;
+    if (!d) this.dirty = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    else if (x0 < d.x || y0 < d.y || x1 > d.x + d.w || y1 > d.y + d.h) this.dirty = union(d, x0, y0, x1, y1);
     return this;
   }
 

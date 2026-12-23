@@ -266,21 +266,6 @@ export function fillPixelPolygon(g: PixelSink, polygon: readonly Vec2[], color: 
   }
 }
 
-/**
- * Chain from `a` to `b` (world px): one pixel per px of length, sagging
- * `sag` px at the middle, in links of 2 px alternating light and dark.
- */
-export function drawChain(g: PixelSink, a: Vec2, b: Vec2, sag: number, colors: readonly number[]): void {
-  const length = Math.max(1, Math.floor(Math.hypot(b[0] - a[0], b[1] - a[1])));
-  for (let i = 0; i <= length; i += 1) {
-    const u = i / length;
-    const x = a[0] + (b[0] - a[0]) * u;
-    const y = a[1] + (b[1] - a[1]) * u + sag * 4 * u * (1 - u);
-    g.fillStyle(colors[Math.floor(i / 2) % 2], 1);
-    g.fillRect(Math.round(x), Math.round(y), 1, 1);
-  }
-}
-
 /** A filled pixel disc of radius `r` centred on `p`. */
 export function drawDisc(g: PixelSink, p: Vec2, r: number, color: number): void {
   const x = Math.round(p[0]);

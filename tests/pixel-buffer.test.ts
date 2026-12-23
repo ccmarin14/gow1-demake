@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
+import { drawStrikeChain } from '../src/entities/chainLinks';
 import { PixelBuffer, packOpaque } from '../src/entities/pixelBuffer';
-import { drawChain, drawDisc, drawGroundFire, fillPixelPolygon } from '../src/entities/strikeArt';
+import { drawDisc, drawGroundFire, fillPixelPolygon } from '../src/entities/strikeArt';
 import { WINDOW_ABOVE, WINDOW_H, WINDOW_LEFT, WINDOW_W } from '../src/entities/strikeWindow';
 import {
   STRIKES,
@@ -94,7 +95,7 @@ describe('strike art on a PixelBuffer', () => {
     buffer.setOrigin(0, 0);
     for (const sink of [recorder, buffer]) {
       fillPixelPolygon(sink, [[10.4, 12.2], [90.6, 20.1], [60.5, 80.7], [20, 70]], 0xb22218);
-      drawChain(sink, [5.3, 100.3], [120.7, 60.2], 4.5, [0x969098, 0x403a46]);
+      drawStrikeChain(sink, [5.3, 100.3], [120.7, 60.2], 4.5);
       drawDisc(sink, [80.4, 40.6], 5, 0xffe2aa);
       drawGroundFire(sink, 20, 110, 105, 3, 3, 8, 7, { edge: 0x5c0e12, red: 0xb22218, orange: 0xe86c24, white: 0xffe2aa });
     }

@@ -22,7 +22,6 @@ import {
   bladeDirection,
   buildBladeDirections,
   crescentBands,
-  drawChain,
   drawDisc,
   drawFireball,
   drawGlint,
@@ -31,6 +30,7 @@ import {
   profiledTrailQuads,
   type BladeDirections,
 } from './strikeArt';
+import { drawStrikeChain } from './chainLinks';
 import { PixelLayer } from './pixelLayer';
 import { WINDOW_ABOVE, WINDOW_H, WINDOW_LEFT, WINDOW_W } from './strikeWindow';
 
@@ -274,7 +274,7 @@ export class WeaponLayer {
       let deg = blade.deg;
       if (blade.chainOut) {
         const handLocal = strikeHandAt(def, t, strikeAnchors, hand);
-        drawChain(chain, toWorld(handLocal), world, blade.sagPx, art.chainColors);
+        drawStrikeChain(chain, toWorld(handLocal), world, blade.sagPx);
         deg = (Math.atan2(blade.pos[1] - handLocal[1], blade.pos[0] - handLocal[0]) * 180) / Math.PI;
       }
       images[hand].setDepth(blade.behindBody ? DEPTH_BEHIND : DEPTH_BLADE);
