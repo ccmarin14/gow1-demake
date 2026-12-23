@@ -17,7 +17,7 @@ import { isGuarding, startGuard, stepGuard } from './guard';
 import { stepLegionnaire } from './legionnaire';
 import { stepHydra } from './hydra';
 import { isCastingMagic, stepMagic } from './magic';
-import { bufferGrabInput, isGrabbing, isLastStab, startGrab, stepGrab } from './grab';
+import { bufferGrabInput, bufferTossExit, isGrabbing, isLastStab, leaveToss, startGrab, stepGrab } from './grab';
 import { damageEnemy } from './damage';
 import { STRIKES, branchStrike, chainStrike, stepGroundFires, strikeChainTicks, strikeGravityAt, queueChain, startStrike, stepStrike, strikeCancellable, strikeLength, strikePhaseAt, type HeldDirection, type StrikeImpactNotice, type StrikeState } from './strike';
 import { buildLevel1Map, computeCameraScrollX, getSegmentAtX, type LevelMapData } from './map';
@@ -605,18 +605,18 @@ export class World {
     this.arrows = this.arrows.filter((arrow) => arrow.active);
 
     const wantsJump = this.input.includes('jump');
-    const jumpEdge = wantsJump && !this.jumpHeld;
+    let jumpEdge = wantsJump && !this.jumpHeld;
     this.jumpHeld = wantsJump;
 
     const dodgeActions = this.input.filter(action => action === 'dodge' || action === 'dodge-forward'
       || action === 'dodge-back' || action === 'dodge-left' || action === 'dodge-right');
-    const dodgePressed = dodgeActions.find(action => !this.dodgeHeld.has(action));
-    const dodgeEdge = dodgePressed !== undefined;
+    let dodgePressed: GameAction | undefined = dodgeActions.find(action => !this.dodgeHeld.has(action));
+    let dodgeEdge = dodgePressed !== undefined;
     this.dodgeHeld = new Set(dodgeActions);
 
     const wantsGuard = this.input.includes('guard');
     const wantsGrab = this.input.includes('grab');
-    const grabEdge = wantsGrab && !this.grabHeld;
+    let grabEdge = wantsGrab && !this.grabHeld;
     this.grabHeld = wantsGrab;
 
     const wantsMagic = this.input.includes('magic');
@@ -624,11 +624,11 @@ export class World {
     this.magicHeld = wantsMagic;
 
     const wantsLightAttack = this.input.includes('light-attack');
-    const lightAttackEdge = wantsLightAttack && !this.lightAttackHeld;
+    let lightAttackEdge = wantsLightAttack && !this.lightAttackHeld;
     this.lightAttackHeld = wantsLightAttack;
 
     const wantsHeavyAttack = this.input.includes('heavy-attack');
-    const heavyAttackPress = wantsHeavyAttack && !this.heavyAttackHeld;
+    let heavyAttackPress = wantsHeavyAttack && !this.heavyAttackHeld;
     this.heavyAttackHeld = wantsHeavyAttack;
     this.heavyHeldTicks = wantsHeavyAttack ? this.heavyHeldTicks + 1 : 0;
 
@@ -640,16 +640,20 @@ export class World {
     const steadyDirection: HeldDirection =
       direction !== 0 && this.directionTicks >= CONFIG.combat.feel.comboTurnMinTicks ? direction : 0;
 
+    const pressedNow: GameAction[] = [];
+    if (lightAttackEdge) pressedNow.push('light-attack');
+    if (heavyAttackPress) pressedNow.push('heavy-attack');
+    if (grabEdge) pressedNow.push('grab');
+    if (jumpEdge) pressedNow.push('jump');
+    if (dodgePressed) pressedNow.push(dodgePressed);
+
     // A strike that connects freezes the whole world for a few ticks; a press
     // made meanwhile still queues the next strike of the combo.
     if (this.hitstopTicks > 0) {
       const frozenPlayer = this.entities.find((entity) => entity.id === PLAYER_ID);
-      if (frozenPlayer && frozenPlayer.grabPhase === 'pummel') {
-        const edges: GameAction[] = [];
-        if (lightAttackEdge) edges.push('light-attack');
-        if (heavyAttackPress) edges.push('heavy-attack');
-        if (grabEdge) edges.push('grab');
-        bufferGrabInput(frozenPlayer, edges);
+      if (frozenPlayer) {
+        bufferGrabInput(frozenPlayer, pressedNow);
+        bufferTossExit(frozenPlayer, pressedNow);
       }
       if (this.strike && lightAttackEdge) {
         queueChain(this.strike, steadyDirection);
@@ -725,6 +729,19 @@ export class World {
         }
         const inHitstun = player.hitstunTicks > 0;
         const isOpeningChest = this.chests.some((c) => c.state === 'opening');
+
+        // The follow-through of the Toss gives control back early: the action pressed (now or since the whip) runs on
+        // this same tick as if it had just been pressed.
+        bufferTossExit(player, pressedNow);
+        const tossExit = inHitstun ? null : leaveToss(player, pressedNow);
+        if (tossExit) {
+          lightAttackEdge = tossExit === 'light-attack';
+          heavyAttackPress = tossExit === 'heavy-attack';
+          grabEdge = tossExit === 'grab';
+          jumpEdge = tossExit === 'jump';
+          dodgePressed = tossExit.startsWith('dodge') ? tossExit : undefined;
+          dodgeEdge = dodgePressed !== undefined;
+        }
 
         // Taking a hit or leaving the ground cuts the strike short; so do
         // guarding or jumping in its cancel window (the guard or jump then

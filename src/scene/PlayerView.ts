@@ -88,6 +88,11 @@ export class PlayerView {
     }
   }
 
+  /** Texture key of the frame Kratos shows now. */
+  get frameKey(): string {
+    return this.sprite.texture.key;
+  }
+
   updateWeapon(player: Readonly<EntityState> | null, strike: Readonly<StrikeSnapshot> | null = null): void {
     this.weaponLayer.update(player, this.sprite.texture.key, strike);
   }

@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { CONFIG } from '../src/config';
+import { PLAYER_ID } from '../src/sim/types';
+import type { EntityState, GameAction } from '../src/sim/types';
+import { World } from '../src/sim/world';
+
+// Flow of the Toss (user: more fluid circle attacks): the way in (no teleport, the choice waits for the hand) and the
+// way out (control comes back shortly after the release and an early press is kept). The hitstop stays on here.
+
+const grab = CONFIG.player.grab;
+const CANCEL_TICK = grab.toss.releaseTick + grab.toss.cancelTicks;
+
+function setup(distance = 28): { world: World; p: EntityState; victim: EntityState } {
+  const world = new World();
+  world.loadScenario('level1');
+  const p = world.peekEntity(PLAYER_ID) as EntityState;
+  const victim = world.peekEntity('legionnaire-deck-1') as EntityState;
+  for (const target of world.peekTargets() as EntityState[]) {
+    if (target.id !== victim.id) target.x = 5000;
+  }
+  p.x = 300;
+  p.facing = 1;
+  victim.x = 300 + distance;
+  victim.y = p.y;
+  victim.hp = 60;
+  return { world, p, victim };
+}
+
+function until(world: World, done: () => boolean, limit = 200): number {
+  let steps = 0;
+  while (!done()) {
+    assert.ok(steps < limit, 'the expected state was never reached');
+    world.step([]);
+    steps += 1;
+  }
+  return steps;
+}
+
+/** Grabs, chooses □ and advances to `phase: tick` of the grab. */
+function tossUntil(phase: EntityState['grabPhase'], tick: number): ReturnType<typeof setup> {
+  const s = setup();
+  s.world.step(['grab']);
+  until(s.world, () => s.p.grabPhase === 'hold' && s.p.grabTicks >= 4);
+  s.world.step(['light-attack']);
+  until(s.world, () => s.p.grabPhase === phase && s.p.grabTicks >= tick);
+  return s;
+}
+
+const outcomes: Array<{ action: GameAction; name: string; happened: (world: World, p: EntityState) => boolean }> = [
+  { action: 'light-attack', name: '□ strikes', happened: (world) => world.snapshot().strike?.id === 'square1' },
+  { action: 'heavy-attack', name: '△ strikes', happened: (world) => world.snapshot().strike?.id === 'triangle' },
+  { action: 'grab', name: '○ grabs again', happened: (_, p) => p.grabPhase === 'whiff' },
+  { action: 'dodge', name: 'dodge rolls', happened: (_, p) => p.rollPhase !== 'none' },
+  { action: 'dodge-back', name: 'directional dodge rolls', happened: (_, p) => p.rollPhase !== 'none' },
+  { action: 'jump', name: 'jump leaves the ground', happened: (_, p) => !p.grounded && p.vy < 0 },
+];
+
+describe('the way into the grab', () => {
+  it('the soldier is never pulled to Kratos: from any distance in reach Kratos covers the whole gap', () => {
+    for (const distance of [28, 48, 56, grab.reachPx]) {
+      const { world, p, victim } = setup(distance);
+      world.step(['grab']);
+      assert.equal(p.grabPhase, 'hold');
+      for (let i = 0; i < 14; i += 1) {
+        assert.equal(victim.x, 300 + distance, `distance ${distance}, tick ${i}: he stays where he was`);
+        world.step([]);
+      }
+      assert.equal(victim.x - p.x, grab.holdDistancePx, `distance ${distance}: Kratos arrived`);
+    }
+  });
+
+  const choices: Array<[GameAction, EntityState['grabPhase']]> = [
+    ['light-attack', 'throw'],
+    ['heavy-attack', 'break'],
+    ['grab', 'pummel'],
+  ];
+  for (const [action, phase] of choices) {
+    it(`${action} pressed during the lunge waits for the hand to reach the neck, and is not lost`, () => {
+      const { world, p, victim } = setup(grab.reachPx);
+      world.step(['grab']);
+      world.step([]);
+      world.step([action]);
+      assert.equal(p.grabPhase, 'hold', 'he is still on his way');
+      assert.ok((p.grabAdvancePx ?? 0) > 0);
+      until(world, () => p.grabPhase !== 'hold', 20);
+      assert.equal(p.grabPhase, phase);
+      assert.equal(p.grabAdvancePx, 0, 'the blow starts with the gap closed');
+      assert.equal(p.x, 300 + grab.reachPx - grab.holdDistancePx);
+      assert.ok(victim.x >= p.x);
+    });
+  }
+});
+
+describe('the way out of the Toss', () => {
+  for (const { action, name, happened } of outcomes) {
+    it(`${name} once the cancel window opens`, () => {
+      const { world, p } = tossUntil('throw', CANCEL_TICK);
+      world.step([action]);
+      assert.ok(happened(world, p));
+    });
+
+    it(`${name} on the first free tick when pressed just after the release`, () => {
+      const { world, p } = tossUntil('throw', grab.toss.releaseTick + 1);
+      world.step([action]);
+      assert.equal(p.grabPhase, 'throw', 'the throw keeps its weight');
+      until(world, () => p.grabPhase !== 'throw' || p.grabTicks >= CANCEL_TICK, 60);
+      assert.equal(p.grabPhase, 'throw');
+      world.step([]);
+      assert.ok(happened(world, p));
+    });
+
+    it(`${name} in the recovery that ends the Toss`, () => {
+      const { world, p } = tossUntil('recovery', 2);
+      world.step([action]);
+      assert.ok(happened(world, p));
+    });
+  }
+
+  it('a press made while the release freezes the world is kept', () => {
+    const { world, p } = tossUntil('throw', grab.toss.releaseTick);
+    assert.ok(grab.hitstop.toss > 1);
+    world.step(['light-attack']);
+    assert.equal(p.grabTicks, grab.toss.releaseTick, 'frozen');
+    until(world, () => p.grabPhase !== 'throw', 60);
+    assert.equal(world.snapshot().strike?.id, 'square1');
+  });
+
+  it('the last press wins: a jump after a □ jumps', () => {
+    const { world, p } = tossUntil('throw', grab.toss.releaseTick + 1);
+    world.step(['light-attack']);
+    world.step(['jump']);
+    until(world, () => p.grabPhase !== 'throw', 60);
+    assert.equal(p.grounded, false);
+    assert.equal(world.snapshot().strike ?? null, null);
+  });
+
+  it('□ mashed before the whip does not turn into an attack', () => {
+    const { world, p } = tossUntil('throw', 4);
+    world.step(['light-attack']);
+    until(world, () => p.grabPhase === 'throw' && p.grabTicks > CANCEL_TICK + 2);
+    assert.equal(world.snapshot().strike ?? null, null);
+  });
+
+  it('a button held down since the choice does not cancel by itself', () => {
+    const { world, p } = tossUntil('throw', 1);
+    for (let i = 0; i < CANCEL_TICK + 10; i += 1) world.step(['light-attack']);
+    assert.ok(p.grabPhase === 'throw' || p.grabPhase === 'recovery');
+  });
+
+  it('with no press the Toss lasts what it lasted, and the soldier flies the same', () => {
+    const run = (press: boolean): { free: number; victimX: number; hp: number } => {
+      const { world, p, victim } = tossUntil('throw', CANCEL_TICK);
+      let free = -1;
+      for (let i = 0; i < 80; i += 1) {
+        world.step(press && i === 0 ? ['jump'] : []);
+        if (free < 0 && p.grabPhase === 'none') free = i + 1;
+      }
+      return { free, victimX: victim.x, hp: victim.hp };
+    };
+    const quiet = run(false);
+    const cancelled = run(true);
+    assert.equal(quiet.free, grab.throwTicks - CANCEL_TICK + grab.recoveryTicks);
+    assert.equal(cancelled.free, 1);
+    assert.equal(cancelled.victimX, quiet.victimX);
+    assert.equal(cancelled.hp, quiet.hp);
+  });
+
+  it('the next grab after a cancel starts clean', () => {
+    const { world, p, victim } = tossUntil('throw', CANCEL_TICK);
+    world.step(['jump']);
+    until(world, () => p.grounded);
+    victim.x = 5000;
+    world.step(['grab']);
+    assert.equal(p.grabPhase, 'whiff');
+    assert.equal(p.grabBuffer ?? null, null);
+  });
+});
+
+describe('the other circle endings keep their timing', () => {
+  it('the Rip still ignores a press made after the tear', () => {
+    const { world, p } = setup();
+    world.step(['grab']);
+    until(world, () => p.grabPhase === 'hold' && p.grabTicks >= 4);
+    world.step(['heavy-attack']);
+    until(world, () => p.grabPhase === 'break' && p.grabTicks >= grab.ripTick + grab.toss.cancelTicks);
+    world.step(['light-attack']);
+    assert.equal(p.grabPhase, 'break');
+    until(world, () => p.grabPhase === 'recovery' && p.grabTicks >= 2);
+    world.step(['light-attack']);
+    assert.equal(p.grabPhase, 'recovery');
+  });
+});

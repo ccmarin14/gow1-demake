@@ -104,8 +104,11 @@ grab: {
   reachPx: 64,
   /** Forward lunge velocity when initiating grab or on whiff (px/s). */
   lungeSpeedPx: 95,
-  /** Maximum forward advance during grab-lunge step (px). */
-  lungeMaxAdvancePx: 26,
+  /**
+   * Maximum forward advance during grab-lunge step (px): `reachPx - holdDistancePx`, so Kratos covers the whole gap
+   * from any distance in reach (it was 26: beyond 48 px the victim was pulled up to 16 px towards him in one tick).
+   */
+  lungeMaxAdvancePx: 42,
   /** Number of ticks spent physically lunging forward during grab start (~33 ms). */
   lungeTicks: 2,
   /** Maximum vertical alignment offset to allow grab (px). */
@@ -113,7 +116,7 @@ grab: {
   /** Ticks a follow-up pressed during a punch waits for the hold (a press ~12 ticks into a punch used to be lost). */
   followUpBufferTicks: 24,
   /** Px per tick Kratos covers while he closes the gap to the victim after the grab connects (the lunge). */
-  lungeStepPx: 4,
+  lungeStepPx: 6,
   /** Where the victim lies under Kratos' knee, in front of his feet (px): the floor stabs land on the middle of the body. */
   lyingOffsetPx: 0,
   /** Fixed horizontal separation between Kratos and the victim during hold (px). */
@@ -209,6 +212,13 @@ grab: {
     releaseAheadPx: 26,
     /** Ticks the two chains stay on the flying soldier (and then reel back). */
     chainTicks: 26,
+    /**
+     * Ticks after the release from which □, △, ○, a dodge or a jump cut the follow-through short (it used to lock
+     * Kratos for ~35 ticks and drop every press). A press made from the whip on is kept until then.
+     */
+    cancelTicks: 12,
+    /** Ticks the chains take to reel back to his hands when the follow-through is cut short. */
+    cancelReelTicks: 5,
   },
 
   /** Direct damage dealt to the victim when thrown as a projectile (□ / J). */

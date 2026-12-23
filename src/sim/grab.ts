@@ -12,17 +12,68 @@ export interface GrabStepResult {
 /** Kratos stands over the fallen victim, who lies on the floor in front of him. */
 const FOLLOW_UPS: readonly GameAction[] = ['light-attack', 'heavy-attack', 'grab'];
 
+/** What cuts the follow-through of the Toss short. When several are pressed on one tick, the first of the list wins. */
+const TOSS_EXITS: readonly GameAction[] = [
+  'dodge',
+  'dodge-forward',
+  'dodge-back',
+  'dodge-left',
+  'dodge-right',
+  'jump',
+  'light-attack',
+  'heavy-attack',
+  'grab',
+];
+
+/** True while Kratos still covers the distance to the victim: his hand is not on the neck yet. */
+function closingIn(player: Readonly<EntityState>): boolean {
+  return player.grabPhase === 'hold' && (player.grabAdvancePx ?? 0) > 0;
+}
+
 /**
- * Remembers a follow-up (□ throw, △ rip, ○ next blow) pressed while a punch is landing, so it is not lost: it is used
- * the moment Kratos holds the victim again. Called by the world also while the hitstop freezes the tick.
+ * Remembers a follow-up (□ throw, △ rip, ○ next blow) pressed while a punch is landing or while Kratos is still
+ * lunging at the victim, so it is not lost: it is used the moment Kratos holds the victim. Called by the world also
+ * while the hitstop freezes the tick.
  */
 export function bufferGrabInput(player: EntityState, inputActions: readonly GameAction[]): void {
-  if (player.grabPhase !== 'pummel' || player.grabBuffer) return;
+  if ((player.grabPhase !== 'pummel' && !closingIn(player)) || player.grabBuffer) return;
   const pressed = FOLLOW_UPS.find((action) => inputActions.includes(action));
   if (pressed) {
     player.grabBuffer = pressed;
     player.grabBufferTicks = 0;
   }
+}
+
+/**
+ * Remembers the last action pressed from the whip of the Toss on, until its follow-through can be cut short
+ * (`leaveToss`). Presses made before the whip are the player mashing the choice, not the next move. Called by the
+ * world also while the hitstop freezes the tick.
+ */
+export function bufferTossExit(player: EntityState, inputActions: readonly GameAction[]): void {
+  const { releaseTick, snapTicks } = CONFIG.player.grab.toss;
+  if (player.grabPhase !== 'throw' || player.grabTicks < releaseTick - snapTicks) return;
+  const pressed = TOSS_EXITS.find((action) => inputActions.includes(action));
+  if (pressed) player.grabBuffer = pressed;
+}
+
+/**
+ * Ends the Toss early when the player pressed something and the throw has already had its weight (`cancelTicks` after
+ * the release, or its recovery). Returns the action to run on this same tick, or null when the Toss goes on.
+ */
+export function leaveToss(player: EntityState, inputActions: readonly GameAction[]): GameAction | null {
+  const { releaseTick, cancelTicks } = CONFIG.player.grab.toss;
+  const open =
+    (player.grabPhase === 'throw' && player.grabTicks >= releaseTick + cancelTicks) ||
+    (player.grabPhase === 'recovery' && player.grabTossRecovery === true);
+  if (!open) return null;
+  const action = TOSS_EXITS.find((candidate) => inputActions.includes(candidate)) ?? player.grabBuffer ?? null;
+  if (!action) return null;
+  player.grabPhase = 'none';
+  player.grabTicks = 0;
+  player.grabTargetId = null;
+  player.grabBuffer = null;
+  player.grabTossRecovery = false;
+  return action;
 }
 
 /** Kratos closes the gap to the victim at `lungeStepPx` per tick (it used to be all of it in one tick: 26 px in 16 ms). */
@@ -104,6 +155,9 @@ export function startGrab(player: EntityState, targets: readonly EntityState[]):
     return false;
   }
 
+  player.grabBuffer = null;
+  player.grabTossRecovery = false;
+
   const cfg = CONFIG.player.grab;
   let closestTarget: EntityState | null = null;
   let minDistance = Infinity;
@@ -150,7 +204,6 @@ export function startGrab(player: EntityState, targets: readonly EntityState[]):
   player.grabAdvancePx = advance;
   player.grabLiftTicks = 0;
   player.grabPummelCount = 0;
-  player.grabBuffer = null;
 
   // Solo inicia el QTE contextual si el objetivo está explícitamente en estado 'weakened'.
   // Los legionarios básicos se agarran siempre en 'hold' para elegir □ (lanzar), △ (partir) o ○ (azotar).
@@ -378,12 +431,15 @@ export function stepGrab(
     target.vy = 0;
     target.aiState = 'grabbed';
 
-    // A partir del primer tick posterior al enganche (grabTicks >= 1), el jugador puede elegir:
+    // A choice made while Kratos is still on his way waits for his hand to reach the neck
+    bufferGrabInput(player, inputActions);
+
+    // Desde que Kratos llega a la víctima (y al menos un tick después del enganche), el jugador puede elegir:
     // - □ ('light-attack'): lanzar al enemigo como proyectil humano que derriba a otros en su camino (lanzamiento en tick 6).
     // - △ ('heavy-attack'): partir / quebrar brutalmente al enemigo (ejecución letal instantánea en tick 11).
     // - ○ ('grab'): Grab 1, la cadena de ○ repetido (3 puñetazos, azote al suelo, 4 puñaladas; ver `CONFIG.player.grab.chain`).
     // - fin de holdTicks sin elegir: el enemigo se zafa.
-    const canChooseOption = player.grabTicks >= 1;
+    const canChooseOption = player.grabTicks >= 1 && !closingIn(player);
     // A press made while the last punch was landing counts now (it is dropped if it is too old)
     let choices = inputActions;
     if (player.grabBuffer) {
@@ -401,6 +457,7 @@ export function stepGrab(
     if (chooseThrow) {
       player.grabPhase = 'throw';
       player.grabTicks = 0;
+      player.grabBuffer = null;
       target.attackHits = [];
     } else if (chooseBreak) {
       player.grabPhase = 'break';
@@ -730,6 +787,7 @@ export function stepGrab(
         player.grabTicks = 0;
         return result;
       }
+      player.grabTossRecovery = player.grabPhase === 'throw';
       player.grabPhase = 'recovery';
       player.grabTicks = 0;
       player.grabTargetId = null;

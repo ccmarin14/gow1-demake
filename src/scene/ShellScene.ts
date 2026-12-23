@@ -73,6 +73,8 @@ export class ShellScene extends Phaser.Scene {
   vfxLayer!: VfxLayer;
   /** The chain that tethers the thrown soldier to Kratos for a moment after the Toss. */
   private tossChain!: Phaser.GameObjects.Graphics;
+  /** The last tick of the Toss drawn, to reel its chains back when the player cuts it short. */
+  private tossReel: { victimId: string | null; grabTicks: number; frame: number } | null = null;
   /** The two halves of a soldier torn in two by the Rip. */
   private ripHalves!: RipHalves;
   soundManager!: SoundManager;
@@ -478,12 +480,14 @@ export class ShellScene extends Phaser.Scene {
         const lastStab = isLastStab(player);
         const ripTension = grab.ripTick - grab.ripStretchTicks;
         if (
-          (player.grabPhase === 'hold' || player.grabPhase === 'finisher_qte') &&
-          (player.grabPummelCount ?? 0) === 0 &&
-          kratosGrabFrameKey(player) === 'kratos-grab-hold' &&
-          this.prevFxFrame === 'kratos-grab-lunge'
+          player.grabPhase !== 'none' &&
+          player.grabPhase !== 'whiff' &&
+          kratosGrabFrameKey(player) !== 'kratos-grab-lunge' &&
+          this.prevFxFrame === 'kratos-grab-lunge' &&
+          this.prevFxPhase !== 'whiff'
         ) {
-          // The latch: the hand closes on the neck when Kratos arrives (it used to sound on tick 2, mid-lunge)
+          // The latch: the hand closes on the neck when Kratos arrives (it used to sound on tick 2, mid-lunge), also
+          // when a choice made during the lunge starts its blow on that very tick
           shake('latch');
           this.soundManager?.playGrabClamp();
         } else if (crosses(['pummel'], 4)) {
@@ -568,7 +572,12 @@ export class ShellScene extends Phaser.Scene {
       }
 
       this.tossChain.clear();
-      if (player && player.grabPhase === 'throw') this.drawTossWhip(player);
+      if (player && player.grabPhase === 'throw') {
+        this.drawTossWhip(player);
+        this.tossReel = { victimId: player.grabTargetId, grabTicks: player.grabTicks, frame: this.simulation.world.frame };
+      } else if (player && this.tossReel) {
+        this.drawCutTossChains(player, this.tossReel);
+      }
       if (flowState !== 'paused') this.ripHalves.update(delta / 1000);
       this.vfxLayer.update(delta / 1000, flowState === 'paused');
     }
@@ -669,6 +678,24 @@ export class ShellScene extends Phaser.Scene {
       // each chain two pixels thick so it reads at 1x; the second lies right under the first
       drawChain(g, start, end, sag, colors);
       drawChain(g, [start[0], start[1] + 1], [end[0], end[1] + 1], sag, colors);
+    }
+  }
+
+  /** The player cut the Toss short with the chains still out: they reel back to his hands instead of vanishing. */
+  private drawCutTossChains(player: Readonly<EntityState>, cut: NonNullable<ShellScene['tossReel']>): void {
+    const { releaseTick, chainTicks, cancelReelTicks } = CONFIG.player.grab.toss;
+    const elapsed = this.simulation.world.frame - cut.frame;
+    const thrown = cut.victimId ? this.simulation.world.peekEntity(cut.victimId) : undefined;
+    const out = cut.grabTicks >= releaseTick && cut.grabTicks - releaseTick < chainTicks;
+    if (!out || !thrown || player.isDead || elapsed < 0 || elapsed >= cancelReelTicks) {
+      this.tossReel = null;
+      return;
+    }
+    const hook: readonly [number, number] = [thrown.x, thrown.y - 20];
+    const reel = elapsed / cancelReelTicks;
+    for (const [start, end] of tossChainLines(player, this.playerView?.frameKey ?? 'kratos-grab-throw-b', hook, reel)) {
+      drawChain(this.tossChain, start, end, reel * 6, [0xd0ccd6, 0x6c6674]);
+      drawChain(this.tossChain, [start[0], start[1] + 1], [end[0], end[1] + 1], reel * 6, [0xd0ccd6, 0x6c6674]);
     }
   }
 
