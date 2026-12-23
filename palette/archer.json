@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "max_colors": 12,
+  "note": "Semantic palette for the undead archer (BL-08, docs/direccion.md section 7). The legionnaire's palette, so both read as one army: same rotted skin, leather, bronze and red. His darkest bronze is left out (the closest tone to the leather) to make room for the white-hot core of the burning arrowhead, whose edge is the crest's red.",
+  "colors": {
+    "o": "#12100f",
+    "d": "#2e2b26",
+    "b": "#44413a",
+    "m": "#66625a",
+    "s": "#8d8981",
+    "t": "#241c18",
+    "l": "#4a2c20",
+    "a": "#7c4f30",
+    "k": "#a8703c",
+    "y": "#d29a58",
+    "r": "#a83e24",
+    "w": "#ffe2b4"
+  },
+  "roles": {
+    "o": "outline",
+    "d": "skin_shadow",
+    "b": "skin_dark",
+    "m": "skin_mid",
+    "s": "skin_lit",
+    "t": "leather_dark",
+    "l": "leather",
+    "a": "bronze_mid",
+    "k": "bronze_lit",
+    "y": "bronze_highlight",
+    "r": "crest_and_ember",
+    "w": "ember_core"
+  }
+}

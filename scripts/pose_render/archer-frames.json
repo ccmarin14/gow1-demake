@@ -1,0 +1,9 @@
+{
+  "frames": {
+    "idle-00": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "idle-00.json"
+    }
+  }
+}
