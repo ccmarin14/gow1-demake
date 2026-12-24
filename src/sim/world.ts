@@ -666,6 +666,12 @@ export class World {
     return groundY === Infinity ? Infinity : groundY - player.y;
   }
 
+  /** Fastest rise left to Kratos as the air triangle starts: none, or what takes him to its lowest height. */
+  private airHeavyVyMin(player: EntityState): number {
+    const { minAirHeavyAltitudePx, airHeavyHangGravity } = CONFIG.combat.feel;
+    return -Math.sqrt(2 * airHeavyHangGravity * Math.max(0, minAirHeavyAltitudePx - this.altitudeAboveGround(player)));
+  }
+
   private spawnWaveEnemy(kind: 'legionnaire' | 'archer', x: number, facing: -1 | 1): EntityState {
     const id = `wave-enemy-${this.waveEnemyIdCounter++}`;
     const groundY = this.platforms[0]?.yTop ?? 236;
@@ -1286,7 +1292,10 @@ export class World {
           player.vy =
             this.strike.id === 'harpoon'
               ? Math.max(-40, Math.min(20, player.vy))
-              : Math.max(CONFIG.combat.feel.hoverVyMin, Math.min(CONFIG.combat.feel.hoverVyMax, player.vy));
+              : Math.max(
+                  this.strike.id === 'airTriangle' ? this.airHeavyVyMin(player) : CONFIG.combat.feel.hoverVyMin,
+                  Math.min(CONFIG.combat.feel.hoverVyMax, player.vy),
+                );
         }
         let nowStriking = this.strike !== null;
         if (this.comboGrace) {

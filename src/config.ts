@@ -463,6 +463,12 @@ export const CONFIG = {
       hoverStrikes: ['air1', 'air2', 'air3', 'airTriangle'] as const,
       hoverVyMin: -140,
       hoverVyMax: 40,
+      /**
+       * The air triangle pins Kratos at the height it starts from (GoW 1), or lets him rise to `minAirHeavyAltitudePx`
+       * when he has just jumped: rising on, its blades went round over everybody's head. The gravity (px/s2) is the mean
+       * one of its loop.
+       */
+      airHeavyHangGravity: 200,
       graceAirGravity: 0.5,
       /** Height (px over the deck) a launched soldier tops out at when Kratos leaps after him with Ascension. */
       ascensionCarryPx: 100,
