@@ -40,7 +40,7 @@ describe('block 1 of level1', () => {
     until(world, () => fighting(world), ['move-right']);
     assert.deepEqual(births(world), [
       ['0 legionnaire', 250, 60, 0], ['0 legionnaire', 310, 60, 40],
-      ['1 legionnaire', 40, 60, 0], ['1 legionnaire', 300, 60, 20], ['1 legionnaire', 340, 60, 150],
+      ['1 legionnaire', 40, 60, 0], ['1 legionnaire', 300, 60, 0], ['1 legionnaire', 340, 60, 60],
     ]);
   });
 

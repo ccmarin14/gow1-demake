@@ -18,13 +18,13 @@ describe('block 4 of level1', () => {
     assert.ok(blocks[3].entryX < blocks[3].triggerX && blocks[3].entryX >= 1240);
   });
 
-  it('sends its twelve in three waves, with the archers up on the platforms', () => {
+  it('sends its twelve in three waves, each with an archer up on a platform', () => {
     const { world } = enterBlockFour();
     const born = births(world);
     const count = (who: string) => born.filter(([name]) => name === who).length;
     assert.deepEqual(
-      ['0 legionnaire', '0 archer', '1 legionnaire', '1 archer', '2 legionnaire'].map(count),
-      [2, 1, 3, 2, 4],
+      ['0 legionnaire', '0 archer', '1 legionnaire', '1 archer', '2 legionnaire', '2 archer'].map(count),
+      [3, 1, 3, 1, 3, 1],
     );
     for (const { spawns } of blocks.flatMap(({ encounters }) => encounters as readonly { spawns: readonly { kind: string; offsetX: number; y?: number }[] }[])) {
       for (const spawn of spawns) assert.equal(spawn.kind === 'archer', spawn.y !== undefined);
@@ -129,6 +129,9 @@ describe('an archer on high ground', () => {
     until(world, () => world.peekArrows().some(({ x }) => Math.abs(x - kratos().x) < 26));
     until(world, () => world.peekArrows().some(({ reflected }) => reflected), ['guard']);
     until(world, () => archer.hp < life);
+    archer.hp = 5;
+    until(world, () => archer.aiState === 'death', ['guard'], () => { if (!world.peekArrows().some(({ x, reflected }) => !reflected && Math.abs(x - kratos().x) < 26)) world.step([]); });
+    assert.equal(archer.isDead, true, 'dead for everybody, not only for the drawing');
   });
 
   it('shoots straight again if he is brought down to the deck', () => {
@@ -141,9 +144,10 @@ describe('an archer on high ground', () => {
 
   it('waits for the other to shoot: only one archer aims at a time', () => {
     const { world, kratos } = enterBlockFour();
-    until(world, () => world.peekWave()?.waveIndex === 1, [], () => killAll(world));
-    until(world, () => living(world).filter(({ kind }) => kind === 'archer').length === 2, [], () => { kratos().hp = 100; });
-    const [first, second] = living(world).filter(({ kind }) => kind === 'archer');
+    until(world, () => living(world).some(({ kind, grounded }) => kind === 'archer' && grounded), [], () => { kratos().hp = 100; });
+    const first = living(world).find(({ kind }) => kind === 'archer')!;
+    const second = world.spawnEnemy('archer', 1390, -1);
+    Object.assign(second, { y: 218, post: 218, grounded: true });
     const shots = { [first.id]: 0, [second.id]: 0 };
     steps(world, aimTicks * 40, [], () => {
       kratos().hp = 100;

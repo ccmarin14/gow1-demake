@@ -437,6 +437,8 @@ export const CONFIG = {
       shootTicks: 8,
       recoveryTicks: 24,
       cooldownTicks: 70,
+      /** The same up on a platform, where he is harder to reach. */
+      postCooldownTicks: 210,
       arrowSpeed: 280,
       arrowDamage: 10,
       arrowLifetimeTicks: 65,
@@ -659,8 +661,8 @@ export const CONFIG = {
             {
               spawns: [
                 { kind: 'legionnaire' as const, offsetX: 40, delayTicks: 0, facing: 1 as const },
-                { kind: 'legionnaire' as const, offsetX: 300, delayTicks: 20, facing: -1 as const },
-                { kind: 'legionnaire' as const, offsetX: 340, delayTicks: 150, facing: -1 as const },
+                { kind: 'legionnaire' as const, offsetX: 300, delayTicks: 0, facing: -1 as const },
+                { kind: 'legionnaire' as const, offsetX: 340, delayTicks: 60, facing: -1 as const },
               ],
             },
           ],
@@ -732,29 +734,29 @@ export const CONFIG = {
           scrollX: 960,
           // Ahead of him is the edge of the ship.
           seals: { left: 'open' as const },
+          // An archer in each wave, on one side and the other: no platform is a safe place to stay.
           encounters: [
             {
               spawns: [
                 { kind: 'legionnaire' as const, offsetX: 60, delayTicks: 0, facing: 1 as const },
                 { kind: 'legionnaire' as const, offsetX: 340, delayTicks: 0, facing: -1 as const },
-                { kind: 'archer' as const, offsetX: 48, delayTicks: 40, facing: 1 as const, y: 224 },
+                { kind: 'archer' as const, offsetX: 48, delayTicks: 150, facing: 1 as const, y: 224 },
+                { kind: 'legionnaire' as const, offsetX: 320, delayTicks: 90, facing: -1 as const },
               ],
             },
             {
-              // an archer to each side
               spawns: [
                 { kind: 'legionnaire' as const, offsetX: 40, delayTicks: 0, facing: 1 as const },
                 { kind: 'legionnaire' as const, offsetX: 330, delayTicks: 0, facing: -1 as const },
-                { kind: 'archer' as const, offsetX: 310, delayTicks: 60, facing: -1 as const, y: 218 },
+                { kind: 'archer' as const, offsetX: 310, delayTicks: 150, facing: -1 as const, y: 218 },
                 { kind: 'legionnaire' as const, offsetX: 60, delayTicks: 90, facing: 1 as const },
-                { kind: 'archer' as const, offsetX: 48, delayTicks: 120, facing: 1 as const, y: 224 },
               ],
             },
             {
               spawns: [
                 { kind: 'legionnaire' as const, offsetX: 40, delayTicks: 0, facing: 1 as const },
                 { kind: 'legionnaire' as const, offsetX: 340, delayTicks: 0, facing: -1 as const },
-                { kind: 'legionnaire' as const, offsetX: 60, delayTicks: 90, facing: 1 as const },
+                { kind: 'archer' as const, offsetX: 48, delayTicks: 150, facing: 1 as const, y: 224 },
                 { kind: 'legionnaire' as const, offsetX: 320, delayTicks: 90, facing: -1 as const },
               ],
             },

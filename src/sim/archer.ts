@@ -102,7 +102,7 @@ export function stepArcher(
     if (enemy.aiTicks >= CONFIG.enemy.archer.shootTicks) {
       enemy.aiState = 'recover';
       enemy.aiTicks = 0;
-      enemy.attackCooldownTicks = CONFIG.enemy.archer.cooldownTicks;
+      enemy.attackCooldownTicks = isOnPost(enemy) ? CONFIG.enemy.archer.postCooldownTicks : CONFIG.enemy.archer.cooldownTicks;
     }
     return;
   }
@@ -319,6 +319,7 @@ export function stepArrows(
           target.hitstunTicks = CONFIG.enemy.archer.parryStunTicks;
 
           if (target.hp <= 0) {
+            target.isDead = true;
             target.aiState = 'death';
             target.aiTicks = 0;
             target.vx = Math.sign(arrow.vx) * 35;

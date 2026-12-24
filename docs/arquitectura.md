@@ -34,6 +34,9 @@ La simulación no sabe nada de Phaser ni del audio: dice **dónde está cada ent
 | `src/ui/menu/` | Título y pausa. `menuFlow.ts` (sin Phaser) abre y cierra los menús según `flowState`, da un paso por tick y ejecuta lo elegido en `World`; `ShellScene` solo le pasa los controles y dibuja. `World` no arranca, reinicia ni reaparece con botones desde el título o la pausa; `loadScenario` cierra cualquier menú (D-30). |
 | `src/settings.ts` | Guarda las opciones del jugador en el dispositivo y las traduce a efectos. Toda sacudida de cámara pasa por `ShellScene.shakeCamera` y todo destello nuevo debe respetar `setFlashScale` (`src/config.ts`). |
 | `src/scene/SealLayer.ts` y `src/entities/sealArt.ts` | El sello de los bloques de hordas (D-63): prepara el velo antes de la pelea y lo dibuja según su estado. Los bloques son datos en `CONFIG.map.level1.blocks`; `World` los cierra, abre y reinicia. |
+| `src/scene/FuryLayer.ts` y `src/entities/furyArt.ts` | El fuego de los *furiosos*; se apaga cuando algo los detiene. El dato es `furious` en cada enemigo del bloque. |
+| `ArcherView` (`src/scene/EnemyView.ts`) y `src/entities/archerArt.ts` | El arquero con su único cuadro aprobado; la flecha en el arco avisa del disparo. |
+| `src/input/endScreen.ts` | Textos y toque de las pantallas de victoria y derrota. |
 | `src/sim/altar.ts`, `src/scene/AltarLayer.ts`, `src/entities/altarArt.ts` | El altar que da la *Ira de Poseidón* en `level1`. `ownsMagic` (`src/sim/magic.ts`) dice si Kratos la tiene; lo leen el HUD y los menús. |
 | `src/audio/` | `synth.ts` (kit: ruido filtrado, tonos, metal, cadena maestra con compresor, saturación y reverberación por convolución), `recipes.ts` (cada sonido como receta en capas), `ambience.ts` (tormenta de fondo), `SoundManager.ts` (reproducción y contadores). Mismo código en vivo y fuera de línea. |
 | `src/dev/harness.ts` | `window.__GOW8B` en desarrollo (`snapshot`, `loadScenario`, `reset`, `step`, `advance`, `metrics`). |

@@ -1,8 +1,10 @@
 // Measures how the undead legionnaire presses Kratos, without a browser: bots play the simulation over many seeds.
 // Usage: node --experimental-transform-types --no-warnings --import ./scripts/test/register.mjs scripts/verify/legionnaire-bots.mjs [seeds]
 // env SRC=<folder with a `src/`>: measures another copy of the game (for example the version before a change); JSON=1 prints raw numbers;
-// TUNE='{"standoffRange":60}': tries other numbers of CONFIG.enemy.legionnaire without editing them;
-// ONLY=<text>: only the rows whose name holds it.
+// TUNE='{"standoffRange":60}': tries other numbers of CONFIG.enemy.legionnaire without editing them, ARCHER='{…}' of the archer;
+// ONLY=<text>: only the rows whose name holds it;
+// LEVEL=1: instead of all that, `average` and `good` play the whole level from its start, with its altar, orbs and archers, and there is
+// a row for each block (`level3 noIra`: the same without ever casting the magic, `calm`: without the furious soldiers).
 // Bots: `still` (does nothing), `walker` (walks around), `pusher` (walks into the nearest soldier), `average` (late, distracted, makes
 // mistakes) and `good`. The first three cannot die: they measure the pressure. The other two play until they win or die.
 import { resolve } from 'node:path';
@@ -15,8 +17,11 @@ const { World } = await load('sim/world.ts');
 const { PLAYER_ID } = await load('sim/types.ts');
 const AI = CONFIG.enemy.legionnaire;
 Object.assign(AI, JSON.parse(process.env.TUNE ?? '{}'));
+Object.assign(CONFIG.enemy.archer, JSON.parse(process.env.ARCHER ?? '{}'));
 const SEEDS = Number(process.argv[2] ?? 40);
 const MINUTE = 3600;
+
+const LEVEL_LIVES = 4;
 
 const RISING = ['windup', 'heavy_windup'];
 const SWINGING = [...RISING, 'slash', 'heavy_slash'];
@@ -41,8 +46,11 @@ const FIGHTERS = {
   good: { reaction: [12, 18], notice: 0.95, press: [8, 13], rest: [10, 30], combo: [3, 6], answers: { guard: 0.5, roll: 0.35 }, parry: 0.5, lag: 9, reach: [35, 80] },
 };
 
-/** A player who hits the nearest soldier and answers the raised swords he notices, late, once each. */
-function fighter(skill, rnd) {
+/**
+ * A player who hits the nearest soldier and answers the raised swords he notices, late, once each. Against archers he guards or rolls
+ * too, and jumps to the ones on a platform; with `ira` he casts the magic when three or more are around him.
+ */
+function fighter(skill, rnd, ira = false) {
   const between = ([a, b]) => Math.floor(a + rnd() * (b - a + 1));
   const seen = new Map();
   let act = null; // { until, actions(tick) }
@@ -52,6 +60,7 @@ function fighter(skill, rnd) {
   const memory = [];
   return (world, me, foes, tick) => {
     for (const foe of foes) {
+      if (foe.kind === 'archer') continue;
       const rising = RISING.includes(foe.aiState) && Math.abs(foe.x - me.x) < 60;
       if (!rising) { seen.delete(foe.id); continue; }
       if (!seen.has(foe.id)) seen.set(foe.id, rnd() < skill.notice ? tick + between(skill.reaction) : Infinity);
@@ -72,13 +81,42 @@ function fighter(skill, rnd) {
         act.actions = () => actions;
       }
     }
+    for (const foe of foes) {
+      if (foe.kind !== 'archer') continue;
+      if (!['aim', 'shoot'].includes(foe.aiState)) { seen.delete(foe.id); continue; }
+      if (!seen.has(foe.id)) seen.set(foe.id, rnd() < skill.notice ? tick + between(skill.reaction) : Infinity);
+      if (tick < seen.get(foe.id) || (act && act.kind !== 'tap')) continue;
+      seen.set(foe.id, Infinity);
+      const dx = foe.x - me.x;
+      if (Math.abs(dx) < 50) continue; // he is on him: better hit
+      const flight = (foe.aiState === 'aim' ? CONFIG.enemy.archer.aimTicks - foe.aiTicks : 0) + (Math.abs(dx) / CONFIG.enemy.archer.arrowSpeed) * 60;
+      const roll = rnd();
+      if (roll < skill.answers.guard) act = { kind: 'guard', until: tick + flight + 8, actions: () => (Math.sign(dx) === me.facing ? ['guard'] : [toward(dx)]) };
+      else if (roll < skill.answers.guard + skill.answers.roll) act = { kind: 'roll', until: tick + flight + 8, actions: (t) => (t < tick + flight - 12 ? [toward(dx)] : [toward(dx), 'dodge']) };
+    }
+    if (ira && me.magicUnlocked !== false && me.mp >= CONFIG.player.magic.poseidonsRage.cost && me.grounded && !act) {
+      const around = foes.filter((f) => f.aiState !== 'get_up' && Math.abs(f.x - me.x) < CONFIG.player.magic.poseidonsRage.radius - 10).length;
+      // he does not think of it at once
+      if (around >= 3 && rnd() < 0.05) act = { kind: 'magic', until: tick + 12, actions: () => ['magic'] };
+    }
     if (act && tick >= act.until) act = null;
     if (act) return act.actions(tick);
-    memory.push(foes.map((f) => f.x));
+    memory.push(foes.map(({ x, y, grounded }) => ({ x, y, grounded })));
     const old = memory.length > skill.lag ? memory.shift() : [];
-    const near = old.sort((a, b) => Math.abs(a - me.x) - Math.abs(b - me.x))[0];
+    const near = old.sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
     if (near === undefined || tick < nextTap) return [];
-    const dx = near - me.x;
+    const dx = near.x - me.x;
+    if (near.grounded && me.grounded && near.y < me.y - 20 && Math.abs(dx) < 60) {
+      // up to him, hitting on the way
+      act = { kind: 'jump', until: tick + 40, actions: (t) => [toward(dx), ...(t < tick + 14 ? ['jump'] : t % 12 < 3 ? ['light-attack'] : [])] };
+      return act.actions(tick);
+    }
+    if (me.grounded && me.y < near.y - 20) {
+      // down from the platform, over the nearest edge that the block leaves free
+      const { x1, x2 } = CONFIG.map.level1.platforms.find((p) => p.yTop === me.y && me.x >= p.x1 && me.x <= p.x2) ?? { x1: 0, x2: 0 };
+      const { minX, maxX } = world.peekArena() ?? { minX: 0, maxX: 1440 };
+      return [x2 >= maxX || (x1 > minX && me.x - x1 < x2 - me.x) ? 'move-left' : 'move-right'];
+    }
     if (Math.abs(dx) > reach || Math.sign(dx) !== me.facing) return [toward(dx)];
     taps -= 1;
     nextTap = tick + between(skill.press) + (taps <= 0 ? between(skill.rest) : 0);
@@ -247,13 +285,104 @@ function measure(name, botName, setup, immortal, limit) {
   };
 }
 
+/**
+ * One game of the level from its first step: he walks right when there is nobody, and comes back to the block when he dies.
+ * Adds to `sums[block]` what happened from the moment it closes until it opens.
+ */
+function playLevel(rnd, skill, { ira, calm }, sums) {
+  const world = new World();
+  world.loadScenario('level1');
+  const bot = fighter(FIGHTERS[skill], rnd, ira);
+  let lives = LEVEL_LIVES;
+  let index = 0;
+  let now = null;
+  const fresh = () => ({ lost: 0, quiet: 0, longest: 0, far: 0, seen: 0, most: 0, ticks: 0, waves: [0, 0, 0] });
+  for (let tick = 0; tick < 12 * MINUTE; tick += 1) {
+    const me = world.peekEntity(PLAYER_ID);
+    if (world.getFlowState() === 'victory') { sums.won += 1; return; }
+    if (me.isDead) {
+      sums.blocks[index].died += 1;
+      if (now?.first) sums.blocks[index].firstDied += 1;
+      lives -= 1;
+      if (lives === 0) return;
+      world.respawnAtCheckpoint();
+      now = null;
+      continue;
+    }
+    const closed = world.peekArena()?.active === true;
+    if (closed && !now) now = { ...fresh(), first: !sums.blocks[index].tries.has(sums.run) };
+    if (closed) sums.blocks[index].tries.add(sums.run);
+    if (!closed && now) {
+      const block = sums.blocks[index];
+      for (const key of ['lost', 'longest', 'far', 'seen', 'most', 'ticks']) block[key].push(now[key]);
+      if (now.first) block.firstLost.push(now.lost);
+      block.left.push(me.hp);
+      block.waves.push(now.waves);
+      index += 1;
+      now = null;
+    }
+    const foes = world.peekTargets().filter((t) => !t.isDead && t.aiState !== 'death');
+    if (calm) for (const foe of foes) foe.furious = undefined;
+    const hp = me.hp;
+    const life = foes.reduce((sum, foe) => sum + foe.hp, 0);
+    world.step(foes.length > 0 ? bot(world, me, foes, tick) : ['move-right']);
+    if (!now) continue;
+    // orbs heal: only what a blow takes counts
+    if (me.hp < hp) now.lost += hp - me.hp;
+    now.ticks += 1;
+    now.waves[world.peekWave()?.waveIndex ?? 0] += 1;
+    const scroll = world.cameraScrollX;
+    const near = foes.filter((f) => Math.abs(f.x - me.x) < 120).length;
+    const visible = foes.filter((f) => f.x >= scroll && f.x <= scroll + 480).length;
+    now.far += near === 0;
+    now.seen += visible;
+    now.most = Math.max(now.most, visible);
+    // quiet: nobody threatens him and nobody is being hurt
+    const threat = foes.some((f) => SWINGING.includes(f.aiState) || f.aiState === 'aim' || f.aiState === 'shoot') || world.peekArrows().length > 0;
+    const hurt = me.hp < hp || foes.reduce((sum, foe) => sum + foe.hp, 0) < life;
+    now.quiet = threat || hurt ? 0 : now.quiet + 1;
+    now.longest = Math.max(now.longest, now.quiet);
+  }
+  sums.stuck += 1;
+}
+
+function measureLevel(name, skill, options) {
+  const block = () => ({ tries: new Set(), died: 0, firstDied: 0, lost: [], firstLost: [], longest: [], far: [], seen: [], most: [], ticks: [], left: [], waves: [] });
+  const sums = { run: 0, won: 0, stuck: 0, blocks: CONFIG.map.level1.blocks.map(block) };
+  for (let seed = 1; seed <= SEEDS; seed += 1) {
+    sums.run = seed;
+    playLevel(random(seed), skill, options, sums);
+  }
+  console.error(`${name}: ${sums.won} of ${SEEDS} finish with ${LEVEL_LIVES} lives, ${sums.stuck} stuck`);
+  return sums.blocks.map((b, i) => ({
+    name: `${name} ${i + 1}`,
+    tries: b.tries.size,
+    timeS: round(mean(b.ticks) / 60),
+    timeP90S: round(quantile(b.ticks, 0.9) / 60),
+    lost: round(mean(b.firstLost), 0),
+    leaves: round(mean(b.left), 0),
+    deadPct: round((100 * b.firstDied) / b.tries.size, 0),
+    deaths: b.died,
+    quietS: round(mean(b.longest) / 60),
+    quietP90S: round(quantile(b.longest, 0.9) / 60),
+    onScreen: round(mean(b.seen.map((seen, k) => seen / b.ticks[k]))),
+    most: Math.max(...b.most),
+    nobodyNearPct: round(100 * mean(b.far.map((far, k) => far / b.ticks[k])), 0),
+    wavesS: [0, 1, 2].map((w) => round(mean(b.waves.map((all) => all[w])) / 60, 0)).join('/'),
+  }));
+}
+
 const rows = [];
 const wanted = (name) => !process.env.ONLY || name.includes(process.env.ONLY);
-for (const bot of ['still', 'walker', 'pusher']) for (const count of [1, 2, 3, 4, 5, 8]) {
+if (process.env.LEVEL) {
+  for (const skill of ['average', 'good']) for (const [name, options] of [['', { ira: true }], [' noIra', {}], [' calm', { ira: true, calm: true }]]) {
+    if (wanted(`${skill}${name}`)) rows.push(...measureLevel(`${skill}${name}`, skill, options));
+  }
+} else for (const bot of ['still', 'walker', 'pusher']) for (const count of [1, 2, 3, 4, 5, 8]) {
   const name = `${bot} x${count}`;
   if (wanted(name)) rows.push(measure(name, bot, (rnd) => crowd(count, rnd), true, MINUTE));
 }
-for (const bot of ['average', 'good']) {
+if (!process.env.LEVEL) for (const bot of ['average', 'good']) {
   for (const count of [1, 2, 3, 4, 5, 8]) if (wanted(`${bot} x${count}`)) rows.push(measure(`${bot} x${count}`, bot, (rnd) => crowd(count, rnd), false, 2 * MINUTE));
   for (const index of [0, 1]) if (wanted(`${bot} block ${index + 1}`)) rows.push(measure(`${bot} block ${index + 1}`, bot, () => block(index), false, 3 * MINUTE));
 }
