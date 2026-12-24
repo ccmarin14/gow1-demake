@@ -1,3 +1,4 @@
+import type { SealState } from './seal';
 import type { StrikeEntry, StrikeId } from './strike';
 
 export type GameAction =
@@ -345,6 +346,8 @@ export interface SimulationSnapshot {
   activeCheckpointId?: string | null;
   wave?: WaveState;
   arena?: ArenaState;
+  /** The seals of every block, in order; absent in a scenario without blocks. */
+  seals?: SealState[];
   cameraX?: number;
   segmentId?: number;
   segmentName?: string;

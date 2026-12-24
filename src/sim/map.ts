@@ -5,10 +5,6 @@ export interface LevelSegment {
   name: string;
   xStart: number;
   xEnd: number;
-  isArena?: boolean;
-  barrierLeftX?: number;
-  barrierRightX?: number;
-  arenaScrollX?: number;
 }
 
 export interface CameraBounds {
@@ -16,6 +12,8 @@ export interface CameraBounds {
   scrollMinX: number;
   scrollMaxX: number;
   parallaxFactor: number;
+  /** Most it moves in a tick. */
+  maxStepPx: number;
 }
 
 export interface LevelMapData {
@@ -48,10 +46,6 @@ export function buildLevel1Map(): LevelMapData {
         name: cfg.segments.centralArena.name,
         xStart: cfg.segments.centralArena.xStart,
         xEnd: cfg.segments.centralArena.xEnd,
-        isArena: true,
-        barrierLeftX: cfg.segments.centralArena.barrierLeftX,
-        barrierRightX: cfg.segments.centralArena.barrierRightX,
-        arenaScrollX: cfg.segments.centralArena.arenaScrollX,
       },
       {
         id: cfg.segments.bowDeck.id,
@@ -65,6 +59,7 @@ export function buildLevel1Map(): LevelMapData {
       scrollMinX: cfg.camera.scrollMinX,
       scrollMaxX: cfg.camera.scrollMaxX,
       parallaxFactor: cfg.camera.parallaxFactor,
+      maxStepPx: cfg.camera.maxStepPx,
     },
   };
 }
@@ -81,21 +76,24 @@ export function getSegmentAtX(map: LevelMapData, x: number): LevelSegment {
 
 /**
  * Cálculo puro y determinista del desplazamiento horizontal de cámara (scrollX):
- * - En modo arena (isArenaActive = true): la cámara se fija en arenaScrollX (480 px).
+ * - Durante la pelea de un bloque se queda en `fightScrollX`; fuera de ella, `null`.
  * - En modo normal: sigue a Kratos con una zona muerta horizontal (deadzoneX) alrededor del centro de vista (240 px).
  * - El desplazamiento queda acotado dentro de [scrollMinX, scrollMaxX] = [0, 960].
+ * - Llega a su sitio a `maxStepPx` por tick como mucho: ni al cerrarse ni al abrirse un bloque salta. Pasa `Infinity`
+ *   para colocarla de una vez (al reaparecer).
  */
 export function computeCameraScrollX(
   playerX: number,
   currentScrollX: number,
-  isArenaActive: boolean,
-  arenaScrollX: number,
+  fightScrollX: number | null,
   bounds: CameraBounds,
+  maxStepPx: number = bounds.maxStepPx,
 ): number {
-  if (isArenaActive) {
-    return arenaScrollX;
-  }
+  const wanted = fightScrollX ?? followScrollX(playerX, currentScrollX, bounds);
+  return currentScrollX + Math.max(-maxStepPx, Math.min(maxStepPx, wanted - currentScrollX));
+}
 
+function followScrollX(playerX: number, currentScrollX: number, bounds: CameraBounds): number {
   const viewCenter = 240;
   const deadzone = bounds.deadzoneX;
   const leftEdge = currentScrollX + viewCenter - deadzone;

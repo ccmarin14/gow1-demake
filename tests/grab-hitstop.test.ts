@@ -10,7 +10,7 @@ import { victimPose, victimTorn } from '../src/scene/grabPose';
 
 function setup(): { world: World; p: EntityState; victim: EntityState } {
   const world = new World();
-  world.loadScenario('level1');
+  world.loadScenario('deck');
   const p = world.peekEntity(PLAYER_ID) as EntityState;
   const victim = world.peekEntity('legionnaire-deck-1') as EntityState;
   p.x = 300;

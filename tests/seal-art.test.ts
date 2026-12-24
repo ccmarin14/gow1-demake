@@ -214,6 +214,23 @@ describe('the seal layer', () => {
     assert.equal(shown.size, VEIL_LOOP_FRAMES, 'and it keeps moving');
   });
 
+  it('gets the frames ready before the fight, one at most per call, and shows nothing while it does', () => {
+    const { scene, images, uploads } = fakeScene();
+    const layer = new SealLayer(scene);
+    const waiting = [createSeal(872, 1, 'open'), createSeal(504, -1, 'open')];
+    for (let call = 0; call < 2 * (VEIL_LOOP_FRAMES + 1); call += 1) {
+      const before = uploads.length;
+      layer.update(waiting, call);
+      layer.prepare(waiting);
+      assert.ok(uploads.length - before <= 1);
+    }
+    assert.equal(uploads.length, 2 * VEIL_LOOP_FRAMES);
+    assert.ok(images.every((image) => !image.visible));
+    layer.prepare(waiting);
+    for (let frame = 0; frame < 128; frame += 1) layer.update([awake(), { ...awake(-1), x: 504 }], frame);
+    assert.equal(uploads.length, 2 * VEIL_LOOP_FRAMES, 'the fight finds every frame painted');
+  });
+
   it('paints a blow while it lasts and goes back to the kept frames', () => {
     const { scene, images, uploads } = fakeScene();
     const layer = new SealLayer(scene);

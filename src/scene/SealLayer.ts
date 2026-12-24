@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { SEAL_LION_KEYS } from '../assets/manifest';
-import { paintVeil, SEAL_HEIGHT, sealLook, VEIL_LOOP_FRAMES, type SealLook } from '../entities/sealArt';
+import { paintVeil, SEAL_HEIGHT, sealLook, standingLook, VEIL_LOOP_FRAMES, type SealLook } from '../entities/sealArt';
 import { SEAL_WIDTH, type SealState } from '../sim/seal';
 
 /** Over the platforms and the far rain, under the shadows and the fighters: a seal never covers them. */
@@ -41,8 +41,8 @@ class SealView {
     }
     this.imageData = this.passing.context.createImageData(SEAL_WIDTH, SEAL_HEIGHT);
     this.words = new Uint32Array(this.imageData.data.buffer);
-    this.veil = scene.add.image(0, 0, key).setOrigin(0, 0).setDepth(DEPTH_VEIL);
-    this.face = scene.add.image(0, 0, SEAL_LION_KEYS.awake).setOrigin(0, 0).setDepth(DEPTH_FACE);
+    this.veil = scene.add.image(0, 0, key).setOrigin(0, 0).setDepth(DEPTH_VEIL).setVisible(false);
+    this.face = scene.add.image(0, 0, SEAL_LION_KEYS.awake).setOrigin(0, 0).setDepth(DEPTH_FACE).setVisible(false);
   }
 
   private createCanvas(key: string, width: number, height: number): Phaser.Textures.CanvasTexture {
@@ -65,13 +65,27 @@ class SealView {
   }
 
   private showStanding(seal: SealState, look: SealLook): void {
+    this.keep(seal, look);
+    this.veil.setTexture(`${this.key}-loop`, look.loop);
+  }
+
+  /** Paints that frame of the standing veil into the sheet, if it is not there yet. */
+  private keep(seal: SealState, look: SealLook): void {
     if (this.keptSide !== seal.outward) this.kept.clear();
     this.keptSide = seal.outward;
-    if (!this.kept.has(look.loop)) {
-      this.kept.add(look.loop);
-      this.paint(this.standing, seal, look, ...sheetCell(look.loop));
+    if (this.kept.has(look.loop)) return;
+    this.kept.add(look.loop);
+    this.paint(this.standing, seal, look, ...sheetCell(look.loop));
+  }
+
+  /** Paints the next frame of the sheet that is missing; `false` when there is none. */
+  prepareNext(seal: SealState): boolean {
+    for (let loop = 0; loop < VEIL_LOOP_FRAMES; loop += 1) {
+      if (this.keptSide === seal.outward && this.kept.has(loop)) continue;
+      this.keep(seal, standingLook(loop));
+      return true;
     }
-    this.veil.setTexture(`${this.key}-loop`, look.loop);
+    return false;
   }
 
   private showPassing(seal: SealState, look: SealLook): void {
@@ -121,10 +135,29 @@ export class SealLayer {
   update(seals: readonly SealState[], frame: number): void {
     seals.forEach((seal, i) => {
       const look = sealLook(seal, frame);
-      if (look) (this.views[i] ??= new SealView(this.scene, `seal-veil-${i}`)).draw(seal, look);
+      if (look) (this.views[i] ??= this.createView(i)).draw(seal, look);
       else this.views[i]?.hide();
     });
     for (let i = seals.length; i < this.views.length; i += 1) this.views[i]?.hide();
+  }
+
+  /**
+   * Call it after `update`, every frame: it does one small step (a view or a frame of a veil) of what the seals will
+   * need, so that nothing has to be made when a fight begins.
+   */
+  prepare(seals: readonly SealState[]): void {
+    for (let i = 0; i < seals.length; i += 1) {
+      const view = this.views[i];
+      if (!view) {
+        this.views[i] = this.createView(i);
+        return;
+      }
+      if (view.prepareNext(seals[i])) return;
+    }
+  }
+
+  private createView(index: number): SealView {
+    return new SealView(this.scene, `seal-veil-${index}`);
   }
 
   destroy(): void {

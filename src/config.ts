@@ -479,9 +479,8 @@ export const CONFIG = {
     waves: {
       /**
        * Spawn `offsetX` is measured from the left edge of the arena that hosts
-       * the encounter (`WaveManager` origin), so the same encounters work in
-       * the `waves`/`arena` scenarios (barrier at `arena.minX`) and in level 1
-       * (barrier at `map.level1.segments.centralArena.barrierLeftX`).
+       * the encounter (`WaveManager` origin). These are the ones of the `waves`
+       * and `arena` scenarios; the level has its own in `map.level1.blocks`.
        */
       transitionDelayTicks: 60,
       encounters: [
@@ -584,9 +583,6 @@ export const CONFIG = {
           name: 'Arena Central',
           xStart: 480,
           xEnd: 960,
-          barrierLeftX: 550,
-          barrierRightX: 890,
-          arenaScrollX: 480,
         },
         bowDeck: {
           id: 3,
@@ -600,7 +596,38 @@ export const CONFIG = {
         scrollMinX: 0,
         scrollMaxX: 960,
         parallaxFactor: 0.25,
+        /** Most it moves in a tick (300 px/s): over a roll (260 px/s), so it only lags when a fight locks or frees it. */
+        maxStepPx: 5,
       },
+      /**
+       * Blocks of hordes (D-63) in the order they are played, with x in level pixels: limits, where Kratos closes the
+       * block, and the camera while he fights in it. Only the first exists: after it the deck is open and empty.
+       */
+      blocks: [
+        {
+          minX: 0,
+          maxX: 400,
+          triggerX: 170,
+          scrollX: 0,
+          // Its other side is the edge of the ship, so it needs no seal.
+          seals: { right: 'dormant' as const },
+          encounters: [
+            {
+              spawns: [
+                { kind: 'legionnaire' as const, offsetX: 250, delayTicks: 0, facing: -1 as const },
+                { kind: 'legionnaire' as const, offsetX: 310, delayTicks: 40, facing: -1 as const },
+              ],
+            },
+            {
+              spawns: [
+                { kind: 'legionnaire' as const, offsetX: 40, delayTicks: 0, facing: 1 as const },
+                { kind: 'legionnaire' as const, offsetX: 300, delayTicks: 20, facing: -1 as const },
+                { kind: 'legionnaire' as const, offsetX: 340, delayTicks: 150, facing: -1 as const },
+              ],
+            },
+          ],
+        },
+      ],
       platforms: [
         { x1: 0, x2: 1440, yTop: 262 },
         { x1: 200, x2: 290, yTop: 226 },

@@ -39,16 +39,19 @@ export interface SealLook {
   readonly faceY: number;
 }
 
+/** The look of a seal that is awake and just stands, at one frame of its loop. */
+export function standingLook(loop: number): SealLook {
+  const bob = Math.round(1.5 * Math.sin((2 * Math.PI * loop) / VEIL_LOOP_FRAMES));
+  return { loop, strength: 1, rise: 1, burn: 0, close: -1, hitY: 0, hitAge: -1, face: 'awake', faceY: FACE_Y + bob };
+}
+
 /** The look of a seal at game frame `frame` (60 per second), or `null` when it is open. */
 export function sealLook(seal: SealState, frame: number): SealLook | null {
   const { phase, ticks, awakeTicks, hitY } = seal;
   if (phase === 'open') return null;
   // Its place shifts the loop, so two seals on screen do not move as one.
   const loop = (Math.floor(frame / 2) + Math.abs(Math.round(seal.x))) % VEIL_LOOP_FRAMES;
-  const bob = Math.round(1.5 * Math.sin((2 * Math.PI * loop) / VEIL_LOOP_FRAMES));
-  const look: SealLook = {
-    loop, strength: 1, rise: 1, burn: 0, close: -1, hitY, hitAge: -1, face: 'awake', faceY: FACE_Y + bob,
-  };
+  const look = { ...standingLook(loop), hitY };
   switch (phase) {
     case 'dormant':
       return { ...look, strength: 0.5, face: 'dormant', faceY: FACE_Y };

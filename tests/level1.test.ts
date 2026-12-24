@@ -13,10 +13,10 @@ function doubleJump(world: World, secondPress: number, direction?: GameAction): 
   }
 }
 
-describe('level1', () => {
+describe('deck', () => {
   it('starts with Kratos and the legionnaire on the deck: no chests, checkpoints, waves or arena', () => {
     const world = new World();
-    world.setFlowState('playing');
+    world.loadScenario('deck');
     for (let i = 0; i < 60; i += 1) world.step([]);
     const snapshot = world.snapshot();
     assert.deepEqual(snapshot.entities.map((e) => e.kind), ['player', 'legionnaire']);
@@ -28,7 +28,7 @@ describe('level1', () => {
 
   it('legionnaire moves autonomously towards Kratos on the deck', () => {
     const world = new World();
-    world.setFlowState('playing');
+    world.loadScenario('deck');
     // Kratos approaches the legionnaire to enter aggro range (160 px)
     for (let i = 0; i < 65; i += 1) world.step(['move-right']);
     const startX = world.snapshot().entities.find((e) => e.kind === 'legionnaire')?.x;
@@ -40,7 +40,7 @@ describe('level1', () => {
 
   it('lands on the first crate with a single jump from the starting side', () => {
     const world = new World();
-    world.loadScenario('level1');
+    world.loadScenario('deck');
     const player = world.peekEntity('player')!;
     const crate = world.surfacePlatforms.find(({ x1 }) => x1 === 200);
     assert.ok(crate);
@@ -58,7 +58,9 @@ describe('level1', () => {
     assert.ok(player.grounded && player.x >= crate.x1 && player.x <= crate.x2);
     assert.equal(player.y, crate.yTop);
   });
+});
 
+describe('level1', () => {
   it('resets the scene and notifies view without page reload', () => {
     const world = new World();
     world.setFlowState('playing');
@@ -92,7 +94,7 @@ describe('level1', () => {
 describe('platform routes with the shorter double jump', () => {
   it('climbs both bow platforms without needing the exact apex for the second press', () => {
     const world = new World();
-    world.loadScenario('level1');
+    world.loadScenario('deck');
     const player = world.peekEntity('player')!;
     Object.assign(player, { x: 1140 });
 

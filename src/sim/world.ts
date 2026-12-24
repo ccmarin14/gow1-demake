@@ -1,7 +1,7 @@
 import { CONFIG, ROLL_ATTACK_BUFFER_TICKS } from '../config';
 import { checksumOf } from './checksum';
 import { stepHorizontal } from './movement';
-import type { Platform } from './scenarios';
+import type { HordeBlock, Platform } from './scenarios';
 import { cloneCheckpoints, cloneChests, cloneEntities, DEFAULT_SCENARIO, getScenario, archerAt, legionnaireAt } from './scenarios';
 import type { CheckpointState, ChestState, CombatStats, EntityState, GameAction, GroundFireState, GameFlowState, OrbState, ArrowState, SavedPlayerData, WaveState, ArenaState, SimulationSnapshot } from './types';
 import { PLAYER_ID, sortActions } from './types';
@@ -12,6 +12,7 @@ import { stepChests, collectGorgonEye, collectPhoenixFeather } from './chests';
 import { capturePlayerData, respawnAtCheckpoint, stepCheckpoints } from './checkpoint';
 import { WaveManager } from './waves';
 import { ArenaManager } from './arena';
+import { blockBySeal, type SealState } from './seal';
 import { isRolling, startRoll, stepRoll } from './roll';
 import { isGuarding, startGuard, stepGuard } from './guard';
 import { stepLegionnaire } from './legionnaire';
@@ -117,7 +118,10 @@ export class World {
   private arenaManager: ArenaManager | null = null;
   private mapData: LevelMapData | null = null;
   private cameraX = 0;
-  private arenaTriggered = false;
+  /** The blocks of the level, with the arena of each one; `arenaManager` is the one that comes next or is being fought. */
+  private blocks: readonly HordeBlock[] = [];
+  private blockArenas: ArenaManager[] = [];
+  private blockIndex = 0;
   private hydraSlamImpactNotice = false;
   private hydraDefeatedNotice = false;
   private resetNotice = false;
@@ -358,9 +362,9 @@ export class World {
       this.cameraX = computeCameraScrollX(
         player.x,
         this.cameraX,
-        false,
-        this.mapData.segments[1]?.arenaScrollX ?? 480,
+        null,
         this.mapData.camera,
+        Infinity,
       );
     }
 
@@ -381,11 +385,43 @@ export class World {
     }
   }
 
-  triggerArena(): void {
-    if (this.arenaManager && !this.arenaManager.isActive()) {
-      this.arenaTriggered = true;
-      this.arenaManager.activate();
+  /** The seals of every block, in order: always as many, whatever their phase. */
+  peekSeals(): SealState[] {
+    const seals: SealState[] = [];
+    for (const arena of this.blockArenas) {
+      for (const side of ['left', 'right'] as const) {
+        const seal = arena.getSeal(side);
+        if (seal) seals.push(seal);
+      }
     }
+    return seals;
+  }
+
+  /** The block comes next and Kratos has gone in: its seals close and its waves start. */
+  private closeBlock(player: EntityState): void {
+    const block = this.blocks[this.blockIndex];
+    if (!block || !this.arenaManager || this.arenaManager.isActive() || player.x < block.triggerX) return;
+    this.arenaManager.activate();
+    this.waveManager = new WaveManager(block.minX, block.encounters);
+  }
+
+  /** Moves every seal one tick; once those of the block are gone, the next block takes its place. */
+  private stepBlocks(waveState: WaveState | null): void {
+    const fighting = this.arenaManager?.isActive() ?? false;
+    for (const arena of this.blockArenas) arena.step(arena === this.arenaManager ? waveState : null);
+    if (fighting && !this.arenaManager?.isActive()) {
+      this.blockIndex += 1;
+      this.arenaManager = this.blockArenas[this.blockIndex] ?? null;
+      this.waveManager = null;
+    }
+  }
+
+  /** Outside a fight, the seals that still stand keep a body from going through. */
+  private holdAtSeals(body: EntityState, fromX: number, halfWidth: number): void {
+    if (this.arenaManager?.isActive()) return;
+    const wantedX = body.x;
+    for (const seal of this.peekSeals()) body.x = blockBySeal(seal, fromX, body.x, halfWidth);
+    if (body.x !== wantedX) body.vx = 0;
   }
 
   getHydra(): EntityState | undefined {
@@ -557,34 +593,34 @@ export class World {
     this.checkpointActivatedNotice = null;
     this.hydraSlamImpactNotice = false;
     this.hydraDefeatedNotice = false;
+    this.blocks = [];
+    this.blockArenas = [];
+    this.blockIndex = 0;
     if (name === 'waves') {
       this.waveManager = new WaveManager();
       this.waveEnemyIdCounter = 0;
       this.arenaManager = null;
       this.mapData = null;
       this.cameraX = 0;
-      this.arenaTriggered = false;
     } else if (name === 'arena') {
       this.waveManager = new WaveManager();
       this.waveEnemyIdCounter = 0;
       this.arenaManager = new ArenaManager();
       this.mapData = null;
       this.cameraX = 0;
-      this.arenaTriggered = false;
-    } else if (name === 'level1') {
+    } else if (scenario.onShip) {
       this.mapData = buildLevel1Map();
+      this.waveEnemyIdCounter = 0;
       this.cameraX = 0;
-      this.arenaTriggered = false;
-      // No waves or arena in the level for now (D-33); the `waves` and `arena`
-      // scenarios keep both systems.
+      this.blocks = scenario.blocks ?? [];
+      this.blockArenas = this.blocks.map(({ minX, maxX, seals }) => new ArenaManager(minX, maxX, false, seals));
       this.waveManager = null;
-      this.arenaManager = null;
+      this.arenaManager = this.blockArenas[0] ?? null;
     } else {
       this.waveManager = null;
       this.arenaManager = null;
       this.mapData = null;
       this.cameraX = 0;
-      this.arenaTriggered = false;
     }
   }
 
@@ -747,6 +783,7 @@ export class World {
 
     const newFires: GroundFireState[] = [];
     const player = this.entities.find((entity) => entity.id === PLAYER_ID);
+    const playerFromX = player?.x ?? 0;
     if (player) {
       if (player.hurtInvulTicks > 0) {
         player.hurtInvulTicks -= 1;
@@ -1157,13 +1194,7 @@ export class World {
         ) {
           player.vx = 0;
         }
-        if (this.mapData && this.arenaManager && !this.arenaTriggered && !this.arenaManager.isActive()) {
-          const arena = CONFIG.map.level1.segments.centralArena;
-          if (player.x >= arena.barrierLeftX && player.x <= arena.barrierRightX) {
-            this.arenaTriggered = true;
-            this.arenaManager.activate();
-          }
-        }
+        this.closeBlock(player);
         const horizontalLocked =
           nowRolling ||
           nowGuarding ||
@@ -1283,6 +1314,7 @@ export class World {
             player.vx = 0;
           }
         }
+        this.holdAtSeals(player, playerFromX, marginX);
       }
     }
 
@@ -1310,6 +1342,7 @@ export class World {
 
       for (let i = 0; i < this.targets.length; i += 1) {
         const target = this.targets[i];
+        const fromX = target.x;
         if (target.kind === 'legionnaire') {
           stepLegionnaire(target, player, this.platforms, TICK_DT, this.targets);
           if (target.aiState === 'death' && target.aiTicks === 0) {
@@ -1398,6 +1431,7 @@ export class World {
               target.vx = Math.min(0, target.vx + friction * TICK_DT);
             }
           }
+          this.holdAtSeals(target, fromX, targetMargin);
           if (target.x < minX) {
             target.x = minX;
             target.vx = 0;
@@ -1515,21 +1549,13 @@ export class World {
       this.checkpointActivatedNotice = activatedChk.name;
     }
 
-    if (this.arenaManager) {
-      const waveState = this.waveManager ? this.waveManager.getState(this.targets) : null;
-      this.arenaManager.step(waveState);
-    }
+    const waveState = this.waveManager ? this.waveManager.getState(this.targets) : null;
+    if (this.blocks.length > 0) this.stepBlocks(waveState);
+    else this.arenaManager?.step(waveState);
 
     if (this.mapData && player) {
-      const isArenaActive = Boolean(this.arenaManager && this.arenaManager.isActive());
-      const arenaScrollX = this.mapData.segments[1]?.arenaScrollX ?? 480;
-      this.cameraX = computeCameraScrollX(
-        player.x,
-        this.cameraX,
-        isArenaActive,
-        arenaScrollX,
-        this.mapData.camera,
-      );
+      const fightScrollX = this.arenaManager?.isActive() ? this.blocks[this.blockIndex].scrollX : null;
+      this.cameraX = computeCameraScrollX(player.x, this.cameraX, fightScrollX, this.mapData.camera);
     } else {
       this.cameraX = 0;
     }
@@ -1589,6 +1615,7 @@ export class World {
       activeCheckpointId: this.activeCheckpointId,
       ...(waveState ? { wave: waveState } : {}),
       ...(arenaState ? { arena: arenaState } : {}),
+      ...(this.blockArenas.length > 0 ? { seals: this.peekSeals() } : {}),
       ...(this.mapData
         ? {
             cameraX: this.cameraX,

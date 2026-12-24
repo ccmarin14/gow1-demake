@@ -1,12 +1,26 @@
 import { CONFIG } from '../config';
+import type { ArenaSeals } from './arena';
 import { createHydraState } from './hydra';
 import type { CheckpointState, ChestState, EntityState } from './types';
 import { PLAYER_ID } from './types';
+import type { Encounter } from './waves';
 
 export interface Platform {
   x1: number;
   x2: number;
   yTop: number;
+}
+
+/** A stretch of the level closed by seals until its waves are over (D-63). All its x are level pixels. */
+export interface HordeBlock {
+  readonly minX: number;
+  readonly maxX: number;
+  /** Kratos closes the block when he gets this far. */
+  readonly triggerX: number;
+  /** Where the camera stays during the fight. */
+  readonly scrollX: number;
+  readonly seals: ArenaSeals;
+  readonly encounters: readonly Encounter[];
 }
 
 export interface Scenario {
@@ -17,6 +31,10 @@ export interface Scenario {
   targetPhysics?: boolean;
   chests?: ChestState[];
   checkpoints?: CheckpointState[];
+  /** Played on the ship: 1440 px wide, with a camera that follows Kratos. */
+  onShip?: boolean;
+  /** Blocks of hordes, in the order they are played. */
+  blocks?: readonly HordeBlock[];
 }
 
 const GROUND_Y = 262;
@@ -259,17 +277,17 @@ export function checkpointAt(
 
 const scenarios = new Map<string, Scenario>();
 
-function register(scenario: Scenario): void {
+export function registerScenario(scenario: Scenario): void {
   scenarios.set(scenario.name, scenario);
 }
 
-register({
+registerScenario({
   name: 'empty',
   entities: [],
   platforms: [],
 });
 
-register({
+registerScenario({
   name: 'test',
   entities: [
     dummyAt('dummy-a', 160, 90, 1, false),
@@ -278,13 +296,13 @@ register({
   platforms: [],
 });
 
-register({
+registerScenario({
   name: 'movement',
   entities: [playerAt(240, GROUND_Y)],
   platforms: [{ x1: 0, x2: 480, yTop: GROUND_Y }],
 });
 
-register({
+registerScenario({
   name: 'platforms',
   entities: [playerAt(240, GROUND_Y)],
   platforms: [
@@ -294,7 +312,7 @@ register({
   ],
 });
 
-register({
+registerScenario({
   name: 'legionnaire',
   entities: [
     playerAt(190, GROUND_Y),
@@ -304,7 +322,7 @@ register({
   targetPhysics: true,
 });
 
-register({
+registerScenario({
   name: 'archer',
   entities: [
     playerAt(160, GROUND_Y),
@@ -314,21 +332,21 @@ register({
   targetPhysics: true,
 });
 
-register({
+registerScenario({
   name: 'waves',
   entities: [playerAt(160, GROUND_Y)],
   platforms: [{ x1: 0, x2: 480, yTop: GROUND_Y }],
   targetPhysics: true,
 });
 
-register({
+registerScenario({
   name: 'arena',
   entities: [playerAt(120, GROUND_Y)],
   platforms: [{ x1: 0, x2: 480, yTop: GROUND_Y }],
   targetPhysics: true,
 });
 
-register({
+registerScenario({
   name: 'magic',
   entities: [
     playerAt(200, GROUND_Y),
@@ -339,7 +357,7 @@ register({
   targetPhysics: true,
 });
 
-register({
+registerScenario({
   name: 'chest',
   entities: [playerAt(160, GROUND_Y)],
   platforms: [{ x1: 0, x2: 480, yTop: GROUND_Y }],
@@ -351,21 +369,29 @@ register({
   targetPhysics: true,
 });
 
-/**
- * The level holds Kratos and the undead legionnaire on the deck (user decision,
- * returning the enemy to the main scenario).
- */
-register({
+/** The level (D-63): the enemies come out of its blocks. */
+registerScenario({
   name: 'level1',
+  entities: [playerAt(100, GROUND_Y)],
+  platforms: [...CONFIG.map.level1.platforms],
+  targetPhysics: true,
+  onShip: true,
+  blocks: CONFIG.map.level1.blocks,
+});
+
+/** The ship with a single legionnaire and no fights that start by themselves: to practise and to test one blow. */
+registerScenario({
+  name: 'deck',
   entities: [
     playerAt(100, GROUND_Y),
     legionnaireAt('legionnaire-deck-1', 360, GROUND_Y, -1),
   ],
   platforms: [...CONFIG.map.level1.platforms],
   targetPhysics: true,
+  onShip: true,
 });
 
-register({
+registerScenario({
   name: 'checkpoint',
   entities: [playerAt(100, GROUND_Y)],
   platforms: [{ x1: 0, x2: 480, yTop: GROUND_Y }],
@@ -375,7 +401,7 @@ register({
   targetPhysics: true,
 });
 
-register({
+registerScenario({
   name: 'hydra',
   entities: [
     playerAt(180, GROUND_Y),

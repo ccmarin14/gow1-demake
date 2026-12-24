@@ -1,6 +1,16 @@
 import { CONFIG } from '../config';
 import type { EntityState, WaveState } from './types';
 
+/** One wave: who comes out, how far from the left edge of the arena and how long after the wave starts. */
+export interface Encounter {
+  readonly spawns: readonly {
+    readonly kind: 'legionnaire' | 'archer';
+    readonly offsetX: number;
+    readonly delayTicks: number;
+    readonly facing: -1 | 1;
+  }[];
+}
+
 interface QueuedSpawn {
   kind: 'legionnaire' | 'archer';
   x: number;
@@ -29,7 +39,10 @@ export class WaveManager {
   private readonly waveEnemyIds = new Set<string>();
 
   /** `originX` is the left edge of the arena; spawn offsets are relative to it. */
-  constructor(private readonly originX: number = CONFIG.combat.arena.minX) {
+  constructor(
+    private readonly originX: number = CONFIG.combat.arena.minX,
+    private readonly encounters: readonly Encounter[] = CONFIG.combat.waves.encounters,
+  ) {
     this.reset();
   }
 
@@ -46,8 +59,7 @@ export class WaveManager {
     this.waveTicks = 0;
     this.waveEnemyIds.clear();
 
-    const encounters = CONFIG.combat.waves.encounters;
-    const encounter = encounters[waveIndex];
+    const encounter = this.encounters[waveIndex];
     if (encounter) {
       this.spawnQueue = encounter.spawns.map((s) => ({
         kind: s.kind,
@@ -108,7 +120,7 @@ export class WaveManager {
       const unspawnedCount = this.spawnQueue.filter((s) => !s.spawned).length;
 
       if (livingCount === 0 && unspawnedCount === 0) {
-        const isLastWave = this.currentWaveIndex + 1 >= CONFIG.combat.waves.encounters.length;
+        const isLastWave = this.currentWaveIndex + 1 >= this.encounters.length;
         if (isLastWave) {
           this.phase = 'complete';
           this.phaseTicks = 0;
@@ -124,7 +136,7 @@ export class WaveManager {
     if (this.phase === 'cleared') {
       this.phaseTicks += 1;
       if (this.phaseTicks >= CONFIG.combat.waves.transitionDelayTicks) {
-        const totalWaves = CONFIG.combat.waves.encounters.length;
+        const totalWaves = this.encounters.length;
         if (this.currentWaveIndex + 1 < totalWaves) {
           this.loadWave(this.currentWaveIndex + 1);
         } else {
@@ -150,7 +162,7 @@ export class WaveManager {
 
     return {
       waveIndex: this.currentWaveIndex,
-      totalWaves: CONFIG.combat.waves.encounters.length,
+      totalWaves: this.encounters.length,
       phase: this.phase,
       phaseTicks: this.phaseTicks,
       enemiesRemaining,

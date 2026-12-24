@@ -180,7 +180,7 @@ describe('no orb is ever lost', () => {
   const all = drop.red * orbCfg.redOrbValue;
 
   it('an enemy that dies 800 px away still pays, within two seconds', () => {
-    const scene = setup('level1', 800);
+    const scene = setup('deck', 800);
     kill(scene.enemy);
     const ledger = run(scene, 120);
     assert.equal(scene.kratos.redOrbs, all);
@@ -188,7 +188,7 @@ describe('no orb is ever lost', () => {
   });
 
   it('nor when Kratos runs away from them as fast as he can', () => {
-    const scene = setup('level1', 20);
+    const scene = setup('deck', 20);
     kill(scene.enemy);
     scene.kratos.x = 700;
     scene.enemy.x = 720;
@@ -252,7 +252,7 @@ describe('no orb is ever lost', () => {
   });
 
   it('the level is not won until the orbs of the Hydra are in', () => {
-    const { world, kratos } = setup('level1');
+    const { world, kratos } = setup('deck');
     const hydra = hydraAt('hydra-boss', 260, kratos.y, -1);
     hydra.hp = 0;
     const inside = world as unknown as { entities: EntityState[]; targets: EntityState[] };

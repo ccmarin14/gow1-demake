@@ -18,7 +18,7 @@ function stepTicks(world: World, actions: GameAction[], count: number): void {
 
 function createWorld(): World {
   const world = new World();
-  world.loadScenario('level1');
+  world.loadScenario('deck');
   return world;
 }
 

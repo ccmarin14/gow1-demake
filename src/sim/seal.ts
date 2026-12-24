@@ -83,5 +83,7 @@ export function blockBySeal(seal: SealState, fromX: number, toX: number, halfWid
   // Distances from the limit, positive towards the outside.
   const cameFromOutside = (fromX - x) * outward >= SEAL_WIDTH;
   const to = (toX - x) * outward;
-  return x + outward * (cameFromOutside ? Math.max(far, to) : Math.min(near, to));
+  // `toX` itself when nothing stops it: going through the distances would change its last decimals.
+  if (cameFromOutside) return to < far ? x + outward * far : toX;
+  return to > near ? x + outward * near : toX;
 }

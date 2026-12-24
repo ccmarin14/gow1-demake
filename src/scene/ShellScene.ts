@@ -22,6 +22,7 @@ import { TossChainLayer } from './TossChainLayer';
 import { EnemyView } from './EnemyView';
 import { MagicLayer } from './MagicLayer';
 import { OrbLayer } from './OrbLayer';
+import { SealLayer } from './SealLayer';
 import { grabImpactPoint, kratosGrabFrameKey, ripHalvesOrigin, tossHookWorld } from './grabPose';
 import { RipHalves } from './RipHalves';
 import { VfxLayer } from './VfxLayer';
@@ -46,6 +47,7 @@ export class ShellScene extends Phaser.Scene {
   private readonly enemyViews = new Map<string, EnemyView>();
   private arrowRects = new Map<string, Phaser.GameObjects.Rectangle>();
   private orbLayer!: OrbLayer;
+  private sealLayer!: SealLayer;
   private magicLayer!: MagicLayer;
   private readonly findEntity = (id: string): Readonly<EntityState> | null => this.simulation.world.peekEntity(id) ?? null;
   private readonly chestGfx = new Map<
@@ -124,7 +126,7 @@ export class ShellScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.setBackgroundColor(CONFIG.presentation.background);
-    if (this.simulation.world.scenarioName === 'level1') {
+    if (this.simulation.world.currentMap) {
       this.cameras.main.setBounds(0, 0, CONFIG.map.level1.width, CONFIG.map.level1.height);
     } else {
       this.cameras.main.setBounds(0, 0, CONFIG.internal.width, CONFIG.internal.height);
@@ -153,6 +155,7 @@ export class ShellScene extends Phaser.Scene {
     this.vfxLayer = new VfxLayer(this);
     this.tossChain = new TossChainLayer(this);
     this.orbLayer = new OrbLayer(this);
+    this.sealLayer = new SealLayer(this);
     this.magicLayer = new MagicLayer(this);
     this.ripHalves = new RipHalves(
       this,
@@ -621,6 +624,7 @@ export class ShellScene extends Phaser.Scene {
     this.updateOrbs(player);
     this.updateArrows();
     this.updateArenaBarriers();
+    this.updateSeals();
     this.updateMagic(player);
     this.updateChests(player);
     this.updateCheckpoints();
@@ -755,12 +759,12 @@ export class ShellScene extends Phaser.Scene {
    * scroll from the simulation (level1 only), no vertical offset (CAM-01).
    */
   private applyCamera(): void {
-    const scrollX = this.simulation.world.scenarioName === 'level1' ? this.simulation.world.cameraScrollX : 0;
+    const scrollX = this.simulation.world.currentMap ? this.simulation.world.cameraScrollX : 0;
     this.cameras.main.setScroll(scrollX, 0);
   }
 
   private redrawPlatforms(): void {
-    if (this.simulation.world.scenarioName === 'level1') {
+    if (this.simulation.world.currentMap) {
       this.cameras.main.setBounds(0, 0, CONFIG.map.level1.width, CONFIG.map.level1.height);
     } else {
       this.cameras.main.setBounds(0, 0, CONFIG.internal.width, CONFIG.internal.height);
@@ -859,7 +863,7 @@ export class ShellScene extends Phaser.Scene {
       }
     }
 
-    if (this.simulation.world.scenarioName === 'level1') {
+    if (this.simulation.world.currentMap) {
       const g = this.add.graphics().setDepth(-2);
       this.platformRects.push(g);
 
@@ -974,8 +978,18 @@ export class ShellScene extends Phaser.Scene {
     }
   }
 
+  /** The seals of the horde blocks (D-63). */
+  private updateSeals(): void {
+    const { world } = this.simulation;
+    const seals = world.peekSeals();
+    this.sealLayer.update(seals, world.frame);
+    this.sealLayer.prepare(seals);
+  }
+
+  /** The barriers of an arena without seals (the `arena` scenario). */
   private updateArenaBarriers(): void {
-    const arena = this.simulation.world.peekArena ? this.simulation.world.peekArena() : null;
+    const { world } = this.simulation;
+    const arena = world.peekSeals().length > 0 ? null : world.peekArena();
     if (!arena || arena.alpha <= 0) {
       if (this.barrierGraphics) {
         this.barrierGraphics.clear();
@@ -1303,6 +1317,7 @@ export class ShellScene extends Phaser.Scene {
     }
     this.enemyViews.clear();
     this.orbLayer?.destroy();
+    this.sealLayer?.destroy();
     for (const rect of this.arrowRects.values()) {
       rect.destroy();
     }

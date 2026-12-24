@@ -38,7 +38,7 @@ interface Tick {
 
 function record(actions: (tick: number, player: EntityState) => GameAction[], ticks: number, victimX = 328, victimHp = 60): Tick[] {
   const world = new World();
-  world.loadScenario('level1');
+  world.loadScenario('deck');
   const p = world.peekEntity(PLAYER_ID) as EntityState;
   const victim = world.peekEntity('legionnaire-deck-1') as EntityState;
   p.x = 300;
@@ -481,7 +481,7 @@ describe('circle grab: rhythm of the stabs and of the whiff (game feel)', () => 
 
   it('the whiff pulls the arm back until its last ticks instead of standing in guard while locked', () => {
     const world = new World();
-    world.loadScenario('level1');
+    world.loadScenario('deck');
     const p = world.peekEntity(PLAYER_ID) as EntityState;
     p.x = 40;
     world.step(['grab']);

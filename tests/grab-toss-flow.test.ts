@@ -13,7 +13,7 @@ const CANCEL_TICK = grab.toss.releaseTick + grab.toss.cancelTicks;
 
 function setup(distance = 28): { world: World; p: EntityState; victim: EntityState } {
   const world = new World();
-  world.loadScenario('level1');
+  world.loadScenario('deck');
   const p = world.peekEntity(PLAYER_ID) as EntityState;
   const victim = world.peekEntity('legionnaire-deck-1') as EntityState;
   for (const target of world.peekTargets() as EntityState[]) {
