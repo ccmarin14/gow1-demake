@@ -787,11 +787,13 @@ export class World {
       const { getUpTicks, riseTicks } = CONFIG.enemy.legionnaire;
       Object.assign(enemy, { aiState: 'get_up', aiTicks: getUpTicks - riseTicks, vy: 0, grounded: true });
     }
-    if (traits.furious) enemy.furious = true;
     if (traits.y !== undefined && kind === 'archer') enemy.post = traits.y;
     // nobody waits at the far end of a block that lets nobody out
     const block = this.arenaManager?.isActive() ? this.blocks[this.blockIndex] : undefined;
-    if (block) enemy.alertRange = block.maxX - block.minX;
+    if (block) {
+      enemy.alertRange = block.maxX - block.minX;
+      if (kind === 'legionnaire') enemy.horde = this.blockIndex;
+    }
     this.entities.push(enemy);
     this.targets.push(enemy);
     return enemy;

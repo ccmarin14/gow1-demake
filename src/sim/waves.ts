@@ -12,13 +12,11 @@ export interface Encounter {
     readonly y?: number;
     /** He gets up from the deck instead of jumping out of it. */
     readonly rising?: boolean;
-    /** The blades hurt him but do not stop him; the *Ira* and Circle do. Without it he is an ordinary soldier. */
-    readonly furious?: boolean;
   }[];
 }
 
 /** What of a spawn changes the enemy himself. */
-export type SpawnTraits = Pick<Encounter['spawns'][number], 'y' | 'rising' | 'furious'>;
+export type SpawnTraits = Pick<Encounter['spawns'][number], 'y' | 'rising'>;
 
 interface QueuedSpawn {
   kind: 'legionnaire' | 'archer';

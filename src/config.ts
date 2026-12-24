@@ -360,8 +360,20 @@ export const CONFIG = {
   enemy: {
     legionnaire: {
       maxHp: 60,
-      speed: 65,
       aggroRange: 160,
+      /**
+       * How hard they press in each horde of the level; the last one is the cap, and outside the level they are as in the first.
+       * `speed`: walking to Kratos (px/s). `holdTicksMin` plus a per-enemy share of `holdTicksSpan`: guard hold before
+       * committing. `cooldownTicks`: least wait between the end of a blow (or a parry or a block) and the next one.
+       * The warning of a blow, its damage, who strikes at once and the gap between two blows never change: they are what
+       * lets him answer.
+       */
+      hordes: [
+        { speed: 65, holdTicksMin: 8, holdTicksSpan: 14, cooldownTicks: 20 },
+        { speed: 69, holdTicksMin: 7, holdTicksSpan: 13, cooldownTicks: 17 },
+        { speed: 75, holdTicksMin: 6, holdTicksSpan: 10, cooldownTicks: 13 },
+        { speed: 81, holdTicksMin: 5, holdTicksSpan: 8, cooldownTicks: 9 },
+      ],
       /** Farthest he starts a blow from: within what both reach with their lunge, so a Kratos who stays is hit. */
       attackRange: 42,
       windupTicks: 24,
@@ -369,8 +381,6 @@ export const CONFIG = {
       /** Forward lunge speed during the active slash swing (px/s). */
       slashLungeSpeed: 150,
       recoveryTicks: 16,
-      /** Least wait between the end of a blow (or a parry or a block) and the next one. */
-      cooldownTicks: 20,
       slashDamage: 12,
       slashReach: 32,
       /** Heavy break-guard attack telegraph ticks (36 ticks = 600 ms, ESE-04). */
@@ -406,9 +416,6 @@ export const CONFIG = {
       contactAttackOverlapPx: 4,
       /** Extra distance Kratos must open before a guarding legionnaire chases again. */
       standoffSlack: 16,
-      /** Guard hold before committing: `holdTicksMin` plus a per-enemy share of `holdTicksSpan`. */
-      holdTicksMin: 8,
-      holdTicksSpan: 14,
       /** Legionnaires in `windup` or `slash` at once; the rest wait their turn in guard. */
       maxAttackers: 2,
       /** Least time between the blows of two legionnaires falling: enough to answer one and turn to the other. */
@@ -724,12 +731,12 @@ export const CONFIG = {
             {
               // around the altar: within reach of the Ira, and none where Kratos stands
               spawns: [
-                { kind: 'legionnaire' as const, offsetX: 16, delayTicks: 0, facing: 1 as const, rising: true, furious: true },
-                { kind: 'legionnaire' as const, offsetX: 36, delayTicks: 0, facing: 1 as const, rising: true, furious: true },
-                { kind: 'legionnaire' as const, offsetX: 56, delayTicks: 0, facing: 1 as const, rising: true, furious: true },
-                { kind: 'legionnaire' as const, offsetX: 120, delayTicks: 0, facing: -1 as const, rising: true, furious: true },
-                { kind: 'legionnaire' as const, offsetX: 140, delayTicks: 0, facing: -1 as const, rising: true, furious: true },
-                { kind: 'legionnaire' as const, offsetX: 160, delayTicks: 0, facing: -1 as const, rising: true, furious: true },
+                { kind: 'legionnaire' as const, offsetX: 16, delayTicks: 0, facing: 1 as const, rising: true },
+                { kind: 'legionnaire' as const, offsetX: 36, delayTicks: 0, facing: 1 as const, rising: true },
+                { kind: 'legionnaire' as const, offsetX: 56, delayTicks: 0, facing: 1 as const, rising: true },
+                { kind: 'legionnaire' as const, offsetX: 120, delayTicks: 0, facing: -1 as const, rising: true },
+                { kind: 'legionnaire' as const, offsetX: 140, delayTicks: 0, facing: -1 as const, rising: true },
+                { kind: 'legionnaire' as const, offsetX: 160, delayTicks: 0, facing: -1 as const, rising: true },
               ],
             },
             {

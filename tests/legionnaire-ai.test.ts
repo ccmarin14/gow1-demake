@@ -49,11 +49,11 @@ describe('legionnaire pacing: it does not charge in without a pause', () => {
     for (let i = 0; i < 400; i += 1) {
       stepAll([f], player);
       if (f.aiState === 'guard' && f.vx === 0) heldTicks += 1;
-      assert.ok(f.aiState !== 'windup' || heldTicks >= AI.holdTicksMin, 'swung before holding');
+      assert.ok(f.aiState !== 'windup' || heldTicks >= AI.hordes[0].holdTicksMin, 'swung before holding');
       if (f.aiState === 'windup') break;
     }
     assert.equal(f.aiState, 'windup');
-    assert.ok(heldTicks >= AI.holdTicksMin);
+    assert.ok(heldTicks >= AI.hordes[0].holdTicksMin);
   });
 
   it('goes back to chasing when Kratos walks away', () => {

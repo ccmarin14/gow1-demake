@@ -2,9 +2,10 @@
 // Usage: node --experimental-transform-types --no-warnings --import ./scripts/test/register.mjs scripts/verify/legionnaire-bots.mjs [seeds]
 // env SRC=<folder with a `src/`>: measures another copy of the game (for example the version before a change); JSON=1 prints raw numbers;
 // TUNE='{"standoffRange":60}': tries other numbers of CONFIG.enemy.legionnaire without editing them, ARCHER='{…}' of the archer;
+// HORDES='[{"speed":60},{},…]': the same of `hordes`, horde by horde;
 // ONLY=<text>: only the rows whose name holds it;
-// LEVEL=1: instead of all that, `average` and `good` play the whole level from its start, with its altar, orbs and archers, and there is
-// a row for each block (`level3 noIra`: the same without ever casting the magic, `calm`: without the furious soldiers).
+// LEVEL=1: instead of all that, `novice` (worse than `average` at everything), `average` and `good` play the whole level from its start, with its altar, orbs and archers, and there is
+// a row for each block (`noIra`: the same without ever casting the magic).
 // Bots: `still` (does nothing), `walker` (walks around), `pusher` (walks into the nearest soldier), `average` (late, distracted, makes
 // mistakes) and `good`. The first three cannot die: they measure the pressure. The other two play until they win or die.
 import { resolve } from 'node:path';
@@ -16,6 +17,7 @@ const { CONFIG } = await load('config.ts');
 const { World } = await load('sim/world.ts');
 const { PLAYER_ID } = await load('sim/types.ts');
 const AI = CONFIG.enemy.legionnaire;
+if (process.env.HORDES) JSON.parse(process.env.HORDES).forEach((own, i) => Object.assign(AI.hordes[i], own));
 Object.assign(AI, JSON.parse(process.env.TUNE ?? '{}'));
 Object.assign(CONFIG.enemy.archer, JSON.parse(process.env.ARCHER ?? '{}'));
 const SEEDS = Number(process.argv[2] ?? 40);
@@ -42,6 +44,7 @@ const toward = (dx) => (dx >= 0 ? 'move-right' : 'move-left');
 const FIGHTERS = {
   // reaction in ticks; `notice`: how often he sees the raised sword at all; `press`: ticks between two taps; `rest`: ticks he stops for
   // between combos; `lag`: how old is what he sees; `reach`: from how far he starts a combo (a new guess each time, some too far)
+  novice: { reaction: [22, 38], notice: 0.45, press: [12, 26], rest: [35, 100], combo: [1, 4], answers: { guard: 0.4, roll: 0.25 }, parry: 0, lag: 20, reach: [30, 115] },
   average: { reaction: [17, 27], notice: 0.7, press: [9, 18], rest: [25, 70], combo: [2, 5], answers: { guard: 0.5, roll: 0.3 }, parry: 0, lag: 14, reach: [35, 100] },
   good: { reaction: [12, 18], notice: 0.95, press: [8, 13], rest: [10, 30], combo: [3, 6], answers: { guard: 0.5, roll: 0.35 }, parry: 0.5, lag: 9, reach: [35, 80] },
 };
@@ -289,14 +292,14 @@ function measure(name, botName, setup, immortal, limit) {
  * One game of the level from its first step: he walks right when there is nobody, and comes back to the block when he dies.
  * Adds to `sums[block]` what happened from the moment it closes until it opens.
  */
-function playLevel(rnd, skill, { ira, calm }, sums) {
+function playLevel(rnd, skill, { ira }, sums) {
   const world = new World();
   world.loadScenario('level1');
   const bot = fighter(FIGHTERS[skill], rnd, ira);
   let lives = LEVEL_LIVES;
   let index = 0;
   let now = null;
-  const fresh = () => ({ lost: 0, quiet: 0, longest: 0, far: 0, seen: 0, most: 0, ticks: 0, waves: [0, 0, 0] });
+  const fresh = () => ({ lost: 0, quiet: 0, longest: 0, far: 0, seen: 0, most: 0, ticks: 0, blows: 0, foeTicks: 0, waves: [0, 0, 0] });
   for (let tick = 0; tick < 12 * MINUTE; tick += 1) {
     const me = world.peekEntity(PLAYER_ID);
     if (world.getFlowState() === 'victory') { sums.won += 1; return; }
@@ -314,7 +317,7 @@ function playLevel(rnd, skill, { ira, calm }, sums) {
     if (closed) sums.blocks[index].tries.add(sums.run);
     if (!closed && now) {
       const block = sums.blocks[index];
-      for (const key of ['lost', 'longest', 'far', 'seen', 'most', 'ticks']) block[key].push(now[key]);
+      for (const key of ['lost', 'longest', 'far', 'seen', 'most', 'ticks', 'blows', 'foeTicks']) block[key].push(now[key]);
       if (now.first) block.firstLost.push(now.lost);
       block.left.push(me.hp);
       block.waves.push(now.waves);
@@ -322,14 +325,17 @@ function playLevel(rnd, skill, { ira, calm }, sums) {
       now = null;
     }
     const foes = world.peekTargets().filter((t) => !t.isDead && t.aiState !== 'death');
-    if (calm) for (const foe of foes) foe.furious = undefined;
     const hp = me.hp;
     const life = foes.reduce((sum, foe) => sum + foe.hp, 0);
+    const raised = new Set(foes.filter((f) => RISING.includes(f.aiState)).map((f) => f.id));
     world.step(foes.length > 0 ? bot(world, me, foes, tick) : ['move-right']);
     if (!now) continue;
     // orbs heal: only what a blow takes counts
     if (me.hp < hp) now.lost += hp - me.hp;
     now.ticks += 1;
+    const soldiers = foes.filter((f) => f.kind === 'legionnaire');
+    now.foeTicks += soldiers.length;
+    now.blows += soldiers.filter((f) => RISING.includes(f.aiState) && !raised.has(f.id)).length;
     now.waves[world.peekWave()?.waveIndex ?? 0] += 1;
     const scroll = world.cameraScrollX;
     const near = foes.filter((f) => Math.abs(f.x - me.x) < 120).length;
@@ -347,7 +353,7 @@ function playLevel(rnd, skill, { ira, calm }, sums) {
 }
 
 function measureLevel(name, skill, options) {
-  const block = () => ({ tries: new Set(), died: 0, firstDied: 0, lost: [], firstLost: [], longest: [], far: [], seen: [], most: [], ticks: [], left: [], waves: [] });
+  const block = () => ({ tries: new Set(), died: 0, firstDied: 0, lost: [], firstLost: [], longest: [], far: [], seen: [], most: [], ticks: [], blows: [], foeTicks: [], left: [], waves: [] });
   const sums = { run: 0, won: 0, stuck: 0, blocks: CONFIG.map.level1.blocks.map(block) };
   for (let seed = 1; seed <= SEEDS; seed += 1) {
     sums.run = seed;
@@ -359,6 +365,8 @@ function measureLevel(name, skill, options) {
     tries: b.tries.size,
     timeS: round(mean(b.ticks) / 60),
     timeP90S: round(quantile(b.ticks, 0.9) / 60),
+    blowsMin: round((MINUTE * mean(b.blows)) / mean(b.ticks)),
+    blowsMinFoe: round((MINUTE * mean(b.blows)) / mean(b.foeTicks)),
     lost: round(mean(b.firstLost), 0),
     leaves: round(mean(b.left), 0),
     deadPct: round((100 * b.firstDied) / b.tries.size, 0),
@@ -375,7 +383,7 @@ function measureLevel(name, skill, options) {
 const rows = [];
 const wanted = (name) => !process.env.ONLY || name.includes(process.env.ONLY);
 if (process.env.LEVEL) {
-  for (const skill of ['average', 'good']) for (const [name, options] of [['', { ira: true }], [' noIra', {}], [' calm', { ira: true, calm: true }]]) {
+  for (const skill of ['novice', 'average', 'good']) for (const [name, options] of [['', { ira: true }], [' noIra', {}]]) {
     if (wanted(`${skill}${name}`)) rows.push(...measureLevel(`${skill}${name}`, skill, options));
   }
 } else for (const bot of ['still', 'walker', 'pusher']) for (const count of [1, 2, 3, 4, 5, 8]) {

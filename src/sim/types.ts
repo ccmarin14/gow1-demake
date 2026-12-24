@@ -244,8 +244,8 @@ export interface EntityState {
   alertRange?: number;
   /** Archers: height of the platform they shoot from; up there they do not walk. */
   post?: number;
-  /** Foot soldiers: the blades hurt him without stopping, pushing or lifting him while he is on his feet. */
-  furious?: boolean;
+  /** Foot soldiers of the level: the horde he came with, from 0. Each one presses harder (`temperOf`). */
+  horde?: number;
   /** Torn in two by the Rip (○ then △): the presentation draws the two halves instead of the body. */
   ripped?: boolean;
   qteAction: GameAction | null;

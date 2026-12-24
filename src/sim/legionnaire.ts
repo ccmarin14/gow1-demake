@@ -1,6 +1,7 @@
 import { CONFIG } from '../config';
 import { applyDamageToPlayer } from './damage';
 import type { Platform } from './scenarios';
+import { temperOf } from './temper';
 import type { EntityState } from './types';
 
 /**
@@ -8,7 +9,7 @@ import type { EntityState } from './types';
  *
  * Máquina de estados determinista gobernada por ticks fijos:
  * - `idle`: en reposo cuando el jugador está fuera del alcance de detección (`aggroRange`).
- * - `approach`: persecución a pie avanzando hacia Kratos (`speed` = 65 px/s) hasta `standoffRange`.
+ * - `approach`: persecución a pie avanzando hacia Kratos (`speed`) hasta `standoffRange`.
  * - `guard`: a media distancia se detiene con el escudo arriba (cuadros de reposo) un tiempo
  *   distinto por enemigo; cuando termina y hay turno libre (`maxAttackers`), avanza y ataca.
  *   In a crowd they queue on each side of Kratos and their blows fall at least `impactGapTicks` apart.
@@ -211,7 +212,7 @@ export function stepLegionnaire(
 
     if (enemy.aiTicks >= CONFIG.enemy.legionnaire.recoveryTicks) {
       enemy.blockedSlash = undefined;
-      enemy.attackCooldownTicks = CONFIG.enemy.legionnaire.cooldownTicks;
+      enemy.attackCooldownTicks = temperOf(enemy).cooldownTicks;
       resumeFight(enemy, player);
     }
     return;
@@ -262,7 +263,7 @@ export function stepLegionnaire(
       if (enemy.aiState === 'guard') enemy.aiTicks = 0;
       enemy.aiState = 'approach';
       enemy.facing = wayDown;
-      enemy.vx = wayDown * CONFIG.enemy.legionnaire.speed;
+      enemy.vx = wayDown * temperOf(enemy).speed;
       enemy.aiTicks += 1;
       return;
     }
@@ -271,7 +272,8 @@ export function stepLegionnaire(
   // Walking towards Kratos: to the stand-off distance or, once his wait is over (`closingIn`), to strike.
   if (enemy.aiState === 'approach') {
     enemy.facing = dirToPlayer;
-    const { attackRange, standoffRange, walkRoomPx, speed } = CONFIG.enemy.legionnaire;
+    const { attackRange, standoffRange, walkRoomPx } = CONFIG.enemy.legionnaire;
+    const { speed } = temperOf(enemy);
     // To strike he goes a little past the edge of his reach, so that every walk is a real step and not a tremble.
     const room = Math.min(dist - (enemy.closingIn ? attackRange - walkRoomPx : standoffRange), roomBehindAlly(enemy, player, allies));
     if (dist > aggroRange) {
@@ -432,7 +434,7 @@ function resumeFight(enemy: EntityState, player: EntityState | undefined): void 
 
 /** Stands on guard: a beat before the blow, its own for each enemy, so a crowd does not move as one. */
 function enterGuard(enemy: EntityState): void {
-  const { holdTicksMin, holdTicksSpan } = CONFIG.enemy.legionnaire;
+  const { holdTicksMin, holdTicksSpan } = temperOf(enemy);
   // Whoever walked in to strike has already waited.
   if (!enemy.closingIn) {
     enemy.attackCooldownTicks = Math.max(enemy.attackCooldownTicks, holdTicksMin + (idHash(enemy.id) % holdTicksSpan));

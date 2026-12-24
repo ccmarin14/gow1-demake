@@ -1,5 +1,6 @@
 import { CONFIG } from '../config';
 import { applyDamageToPlayer, damageEnemy } from './damage';
+import { temperOf } from './temper';
 import type { EntityState, GameAction } from './types';
 
 export interface GrabStepResult {
@@ -520,7 +521,7 @@ export function stepGrab(
       target.grabBreakFreeTicks = cfg.breakFreeTicks;
       target.attackCooldownTicks = Math.max(
         target.attackCooldownTicks,
-        CONFIG.enemy.legionnaire.holdTicksMin,
+        temperOf(target).holdTicksMin,
       );
       target.vx = player.facing * cfg.breakFreeEnemyVx;
       target.vy = 0;

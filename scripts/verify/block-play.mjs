@@ -192,7 +192,7 @@ if (mode === 'retry') {
     if (s.flow === 'victory') break;
     if (s.dead) { await free(); await sleep(700); await tap('r', 250); continue; }
     if (parts[s.block] && parts[s.block] !== part) { part = parts[s.block]; await record(part, true); }
-    if (part === 'block-3') { await sleep(pictured.has('furious') ? 0 : 900); await once('furious'); }
+    if (part === 'block-3') { await sleep(pictured.has('altar-six') ? 0 : 900); await once('altar-six'); }
     if (part === 'block-4' && s.high.some(([, y]) => y < 230)) await once('archer');
     const near = s.high.sort((a, b) => Math.abs(a[0] - s.x) - Math.abs(b[0] - s.x))[0];
     if (s.magic && s.mp >= 35 && s.foes.filter((x) => Math.abs(x - s.x) < 80).length >= 3) { await free(); await tap('e'); await sleep(500); await once('ira'); continue; }

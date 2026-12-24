@@ -1,6 +1,7 @@
 import { CONFIG } from '../config';
 import type { EntityState } from './types';
 import { isInGuardFront } from './guard';
+import { temperOf } from './temper';
 
 export interface PlayerDamageResult {
   hit: boolean;
@@ -48,7 +49,7 @@ export function applyDamageToPlayer(
     attacker.aiTicks = 0;
     attacker.hitstunTicks = CONFIG.enemy.legionnaire.parryStunTicks;
     attacker.vx = -attacker.facing * 120;
-    attacker.attackCooldownTicks = CONFIG.enemy.legionnaire.cooldownTicks;
+    attacker.attackCooldownTicks = temperOf(attacker).cooldownTicks;
 
     return { hit: false, parried: true, blocked: false, damageDealt: 0 };
   }
@@ -77,7 +78,7 @@ export function applyDamageToPlayer(
     // Amortiguación de retroceso en guardia sin romper postura
     player.vx = player.facing * -30;
     attacker.vx = -attacker.facing * 40;
-    attacker.attackCooldownTicks = CONFIG.enemy.legionnaire.cooldownTicks;
+    attacker.attackCooldownTicks = temperOf(attacker).cooldownTicks;
 
     return { hit: true, parried: false, blocked: true, damageDealt: 0 };
   }
@@ -120,16 +121,5 @@ export function damageEnemy(target: EntityState, damage: number, stunTicks: numb
   target.aiState = target.kind === 'hydra' ? 'hydra_defeat' : 'death';
   target.aiTicks = 0;
   target.isDead = true;
-  return true;
-}
-
-/**
- * A furious soldier on his feet takes the blade without stopping: it only takes life from him, and nothing pushes or lifts
- * him. Returns `false`, having done nothing, when the blow is like on any other: he is not furious, he is in the air or in
- * Kratos' hands, or it kills him.
- */
-export function takesItStanding(target: EntityState, damage: number): boolean {
-  if (!target.furious || !target.grounded || target.aiState === 'grabbed' || target.hp <= damage) return false;
-  target.hp -= damage;
   return true;
 }

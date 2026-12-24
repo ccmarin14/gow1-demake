@@ -1,5 +1,5 @@
 import { CONFIG } from '../config';
-import { damageEnemy, takesItStanding } from './damage';
+import { damageEnemy } from './damage';
 import type { EntityState, GroundFireState, Material, StrikeSnapshot } from './types';
 
 /**
@@ -2005,14 +2005,12 @@ function contactPoint(a: Vec2, b: Vec2, target: EntityState): Vec2 {
 }
 
 /**
- * What a blow at height `y` meets on `target`: the iron of a furious soldier on his feet, his helmet, or his body. Ask
- * before the blow changes him.
+ * What a blow at height `y` meets on `target`: his helmet or his body. Ask before the blow changes him.
  */
 export function materialAt(target: Readonly<EntityState>, y: number): Material {
   if (target.kind === 'player') return 'flesh';
   const { body, helmetFromPx } = CONFIG.combat.materials[target.kind];
   if (target.aiState === 'knockdown' || target.aiState === 'get_up') return body;
-  if (target.furious && target.grounded && target.aiState !== 'grabbed') return 'steel';
   return target.y - y >= helmetFromPx ? 'steel' : body;
 }
 
@@ -2227,7 +2225,6 @@ export function stepGroundFires(
       if (!standing) continue;
       fire.hits.push(target.id);
       hits.push(target);
-      if (takesItStanding(target, fire.damage)) continue;
       const killed = damageEnemy(target, fire.damage, fire.hitstunTicks);
       if (!killed && lift && (target.kind === 'legionnaire' || target.kind === 'archer')) {
         target.vy = fire.liftVy;
@@ -2375,10 +2372,6 @@ export function stepStrike(
     const contact = contactPoint(touching.a, touching.b, target);
     const material = materialAt(target, contact[1]);
     state.hits.push(key(touching.window));
-    if (takesItStanding(target, def.damage)) {
-      result.hits.push({ target, x: contact[0], y: contact[1], last: false, material });
-      continue;
-    }
     const killed = damageEnemy(target, def.damage, def.hitstunTicks);
     if (!killed && def.launch && (target.kind === 'legionnaire' || target.kind === 'archer')) {
       // A launch lifts the foot soldier into the air (juggle) instead of stunning it.
@@ -2452,10 +2445,6 @@ export function stepStrike(
       }
       state.hits.push(key);
       const material = materialAt(target, player.y - 4);
-      if (takesItStanding(target, def.damage)) {
-        result.hits.push({ target, x: target.x, y: player.y - 4, last: false, material });
-        continue;
-      }
       const killed = damageEnemy(target, def.damage, def.hitstunTicks);
       if (!killed && (target.kind === 'legionnaire' || target.kind === 'archer')) {
         target.aiState = 'hitstun';

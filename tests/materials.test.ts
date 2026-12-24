@@ -33,13 +33,6 @@ describe('what a blow meets on a body', () => {
   it('on the floor there is no helmet at that height', () => {
     assert.equal(materialAt(soldier({ aiState: 'knockdown' }), FEET - HELMET - 2), 'flesh');
   });
-
-  it('a furious soldier is steel all over while he is on his feet, and only then', () => {
-    assert.equal(materialAt(soldier({ furious: true }), FEET - 10), 'steel');
-    assert.equal(materialAt(soldier({ furious: true, grounded: false, aiState: 'juggle' }), FEET - 10), 'flesh');
-    assert.equal(materialAt(soldier({ furious: true, aiState: 'grabbed' }), FEET - 10), 'flesh');
-    assert.equal(materialAt(soldier({ furious: true, aiState: 'knockdown' }), FEET - 10), 'flesh');
-  });
 });
 
 describe('what the place is made of', () => {
@@ -89,10 +82,10 @@ describe('the contacts the simulation reports', () => {
   });
 
   it('the material is the one he had before the blow, also when it kills him', () => {
-    const { world, foe } = facing({ furious: true, hp: 1 });
+    const { world, foe } = facing({ hp: 1 });
     const [hit] = seen(world, 20, (i) => (i === 0 ? ['light-attack'] : []));
     assert.equal(foe.aiState, 'death');
-    assert.equal(hit.material, 'steel');
+    assert.equal(hit.material, foe.y - hit.y >= HELMET ? 'steel' : 'flesh');
   });
 
   it('they are told once, and a restart forgets them', () => {
