@@ -90,6 +90,11 @@ export function setTouchControlsHidden(hidden: boolean): void {
   if (hidden) releaseAll();
 }
 
+/** The size of the buttons, from Opciones. */
+export function setLargeTouchButtons(large: boolean): void {
+  document.body.classList.toggle('large-buttons', large);
+}
+
 function releaseAll(): void {
   held.clear();
   tapped.clear();

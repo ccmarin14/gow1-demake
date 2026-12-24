@@ -40,6 +40,7 @@ h1 {
 #game-root {
   width: 960px;
   height: 540px;
+  margin: 0 auto;
   overflow: hidden;
   background: #111827;
 }
@@ -135,6 +136,8 @@ body.has-touch-controls .test-controls button {
 }
 
 .touch-pad {
+  --touch-size: 44px;
+  --move-size: 40px;
   position: fixed;
   inset: auto 0 0 0;
   display: flex;
@@ -142,6 +145,12 @@ body.has-touch-controls .test-controls button {
   align-items: center;
   padding: 0 4px max(4px, env(safe-area-inset-bottom));
   pointer-events: none;
+}
+
+/* Opciones, Botones: Grandes. Never wider than the page (six buttons) nor taller (five rows). */
+body.large-buttons .touch-pad {
+  --touch-size: min(54px, calc((100vw - 28px) / 6), calc((100vh - 24px) / 5));
+  --move-size: var(--touch-size);
 }
 
 .touch-move,
@@ -152,12 +161,12 @@ body.has-touch-controls .test-controls button {
 }
 
 .touch-move {
-  grid-template-columns: repeat(3, 40px);
+  grid-template-columns: repeat(3, var(--move-size));
 }
 
 .touch-actions {
-  grid-template-columns: repeat(3, 44px);
-  grid-template-rows: repeat(5, 44px);
+  grid-template-columns: repeat(3, var(--touch-size));
+  grid-template-rows: repeat(5, var(--touch-size));
 }
 
 .touch-actions .action-guard { grid-area: 1 / 1; }
@@ -173,9 +182,9 @@ body.has-touch-controls .test-controls button {
 .touch-actions .action-dodge-back { font-size: 9px; }
 
 .touch-button {
-  width: 44px;
+  width: var(--touch-size);
   min-width: 0;
-  height: 44px;
+  height: var(--touch-size);
   padding: 0;
   border: 2px solid rgba(242, 163, 58, 0.7);
   border-radius: 10px;
@@ -186,11 +195,11 @@ body.has-touch-controls .test-controls button {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Pause: in portrait over the movement buttons, level with L1 (the top of the 236 px combat grid). */
+/* Pause: in portrait over the movement buttons, level with L1 (the top row of the combat grid). */
 .touch-system {
   position: absolute;
   left: 4px;
-  bottom: calc(max(4px, env(safe-area-inset-bottom)) + 192px);
+  bottom: calc(max(4px, env(safe-area-inset-bottom)) + 4 * (var(--touch-size) + 4px));
   pointer-events: auto;
 }
 
@@ -230,6 +239,10 @@ body.menu-open.has-touch-controls .test-controls {
 /* A shorter screen leaves no room above R1: the corner over the movement buttons is always free. */
 @media (orientation: landscape) and (max-height: 345px) {
   .touch-system { inset: max(4px, env(safe-area-inset-top)) auto auto 4px; }
+}
+
+@media (orientation: landscape) and (max-height: 414px) {
+  body.large-buttons .touch-system { inset: max(4px, env(safe-area-inset-top)) auto auto 4px; }
 }
 
 .touch-button.is-held {

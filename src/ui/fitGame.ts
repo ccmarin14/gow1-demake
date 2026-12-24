@@ -7,6 +7,8 @@ export interface PageSpace {
   touch: boolean;
   /** A menu is open: the touch buttons are hidden and leave their room to the game. */
   menuOpen: boolean;
+  /** The touch buttons are 54 px instead of 44 (`large-buttons` in styles.css). */
+  largeButtons?: boolean;
 }
 
 export interface GameSize {
@@ -16,21 +18,23 @@ export interface GameSize {
 
 /** Room kept for the touch buttons at the sides, and for the test buttons under the game. */
 const THUMBS = { landscapeWidth: 300, landscapeHeight: 48, portraitWidth: 8, portraitHeight: 260 } as const;
+const LARGE_THUMBS = { ...THUMBS, landscapeWidth: 360, portraitHeight: 310 } as const;
 const DESKTOP_MARGIN = { width: 32, height: 96 } as const;
 
 /**
  * Size of the game on the page, in CSS pixels. Pixel art must scale by whole numbers: a fractional factor makes
  * source pixels uneven. On a phone the screen can be narrower than 480 px: there it fills what is free.
  */
-export function gameSize({ width, height, touch, menuOpen }: PageSpace): GameSize {
+export function gameSize({ width, height, touch, menuOpen, largeButtons }: PageSpace): GameSize {
+  const thumbs = largeButtons ? LARGE_THUMBS : THUMBS;
   const landscape = width > height;
   const margin = !touch
     ? DESKTOP_MARGIN
     : menuOpen
       ? { width: 0, height: 0 }
       : landscape
-        ? { width: THUMBS.landscapeWidth, height: THUMBS.landscapeHeight }
-        : { width: THUMBS.portraitWidth, height: THUMBS.portraitHeight };
+        ? { width: thumbs.landscapeWidth, height: thumbs.landscapeHeight }
+        : { width: thumbs.portraitWidth, height: thumbs.portraitHeight };
   const fit = Math.min(
     Math.max(1, width - margin.width) / CONFIG.internal.width,
     Math.max(1, height - margin.height) / CONFIG.internal.height,

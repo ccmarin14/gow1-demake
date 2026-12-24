@@ -4,7 +4,7 @@ import {
   ASSETS,
   BACKGROUND_KEY,
 } from '../assets/manifest';
-import { CONFIG } from '../config';
+import { CONFIG, setFlashScale } from '../config';
 import {
   attachScaleReferenceOverlay,
   updateScaleReference,
@@ -12,8 +12,10 @@ import {
 import { InputManager } from '../input/InputManager';
 import { HudLayer } from '../ui/HudLayer';
 import { GameFlowOverlay } from '../ui/GameFlowOverlay';
+import { applied, loadSettings, saveSettings, type AppliedSettings } from '../settings';
 import { MenuFlow } from '../ui/menu/menuFlow';
 import { MenuLayer } from '../ui/menu/MenuLayer';
+import { DEFAULT_SETTINGS } from '../ui/menu/menuModel';
 import type { MenuEvent, MenuTarget } from '../ui/menu/menuNav';
 import { PlayerView } from './PlayerView';
 import { TossChainLayer } from './TossChainLayer';
@@ -75,6 +77,9 @@ export class ShellScene extends Phaser.Scene {
   private readonly calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   /** The menu took the screen or left it (`main.ts` hides the touch buttons and resizes the game). */
   onMenuToggle: (open: boolean) => void = () => {};
+  /** What Opciones changes in the game, and who applies the part that lives on the page (`main.ts`). */
+  private settings: AppliedSettings = applied(DEFAULT_SETTINGS);
+  onSettings: (settings: AppliedSettings) => void = () => {};
   vfxLayer!: VfxLayer;
   /** The chains and blades that tether the thrown soldier to Kratos for a moment after the Toss. */
   private tossChain!: TossChainLayer;
@@ -138,7 +143,10 @@ export class ShellScene extends Phaser.Scene {
     this.hudLayer = new HudLayer(this);
     this.flowOverlay = new GameFlowOverlay(this);
     this.menuLayer = new MenuLayer(this, { veil: CONFIG.presentation.hud.depth - 1, menu: 160 });
-    this.menuFlow = new MenuFlow(this.simulation.world, { onToggle: (open) => this.onMenuToggle(open) });
+    this.menuFlow = new MenuFlow(this.simulation.world, {
+      settings: loadSettings(),
+      onToggle: (open) => this.onMenuToggle(open),
+    });
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       this.menuTap = this.menuLayer.targetAt(pointer.x, pointer.y);
     });
@@ -152,6 +160,7 @@ export class ShellScene extends Phaser.Scene {
       (x, y) => this.vfxLayer.emitBloodBurst(x, y, 2),
     );
     this.soundManager = new SoundManager();
+    this.applySettings();
 
     this.input.keyboard?.on('keydown-M', () => {
       this.soundManager.toggleMute();
@@ -266,7 +275,12 @@ export class ShellScene extends Phaser.Scene {
     const flowState = this.simulation.world.getFlowState();
     const menuView = this.menuFlow.view();
     this.menuLayer.render(
-      menuView && { ...menuView, device: this.inputManager.device, reducedMotion: this.calmMotion.matches },
+      menuView && {
+        ...menuView,
+        flash: menuView.flash * this.settings.flash,
+        device: this.inputManager.device,
+        reducedMotion: this.calmMotion.matches,
+      },
     );
 
     this.playerView?.setPaused(flowState === 'paused');
@@ -348,7 +362,7 @@ export class ShellScene extends Phaser.Scene {
     }
 
     if (this.simulation.world.consumeHydraSlamNotice()) {
-      this.cameras.main.shake(150, 0.012);
+      this.shakeCamera(150, 0.012);
       if (this.vfxLayer) {
         this.vfxLayer.emitCombatSparks(hydra ? hydra.x - 70 : 380, 262, 12);
       }
@@ -374,7 +388,7 @@ export class ShellScene extends Phaser.Scene {
       // The strike's one-shot effects (flash and fire line are drawn by the weapon layer).
       if (strikeImpact.shake) {
         const { width } = CONFIG.internal;
-        this.cameras.main.shake((strikeImpact.shake.ticks * 1000) / 60, strikeImpact.shake.px / width);
+        this.shakeCamera((strikeImpact.shake.ticks * 1000) / 60, strikeImpact.shake.px / width);
       }
       for (const x of strikeImpact.dust) {
         this.vfxLayer?.emitDust(x, strikeImpact.y);
@@ -388,7 +402,7 @@ export class ShellScene extends Phaser.Scene {
       // A heavy blow (triangle, plume, the finisher) sparks more, shakes the screen harder and thuds deeper.
       const heavy = strikeHit.kind === 'heavy';
       this.vfxLayer?.emitCombatSparks(strikeHit.x, strikeHit.y, heavy ? 16 : 8, true);
-      this.cameras.main.shake(heavy ? 140 : 70, heavy ? 0.006 : 0.0025);
+      this.shakeCamera(heavy ? 140 : 70, heavy ? 0.006 : 0.0025);
       this.soundManager?.playStrikeHit(strikeHit.kind);
     }
 
@@ -399,7 +413,7 @@ export class ShellScene extends Phaser.Scene {
           this.soundManager.playMagicThunder();
           this.soundManager.startMagicHum();
           const { ms, px } = CONFIG.vfx.magicWave.landingShake;
-          this.cameras.main.shake(ms, px / CONFIG.internal.width, true);
+          this.shakeCamera(ms, px / CONFIG.internal.width, true);
         }
         if (player.magicPhase === 'none' && this.prevMagicPhase !== 'none') {
           this.soundManager.stopMagicHum();
@@ -480,7 +494,7 @@ export class ShellScene extends Phaser.Scene {
         const grab = CONFIG.player.grab;
         const shake = (kind: keyof typeof grab.shake): void => {
           const { ms, px } = grab.shake[kind];
-          this.cameras.main.shake(ms, px / CONFIG.internal.width, true);
+          this.shakeCamera(ms, px / CONFIG.internal.width, true);
         };
         const lastStab = isLastStab(player);
         const ripTension = grab.ripTick - grab.ripStretchTicks;
@@ -516,7 +530,7 @@ export class ShellScene extends Phaser.Scene {
           if (lastStab) this.soundManager?.playStrikeHit('heavy');
         } else if (crosses(['break'], ripTension)) {
           // The Rip's stretch: a low rumble that grows into the tear
-          this.cameras.main.shake((grab.ripStretchTicks * 1000) / 60, 1 / CONFIG.internal.width, true);
+          this.shakeCamera((grab.ripStretchTicks * 1000) / 60, 1 / CONFIG.internal.width, true);
         } else if (crosses(['break'], grab.ripTick)) {
           // Quiebre brutal (Grab 2 - △ Rip): lo parte en dos; las mitades salen despedidas y la sangre sale en abanico
           shake('rip');
@@ -643,6 +657,18 @@ export class ShellScene extends Phaser.Scene {
     }
   }
 
+  /** Every shake of the camera goes through here: Opciones softens it or takes it away. */
+  private shakeCamera(ms: number, intensity: number, force = false): void {
+    if (this.settings.shake > 0) this.cameras.main.shake(ms, intensity * this.settings.shake, force);
+  }
+
+  private applySettings(): void {
+    this.settings = applied(this.menuFlow.settings);
+    this.soundManager.setVolumes(this.settings);
+    setFlashScale(this.settings.flash);
+    this.onSettings(this.settings);
+  }
+
   /** Moves the menu, if there is one, with the controls it takes from the game. */
   private updateMenus(delta: number): void {
     const open = this.menuFlow.open;
@@ -656,6 +682,10 @@ export class ShellScene extends Phaser.Scene {
     for (const event of events) {
       // the storm wakes with the first gesture; the other cues wait for their sounds
       if (event.type === 'sound' && event.cue === 'thunder') this.soundManager.unlock();
+    }
+    if (events.some((event) => event.type === 'setting')) {
+      saveSettings(this.menuFlow.settings);
+      this.applySettings();
     }
   }
 
@@ -999,7 +1029,7 @@ export class ShellScene extends Phaser.Scene {
     for (let i = 0; i < reached; i += 1) this.soundManager?.playMagicCrackle();
     if (reached > 0) {
       const { ms, px } = CONFIG.vfx.magicWave.reachShake;
-      this.cameras.main.shake(ms, px / CONFIG.internal.width);
+      this.shakeCamera(ms, px / CONFIG.internal.width);
     }
   }
 

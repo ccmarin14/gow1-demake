@@ -5,7 +5,7 @@
  */
 import { PLAYER_ID, type EntityState, type GameAction, type GameFlowState } from '../../sim/types';
 import type { World } from '../../sim/world';
-import type { MenuContext } from './menuModel';
+import { DEFAULT_SETTINGS, type MenuContext, type MenuSettings } from './menuModel';
 import { MENU_TIMING, openPause, openTitle, stepMenu, type MenuEvent, type MenuInput, type MenuKey, type MenuState, type MenuTarget } from './menuNav';
 import type { MenuStatus } from './menuScreens';
 import { ReleaseGate } from './releaseGate';
@@ -25,6 +25,8 @@ export interface FlowInput extends MenuInput {
 }
 
 export interface FlowOptions {
+  /** What the device remembers of Opciones. */
+  settings?: Readonly<MenuSettings>;
   /** The menu took the controls, or gave them back. */
   onToggle?: (open: boolean) => void;
 }
@@ -50,6 +52,8 @@ function ownsMagic(_player: Readonly<EntityState> | undefined): boolean {
 export class MenuFlow {
   private readonly world: MenuWorld;
   private readonly onToggle: (open: boolean) => void;
+  /** Opciones as they stand: each menu opens with them. */
+  settings: Readonly<MenuSettings>;
   private readonly gate = new ReleaseGate();
   private state: MenuState | null = null;
   /** Where the world was when the menu on screen opened. */
@@ -63,8 +67,9 @@ export class MenuFlow {
   private waitingKeys = new Set<MenuKey>();
   private waitingTap: MenuTarget | undefined;
 
-  constructor(world: MenuWorld, { onToggle = () => {} }: FlowOptions = {}) {
+  constructor(world: MenuWorld, { settings = DEFAULT_SETTINGS, onToggle = () => {} }: FlowOptions = {}) {
     this.world = world;
+    this.settings = settings;
     this.onToggle = onToggle;
     this.sync();
   }
@@ -79,7 +84,7 @@ export class MenuFlow {
     const flow = this.world.getFlowState();
     const wanted = flow === 'title' || flow === 'paused';
     if (wanted && (!this.open || this.openedIn !== flow)) {
-      this.state = flow === 'paused' ? openPause() : openTitle(this.context(), { gate: !this.firstTouchDone });
+      this.state = flow === 'paused' ? openPause(this.settings) : openTitle(this.context(), { gate: !this.firstTouchDone, settings: this.settings });
       this.openedIn = flow;
       this.clockMs = 0;
       this.waitingKeys.clear();
@@ -116,6 +121,7 @@ export class MenuFlow {
       for (const event of result.events) {
         events.push(event);
         if (event.type === 'sound' && event.cue === 'thunder') this.thunderTicks = MENU_TIMING.thunder;
+        if (event.type === 'setting') this.settings = this.state.settings;
         if (event.type === 'run') this.run(event.action);
       }
       if (this.state.closed && this.state.screenTicks >= this.leavingTicks()) this.state = null;
@@ -162,7 +168,7 @@ export class MenuFlow {
     return {
       hasSave: false,
       hasCheckpoint: this.world.getActiveCheckpoint() !== undefined,
-      optionsReady: false,
+      optionsReady: true,
       hasMagic: ownsMagic(this.world.peekEntity(PLAYER_ID)),
     };
   }

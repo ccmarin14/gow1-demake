@@ -15,6 +15,7 @@ export class SoundManager {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
+  private ambienceGain: GainNode | null = null;
   private muted = false;
   private isReady = false;
   private magicHum: { osc: OscillatorNode; gain: GainNode } | null = null;
@@ -71,8 +72,9 @@ export class SoundManager {
       this.sfxGain.connect(this.masterGain);
 
       this.isReady = true;
-      // the storm shares the master gain, so the mute key silences it too
-      startStorm(this.ctx, this.masterGain, STORM_LEVEL);
+      this.ambienceGain = this.ctx.createGain();
+      this.ambienceGain.connect(this.masterGain); // the mute key silences the storm too
+      startStorm(this.ctx, this.ambienceGain, STORM_LEVEL);
 
       // Autoplay policy: a phone does not accept the finger going down, only its release, so it listens until one
       // gesture works
@@ -101,6 +103,13 @@ export class SoundManager {
     this.playCounts[name] = (this.playCounts[name] || 0) + 1;
     this.lastPlayed = name;
     this.totalPlayed += 1;
+  }
+
+  /** Volumes over the designed mix: 0 is silence, 1 the mix. */
+  setVolumes({ effects, ambience }: { effects: number; ambience: number }): void {
+    if (!this.ctx) return;
+    this.sfxGain?.gain.setValueAtTime(CONFIG.audio.sfxVolume * effects, this.ctx.currentTime);
+    this.ambienceGain?.gain.setValueAtTime(ambience, this.ctx.currentTime);
   }
 
   toggleMute(): boolean {

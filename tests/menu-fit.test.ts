@@ -11,6 +11,20 @@ describe('size of the game on the page', () => {
     assert.equal(Math.round(height), 306);
   });
 
+  it('leaves more room when the buttons are large, on any phone', () => {
+    for (const [width, height] of [[844, 390], [390, 844], [320, 568]]) {
+      const page = { width, height, touch: true, menuOpen: false };
+      const normal = gameSize(page);
+      const large = gameSize({ ...page, largeButtons: true });
+      assert.ok(width < height ? large.width === normal.width : large.width < normal.width, `${width}x${height}`);
+      // three buttons to move and three to fight, their gaps and the edges of the page
+      if (width > height) assert.ok(large.width + 6 * 54 + 4 * 4 + 8 <= width + 1);
+    }
+    assert.deepEqual(gameSize({ ...phone, menuOpen: true, largeButtons: true }), gameSize({ ...phone, menuOpen: true }));
+    const desktop = { width: 1920, height: 1080, touch: false, menuOpen: false };
+    assert.deepEqual(gameSize({ ...desktop, largeButtons: true }), gameSize(desktop));
+  });
+
   it('grows to the whole height while a menu is open: rows of 31 px are 44 px or more under the finger', () => {
     const { width, height } = gameSize({ ...phone, menuOpen: true });
     assert.equal(Math.round(width), 693);

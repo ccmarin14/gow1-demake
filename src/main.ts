@@ -6,7 +6,7 @@ import {
   isScaleReferenceVisible,
   toggleScaleReference,
 } from './dev/scaleOverlay';
-import { installTouchControls, setTouchControlsHidden } from './input/touchControls';
+import { installTouchControls, setLargeTouchButtons, setTouchControlsHidden } from './input/touchControls';
 import { FrameMetrics } from './metrics';
 import { ShellScene } from './scene/ShellScene';
 import { RESIZE_MS, gameSize, sizeBetween, type GameSize } from './ui/fitGame';
@@ -48,6 +48,7 @@ document.getElementById('btn-spawn-archer')?.addEventListener('click', () => {
 
 /** While a menu is open the touch buttons leave the page and the game takes their room. */
 let menuOpen = false;
+let largeButtons = false;
 let shownSize: GameSize = { width: CONFIG.internal.width, height: CONFIG.internal.height };
 let resizing = 0;
 
@@ -69,12 +70,19 @@ shellScene.onMenuToggle = (open) => {
   step(start);
 };
 
+shellScene.onSettings = (settings) => {
+  largeButtons = settings.largeButtons;
+  setLargeTouchButtons(largeButtons);
+  fitIntegerScale();
+};
+
 function targetSize(): GameSize {
   return gameSize({
     width: window.innerWidth,
     height: window.innerHeight,
     touch: document.body.classList.contains('has-touch-controls'),
     menuOpen,
+    largeButtons,
   });
 }
 

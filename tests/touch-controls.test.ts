@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { installTouchControls, setTouchControlsHidden, touchActions, consumeTouchTaps } from '../src/input/touchControls';
+import { installTouchControls, setLargeTouchButtons, setTouchControlsHidden, touchActions, consumeTouchTaps } from '../src/input/touchControls';
 import { World } from '../src/sim/world';
 
 class Element {
@@ -97,5 +97,14 @@ it('leaves the screen while a menu is open, without a button stuck down', () => 
     assert.equal(consumeTouchTaps().size, 0);
     setTouchControlsHidden(false);
     assert.ok(!body.classes.has('menu-open'));
+  });
+});
+
+it('grows on request', () => {
+  withTouchPage((_buttons, _groups, body) => {
+    setLargeTouchButtons(true);
+    assert.ok(body.classes.has('large-buttons'));
+    setLargeTouchButtons(false);
+    assert.ok(!body.classes.has('large-buttons'));
   });
 });

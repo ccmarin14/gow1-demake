@@ -324,6 +324,12 @@ magic: {
 },
 } as const;
 
+/** How much of a flash is left (Opciones, `src/settings.ts`): the only value here that changes while playing. */
+let flashScale = 1;
+export function setFlashScale(scale: number): void {
+  flashScale = scale;
+}
+
 export const CONFIG = {
   internal: {
     width: INTERNAL_WIDTH,
@@ -769,7 +775,9 @@ export const CONFIG = {
     lightning: {
       intervalTicksMin: 360,
       intervalTicksMax: 600,
-      flashAlpha: 0.30,
+      get flashAlpha() {
+        return 0.3 * flashScale;
+      },
       color: 0xe0f2fe,
       depth: -2,
     },
@@ -796,7 +804,9 @@ export const CONFIG = {
     },
     parryFlash: {
       durationTicks: 8,
-      radius: 12,
+      get radius() {
+        return 12 * flashScale;
+      },
       color: 0xfef08a,
       depth: 36,
     },

@@ -244,6 +244,33 @@ describe('going back', () => {
   });
 });
 
+describe('options', () => {
+  const fight = { effects: 3, ambience: 5, shake: 1, flashes: 0, buttons: 0 };
+
+  it('opens from the title and the pause with what the device remembers', () => {
+    const world = new World();
+    const flow = new MenuFlow(world, { settings: fight });
+    const none: FlowInput = { held: new Set(), touch: true };
+    for (const tap of [{ kind: 'gate' }, item(2)] as MenuTarget[]) {
+      flow.update(TICK, { ...none, tap });
+      flow.update(TICK, none);
+    }
+    assert.equal(flow.view()!.state.screen, 'options');
+    assert.deepEqual(flow.view()!.state.settings, fight);
+  });
+
+  it('keeps a change when the menu opens again, wherever it was made', () => {
+    const game = new Game('legionnaire').pause().tap(item(1));
+    assert.equal(game.flow.view()!.state.screen, 'options');
+    game.tap({ kind: 'setting', index: 0, step: -1 });
+    assert.equal(game.flow.settings.effects, 7);
+    game.frame(['back']).frame().tap(item(0)).frames(10).pause();
+    assert.equal(game.flow.view()!.state.settings.effects, 7);
+    game.tap(item(3)).tap(accept).tap(item(2));
+    assert.equal(game.flow.view()!.state.settings.effects, 7);
+  });
+});
+
 describe('who has the controls', () => {
   it('tells when the menu opens and closes, once each', () => {
     const seen: boolean[] = [];
