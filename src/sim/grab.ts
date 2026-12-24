@@ -121,6 +121,20 @@ function keepLying(player: EntityState, target: EntityState): void {
   target.heldLying = true;
 }
 
+/** Lets go of whoever Kratos holds, without a blow: he drops to the floor and fights on. */
+export function releaseVictims(targets: readonly EntityState[]): void {
+  for (const target of targets) {
+    if (target.aiState !== 'grabbed') continue;
+    target.aiState = target.kind === 'archer' ? 'reposition' : 'approach';
+    target.aiTicks = 0;
+    target.heldLying = false;
+    target.vx = 0;
+    target.vy = 0;
+    // the world's gravity takes him down from wherever he was held
+    target.grounded = false;
+  }
+}
+
 function killVictim(target: EntityState, onKill?: (target: EntityState) => void): void {
   target.aiState = 'death';
   target.aiTicks = 0;

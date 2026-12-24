@@ -1,0 +1,148 @@
+// Plays the first block of the level in headless Chrome with real keys, from the title. Easiest through block-play.sh.
+// Usage: node scripts/verify/block-play.mjs <cdpPort> <url> <outDir> <retry|win> ; env CPU=6 slows the page, SHOTS=1 keeps pictures.
+// `retry`: dies in the second wave and comes back with R, then again from the pause menu. `win`: beats the block and walks on.
+// Prints one JSON line with what happened, the largest camera step, the cost of the seals and the errors.
+import { mkdirSync, writeFileSync } from 'node:fs';
+const [port, url, outDir, mode] = process.argv.slice(2);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let target;
+for (let i = 0; i < 50 && !target; i += 1) {
+  try { target = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json(); } catch { await sleep(200); }
+}
+const ws = new WebSocket(target.webSocketDebuggerUrl);
+await new Promise((r) => ws.addEventListener('open', r));
+let id = 0; const pending = new Map(); const errors = []; const failed = [];
+ws.addEventListener('message', (ev) => {
+  const m = JSON.parse(ev.data);
+  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); return; }
+  if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description).join(' '));
+  if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') errors.push(m.params.entry.text);
+  if (m.method === 'Network.loadingFailed') failed.push(m.params.errorText);
+  if (m.method === 'Network.responseReceived' && m.params.response.status >= 400) failed.push(`${m.params.response.status} ${m.params.response.url}`);
+});
+const send = (method, params = {}) => new Promise((r) => { id += 1; pending.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
+const evalJs = async (expression) => {
+  const { result } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+  return result.result?.value;
+};
+for (const d of ['Runtime', 'Log', 'Network', 'Page']) await send(`${d}.enable`);
+await send('Emulation.setFocusEmulationEnabled', { enabled: true });
+await send('Emulation.setDeviceMetricsOverride', { width: 960, height: 540, deviceScaleFactor: 1, mobile: false });
+await send('Page.navigate', { url });
+for (let i = 0; i < 100 && !(await evalJs('!!window.__GOW8B')); i += 1) await sleep(100);
+await evalJs(`(async () => {
+  const src = document.querySelector('script[src*="src/main.ts"]').src.replace(/main\\.ts.*/, '');
+  const { World } = await import(src + 'sim/world.ts');
+  const { SealLayer } = await import(src + 'scene/SealLayer.ts');
+  const log = window.__play = { world: null, camera: [], offscreen: 0, seals: [], frames: [], shots: [], events: [] };
+  const step = World.prototype.step;
+  World.prototype.step = function (actions) {
+    log.world = this; const from = this.cameraScrollX; const { x: before } = this.peekEntity('player');
+    step.call(this, actions);
+    const { x } = this.peekEntity('player');
+    // a restart puts both in their place at once
+    if (Math.abs(x - before) < 40) log.camera.push(Math.abs(this.cameraScrollX - from));
+    if (x - this.cameraScrollX < 0 || x - this.cameraScrollX > 480) log.offscreen += 1;
+    const phase = this.peekSeals().map((s) => s.phase).join();
+    if (phase !== log.phase) { log.phase = phase; log.events.push([this.frame, phase]); }
+  };
+  let sealMs = 0;
+  for (const name of ['update', 'prepare']) {
+    const own = SealLayer.prototype[name];
+    SealLayer.prototype[name] = function (...args) {
+      const { sys } = this.scene; // Phaser keeps its own reference to the update of the scene
+      if (!sys.sceneUpdate.timed) {
+        const update = sys.sceneUpdate;
+        sys.sceneUpdate = function (time, delta) {
+          const t = performance.now(); sealMs = 0; update.call(this, time, delta);
+          log.frames.push(performance.now() - t); log.seals.push([log.world?.peekSeals()[0]?.phase ?? 'none', sealMs, log.world?.getFlowState()]);
+        };
+        sys.sceneUpdate.timed = true;
+      }
+      const t = performance.now(); own.apply(this, args); sealMs += performance.now() - t;
+    };
+  }
+  return true; })()`);
+await sleep(1200);
+const KEYS = { a: ['KeyA', 65], d: ['KeyD', 68], j: ['KeyJ', 74], r: ['KeyR', 82], Escape: ['Escape', 27], Enter: ['Enter', 13], ArrowDown: ['ArrowDown', 40], ArrowRight: ['ArrowRight', 39] };
+const down = new Set();
+const press = async (key, on) => {
+  if (down.has(key) === on) return;
+  if (on) down.add(key); else down.delete(key);
+  const [code, vk] = KEYS[key];
+  await send('Input.dispatchKeyEvent', { type: on ? 'rawKeyDown' : 'keyUp', key, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
+};
+const tap = async (key, ms = 70) => { await press(key, true); await sleep(ms); await press(key, false); await sleep(120); };
+const free = async () => { for (const key of [...down]) await press(key, false); };
+const state = () => evalJs(`(() => { const w = window.__play.world; if (!w) return null; const p = w.peekEntity('player'); const wave = w.peekWave();
+  return { x: p.x, facing: p.facing, hp: p.hp, dead: p.isDead, flow: w.getFlowState(), wave: wave && wave.waveIndex, phase: wave && wave.phase, seals: w.peekSeals().map((s) => s.phase).join(),
+    foes: w.peekTargets().filter((t) => !t.isDead).map((t) => t.x), kills: w.getCombatStats().totalKills, checkpoint: w.getActiveCheckpoint()?.name ?? null }; })()`);
+const shot = async (name) => {
+  if (!process.env.SHOTS) return;
+  mkdirSync(outDir, { recursive: true });
+  const { result } = await send('Page.captureScreenshot', { format: 'png' });
+  writeFileSync(`${outDir}/${mode}-${name}.png`, Buffer.from(result.data, 'base64'));
+};
+/** Plays until \`done\`; walks to the nearest enemy and hits him, or walks right when there is none. */
+async function play(done, limitMs = 40000) {
+  const end = Date.now() + limitMs;
+  for (let turn = 0; Date.now() < end; turn += 1) {
+    const s = await state();
+    if (done(s)) { await free(); return s; }
+    const foe = s.foes.sort((a, b) => Math.abs(a - s.x) - Math.abs(b - s.x))[0];
+    const to = foe === undefined ? 1 : foe - s.x;
+    const near = foe !== undefined && Math.abs(to) < 45 && Math.sign(to) === s.facing;
+    await press('d', !near && to > 0);
+    await press('a', !near && to < 0);
+    await press('j', near && turn % 3 === 0);
+    await sleep(25);
+  }
+  throw new Error(`nothing after ${limitMs} ms: ${JSON.stringify(await state())}`);
+}
+if (process.env.CPU) await send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU) });
+await shot('title');
+await tap('Enter'); await sleep(900);
+await tap('Enter'); await sleep(300);
+if (process.env.RECORD) {
+  await evalJs(`(() => { const c = document.querySelector('canvas'); let last = -9; const loop = () => { const f = window.__play.world?.frame ?? 0;
+    if (f - last >= 4 || f < last) { last = f; window.__play.shots.push([f, c.toDataURL('image/png')]); } requestAnimationFrame(loop); }; requestAnimationFrame(loop); return true; })()`);
+}
+const seen = {};
+await play((s) => s.wave !== null);
+seen.closed = await state(); await shot('closed');
+if (mode === 'retry') {
+  await play((s) => s.wave === 1 && s.foes.length > 0);
+  await evalJs(`(() => { const p = window.__play.world.peekEntity('player'); p.hp = 1; p.redOrbs = 77; return true; })()`);
+  for (let i = 0; i < 1500 && !(await state()).dead; i += 1) {
+    const s = await state(); const foe = s.foes.sort((a, b) => Math.abs(a - s.x) - Math.abs(b - s.x))[0];
+    await press('d', foe - s.x > 30); await press('a', foe - s.x < -30); await sleep(25);
+  }
+  await free(); await sleep(700); seen.dead = await state(); await shot('dead');
+  await tap('r', 250); seen.afterR = await state(); await shot('after-r');
+  await play((s) => s.wave !== null); await sleep(500);
+  await tap('Escape'); await sleep(500); await shot('pause');
+  await tap('ArrowDown'); await tap('ArrowDown'); await tap('Enter'); await sleep(300); await shot('dialog');
+  await tap('ArrowRight'); await tap('Enter'); await sleep(500);
+  seen.afterPause = await state(); await shot('after-pause');
+  seen.orbs = await evalJs(`window.__play.world.peekEntity('player').redOrbs`);
+} else {
+  await play((s) => s.seals === 'breaking'); await shot('breaking');
+  await play((s) => s.x > 640); seen.beyond = await state(); await shot('beyond');
+}
+const out = await evalJs(`(() => { const { camera, offscreen, seals, frames, events } = window.__play;
+  const cost = {}; for (const [phase, ms, flow] of seals) { const k = flow === 'title' ? 'title' : phase; (cost[k] ??= []).push(ms); }
+  const r = (v) => Math.round(v * 100) / 100; const sum = (d) => { const s = [...d].sort((a, b) => a - b); return { n: s.length, mean: r(s.reduce((a, b) => a + b, 0) / s.length), p99: r(s[Math.floor(s.length * 0.99)]), max: r(s.at(-1)) }; };
+  return { cameraMax: Math.max(...camera), offscreen, events, frame: sum(frames), seals: Object.fromEntries(Object.entries(cost).map(([k, v]) => [k, sum(v)])) }; })()`);
+if (process.env.RECORD) {
+  mkdirSync(`${outDir}/frames`, { recursive: true });
+  const count = await evalJs('window.__play.shots.length');
+  for (let i = 0; i < count; i += 20) {
+    const part = await evalJs(`window.__play.shots.slice(${i}, ${i + 20})`);
+    part.forEach(([, png], k) => writeFileSync(`${outDir}/frames/${String(i + k).padStart(4, '0')}.png`, Buffer.from(png.split(',')[1], 'base64')));
+  }
+}
+console.log(JSON.stringify({ mode, cpu: Number(process.env.CPU ?? 1), errors: errors.length, failed: failed.length, ...out, seen }));
+for (const line of [...errors, ...failed]) console.log(line);
+ws.close(); process.exit(0);

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { World } from '../src/sim/world';
 import { PLAYER_ID, type GameAction } from '../src/sim/types';
 import { MenuFlow, type FlowInput } from '../src/ui/menu/menuFlow';
+import { pauseItems } from '../src/ui/menu/menuModel';
 import { MENU_TIMING, type MenuKey, type MenuTarget } from '../src/ui/menu/menuNav';
 
 const TICK = 1000 / 60;
@@ -222,6 +223,23 @@ describe('going back', () => {
     assert.notEqual(game.kratos, before);
     assert.ok(game.world.frame < 5);
     assert.equal(game.world.getFlowState(), 'playing');
+  });
+
+  it('in the level, offers the start of the block once Kratos has gone into it', () => {
+    const game = new Game('level1').frames(5).pause();
+    const label = () => pauseItems(game.flow.view()!.ctx)[2].label;
+    assert.equal(label(), 'REINICIAR NIVEL');
+    game.tap(item(0)).frames(60, ['move-right']);
+    assert.ok(game.world.peekWave(), 'the block has closed');
+    game.kratos.redOrbs = 40;
+    game.pause();
+    assert.equal(label(), 'VOLVER AL PUNTO DE CONTROL');
+    assert.equal(game.flow.view()!.status.checkpoint, 'Popa de la Nave');
+    game.tap(item(2)).tap(accept);
+    assert.equal(game.world.getFlowState(), 'playing');
+    assert.deepEqual([game.kratos.x, game.kratos.redOrbs, game.world.peekTargets().length], [100, 40, 0]);
+    game.pause();
+    assert.equal(label(), 'VOLVER AL PUNTO DE CONTROL', 'still the same point');
   });
 
   it('ignores the restart button while paused', () => {

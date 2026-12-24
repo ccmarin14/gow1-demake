@@ -254,8 +254,11 @@ export class ShellScene extends Phaser.Scene {
     }
   }
 
+  /** The restart button: back to the last checkpoint or block for a dead Kratos, else the whole level. */
   restartScene(): void {
-    this.simulation.world.reset();
+    const { world } = this.simulation;
+    if (world.peekEntity(PLAYER_ID)?.isDead && world.respawnAtCheckpoint()) world.setFlowState('playing');
+    else world.reset();
     this.redrawPlatforms();
   }
 

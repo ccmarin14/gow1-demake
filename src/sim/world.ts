@@ -18,7 +18,7 @@ import { isGuarding, startGuard, stepGuard } from './guard';
 import { stepLegionnaire } from './legionnaire';
 import { stepHydra } from './hydra';
 import { bufferMagicExit, canStartMagic, isCastingMagic, leaveMagic, stepMagic } from './magic';
-import { bufferGrabExit, bufferGrabInput, isGrabbing, isLastStab, leaveGrab, startGrab, stepGrab, tossSide } from './grab';
+import { bufferGrabExit, bufferGrabInput, isGrabbing, isLastStab, leaveGrab, releaseVictims, startGrab, stepGrab, tossSide } from './grab';
 import { tossCircle } from './tossSpin';
 import { damageEnemy } from './damage';
 import { STRIKES, branchStrike, chainStrike, holdForNextBlow, stepGroundFires, strikeChainTicks, strikeGravityAt, queueChain, startStrike, stepStrike, strikeCancellable, strikeEvadable, strikeLength, strikePhaseAt, type HeldDirection, type StrikeImpactNotice, type StrikeState } from './strike';
@@ -122,6 +122,10 @@ export class World {
   private blocks: readonly HordeBlock[] = [];
   private blockArenas: ArenaManager[] = [];
   private blockIndex = 0;
+  /** The last block Kratos closed: where he comes back to. */
+  private enteredBlock: number | null = null;
+  /** The restart button already took him back: until it is let go it does not also restart the level. */
+  private restartSpent = false;
   private hydraSlamImpactNotice = false;
   private hydraDefeatedNotice = false;
   private resetNotice = false;
@@ -302,7 +306,12 @@ export class World {
     return this.checkpoints;
   }
 
+  /** Where Kratos comes back to: the entrance of the last block he closed or, in a scenario without blocks, a checkpoint. */
   getActiveCheckpoint(): CheckpointState | undefined {
+    if (this.enteredBlock !== null) {
+      const { name, entryX } = this.blocks[this.enteredBlock];
+      return { id: `block-${this.enteredBlock + 1}`, x: entryX, y: CONFIG.map.level1.groundY, name, active: true };
+    }
     return this.checkpoints.find((c) => c.id === this.activeCheckpointId);
   }
 
@@ -330,13 +339,22 @@ export class World {
     return true;
   }
 
+  /** Takes Kratos back to `getActiveCheckpoint()`, dead or alive; `false`, and nothing changes, when there is none. */
   respawnAtCheckpoint(): boolean {
     const player = this.entities.find((e) => e.id === PLAYER_ID);
-    const checkpoint = this.checkpoints.find((c) => c.id === this.activeCheckpointId);
+    const checkpoint = this.getActiveCheckpoint();
     if (!player || !checkpoint) {
       return false;
     }
 
+    this.restartSpent = true;
+    if (this.enteredBlock !== null) {
+      this.restartBlock(this.enteredBlock, player, checkpoint);
+      return true;
+    }
+
+    releaseVictims(this.targets);
+    this.arrows = [];
     respawnAtCheckpoint(player, checkpoint, this.savedPlayerData);
     // he may come back from the middle of a blow (from the pause): nothing of it follows him
     this.strike = null;
@@ -371,6 +389,54 @@ export class World {
     return true;
   }
 
+  /**
+   * The block starts over with Kratos at its entrance: a new Kratos who only keeps his orbs and upgrades, so nothing
+   * of the fight comes with him. The blocks before it stay open.
+   */
+  private restartBlock(index: number, player: EntityState, { x, y }: CheckpointState): void {
+    const [fresh] = cloneEntities(getScenario(this.activeScenario).entities.filter(({ id }) => id === PLAYER_ID));
+    const kratos = { ...fresh, ...capturePlayerData(player), x, y };
+    this.clearFight();
+    this.entities = [kratos];
+    this.targets = [];
+    this.playerLastHp = kratos.hp;
+    this.blockIndex = index;
+    this.arenaManager = this.blockArenas[index];
+    this.arenaManager.reset();
+    this.waveManager = null;
+    if (this.mapData) this.cameraX = computeCameraScrollX(x, this.cameraX, null, this.mapData.camera, Infinity);
+    this.resetNotice = true;
+  }
+
+  /** Forgets everything in progress: what is pressed, Kratos' blow, and what flies or burns. */
+  private clearFight(): void {
+    this.input = [];
+    this.jumpHeld = false;
+    this.dodgeHeld.clear();
+    this.magicHeld = false;
+    this.grabHeld = false;
+    this.lightAttackHeld = false;
+    this.heavyAttackHeld = false;
+    this.heavyHeldTicks = 0;
+    this.strikeImpactNotice = null;
+    this.groundFires = [];
+    this.strike = null;
+    this.rollAttackBuffer = null;
+    this.landingAttackBuffer = null;
+    this.direction = 0;
+    this.directionTicks = 0;
+    this.hitstopTicks = 0;
+    this.strikeHitNotice = null;
+    this.impactCount = 0;
+    this.impactResetTicks = 0;
+    this.jumpQueuedTicks = 0;
+    this.escapeQueued = null;
+    this.grabQueuedTicks = 0;
+    this.comboGrace = null;
+    this.orbs = [];
+    this.arrows = [];
+  }
+
   peekWave(): WaveState | null {
     return this.waveManager ? this.waveManager.getState(this.targets) : null;
   }
@@ -403,6 +469,7 @@ export class World {
     if (!block || !this.arenaManager || this.arenaManager.isActive() || player.x < block.triggerX) return;
     this.arenaManager.activate();
     this.waveManager = new WaveManager(block.minX, block.encounters);
+    this.enteredBlock = this.blockIndex;
   }
 
   /** Moves every seal one tick; once those of the block are gone, the next block takes its place. */
@@ -552,38 +619,14 @@ export class World {
     this.pauseHeld = false;
     this.totalKills = 0;
     this.combatPoints = 0;
-    this.input = [];
-    this.jumpHeld = false;
-    this.dodgeHeld.clear();
-    this.magicHeld = false;
-    this.grabHeld = false;
-    this.lightAttackHeld = false;
-    this.heavyAttackHeld = false;
-    this.heavyHeldTicks = 0;
-    this.strikeImpactNotice = null;
-    this.groundFires = [];
-    this.strike = null;
-    this.rollAttackBuffer = null;
-    this.landingAttackBuffer = null;
-    this.direction = 0;
-    this.directionTicks = 0;
-    this.hitstopTicks = 0;
-    this.strikeHitNotice = null;
-    this.impactCount = 0;
-    this.impactResetTicks = 0;
-    this.jumpQueuedTicks = 0;
-    this.escapeQueued = null;
-    this.grabQueuedTicks = 0;
-    this.comboGrace = null;
+    this.clearFight();
     this.platforms = scenario.platforms;
     this.targetPhysics = Boolean(scenario.targetPhysics);
     this.entities = cloneEntities(scenario.entities);
     this.targets = this.entities.filter((entity) => entity.id !== PLAYER_ID);
     this.playerLastHp = this.peekEntity(PLAYER_ID)?.hp ?? 100;
-    this.orbs = [];
     this.orbIdCounter = 0;
     this.orbsCollected = { red: 0, green: 0, blue: 0 };
-    this.arrows = [];
     this.arrowIdCounter = 0;
     this.chests = cloneChests(scenario.chests ?? []);
     this.checkpoints = cloneCheckpoints(scenario.checkpoints ?? []);
@@ -596,6 +639,7 @@ export class World {
     this.blocks = [];
     this.blockArenas = [];
     this.blockIndex = 0;
+    this.enteredBlock = null;
     if (name === 'waves') {
       this.waveManager = new WaveManager();
       this.waveEnemyIdCounter = 0;
@@ -675,10 +719,10 @@ export class World {
       return;
     }
 
-    if (this.input.includes('restart')) {
-      const p = this.entities.find((entity) => entity.id === PLAYER_ID);
-      if (p && p.isDead && this.activeCheckpointId) {
-        this.respawnAtCheckpoint();
+    const wantsRestart = this.input.includes('restart');
+    if (!wantsRestart) this.restartSpent = false;
+    if (wantsRestart && !this.restartSpent) {
+      if (this.peekEntity(PLAYER_ID)?.isDead && this.respawnAtCheckpoint()) {
         this.flowState = 'playing';
         return;
       }
@@ -794,6 +838,7 @@ export class World {
 
       if (player.isDead) {
         this.flowState = 'gameover';
+        if (player.grabPhase !== 'none') releaseVictims(this.targets);
         player.vx = 0;
         player.guardPhase = 'none';
         player.guardTicks = 0;

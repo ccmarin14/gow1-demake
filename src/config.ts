@@ -600,11 +600,13 @@ export const CONFIG = {
         maxStepPx: 5,
       },
       /**
-       * Blocks of hordes (D-63) in the order they are played, with x in level pixels: limits, where Kratos closes the
-       * block, and the camera while he fights in it. Only the first exists: after it the deck is open and empty.
+       * Blocks of hordes (D-63) in the order they are played, with x in level pixels: where Kratos comes back to when it
+       * restarts, its limits, where he closes it, and the camera while he fights in it. Only the first exists: after it the deck is open and empty.
        */
       blocks: [
         {
+          name: 'Popa de la Nave',
+          entryX: 100,
           minX: 0,
           maxX: 400,
           triggerX: 170,

@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { CONFIG } from '../src/config';
 import { SEAL_TICKS, SEAL_WIDTH } from '../src/sim/seal';
-import type { GameAction } from '../src/sim/types';
+import type { EntityState, GameAction } from '../src/sim/types';
 import type { World } from '../src/sim/world';
 import { clearBlock, fighting, killAll, living, load, steps, until } from './helpers/blocks';
 
@@ -165,6 +165,119 @@ describe('the camera of the blocks', () => {
       until(world, () => kratos().x <= START, ['move-left', 'dodge-left'], watch);
       assert.equal(most, cap, scenario);
     }
+  });
+});
+
+describe('restarting a block', () => {
+  /** Kratos in the second wave of the second block. */
+  function deepInBlockTwo() {
+    const game = load('two-blocks');
+    const { world } = game;
+    until(world, () => fighting(world), ['move-right']);
+    clearBlock(world);
+    until(world, () => fighting(world), ['move-right']);
+    until(world, () => world.peekWave()!.waveIndex === 1, [], () => { if (world.peekWave()?.waveIndex === 0) killAll(world); });
+    steps(world, 60);
+    return game;
+  }
+  const ways = {
+    'after dying, with the button held': (world: World, kratos: EntityState) => {
+      Object.assign(kratos, { hp: 0, isDead: true });
+      steps(world, 30);
+      assert.equal(world.getFlowState(), 'gameover');
+      steps(world, 10, ['restart']);
+    },
+    'from the pause': (world: World) => {
+      world.step(['pause']);
+      world.respawnAtCheckpoint();
+      world.setFlowState('playing');
+      world.step([]);
+    },
+  };
+
+  for (const [way, goBack] of Object.entries(ways)) {
+    it(`${way}: the same block from its first wave, the earlier ones open, the red orbs kept`, () => {
+      const { world, kratos } = deepInBlockTwo();
+      kratos().redOrbs = 85;
+      goBack(world, kratos());
+      assert.equal(world.getFlowState(), 'playing');
+      const { x, y, hp, mp, redOrbs } = kratos();
+      assert.deepEqual({ x, y, hp, mp, redOrbs }, { x: 520, y: 262, hp: 100, mp: 100, redOrbs: 85 });
+      assert.deepEqual(phases(world), ['open', 'open', 'dormant']);
+      assert.equal(world.peekTargets().length, 0);
+      assert.equal(world.peekWave(), null);
+      const camera = world.cameraScrollX;
+      assert.ok(x - camera >= 208 && x - camera <= 272, `Kratos at ${x - camera} of the picture`);
+      steps(world, 30);
+      assert.equal(world.cameraScrollX, camera, 'the camera is already there');
+
+      until(world, () => fighting(world), ['move-right']);
+      assert.equal(world.peekWave()!.waveIndex, 0);
+      assert.deepEqual(living(world).map((enemy) => enemy.x), [804]);
+      clearBlock(world);
+      until(world, () => kratos().x >= 1000, ['move-right']);
+    });
+
+    it(`${way}: nothing of the fight follows him`, () => {
+      const { world, kratos } = load();
+      until(world, () => fighting(world), ['move-right']);
+      steps(world, 60);
+      const enemy = living(world)[0];
+      enemy.x = kratos().x + 24;
+      kratos().facing = 1;
+      world.spawnEnemy('archer', 380, -1);
+      until(world, () => world.peekArrows().length > 0);
+      Object.assign(enemy, { x: kratos().x + 24, aiState: 'approach', hitstunTicks: 0, hp: 60 });
+      Object.assign(kratos(), { hitstunTicks: 0, magicPhase: 'active', magicTicks: 5, rollPhase: 'active', rollTicks: 4, grabTargetId: enemy.id, grabPhase: 'hold', hp: 40 });
+      enemy.aiState = 'grabbed';
+      const inside = world as unknown as { dropOrbs(x: number, y: number, drop: object): void; groundFires: unknown[]; strike: unknown; hitstopTicks: number };
+      inside.dropOrbs(200, 200, { red: 3, green: 1, blue: 1 });
+      inside.groundFires.push({ x0: 90, x1: 130, y: 262, heightPx: 20, ticks: 200, age: 0, damage: 1, hitstunTicks: 1, liftVy: 0, hits: [] });
+      goBack(world, kratos());
+
+      const fresh = load().kratos();
+      const { x, input: _input, ...now } = { ...kratos(), input: null };
+      const { x: _x, ...expected } = fresh;
+      assert.equal(x, START);
+      steps(world, 1);
+      assert.deepEqual({ ...now, coyoteTicks: 0, redOrbs: 0 }, { ...expected, coyoteTicks: 0 });
+      const { orbs, arrows, groundFires, strike, hitstopTicks, entities, wave, stats } = world.snapshot();
+      assert.deepEqual({ orbs, arrows, groundFires, strike, hitstopTicks, wave, chain: stats!.impactCount },
+        { orbs: [], arrows: [], groundFires: undefined, strike: undefined, hitstopTicks: 0, wave: undefined, chain: 0 });
+      assert.equal(entities.length, 1);
+      steps(world, 120);
+      assert.deepEqual([kratos().x, kratos().hp], [START, 100]);
+    });
+  }
+
+  it('repeats the last block he entered even once it is over', () => {
+    const { world, kratos } = load();
+    until(world, () => fighting(world), ['move-right']);
+    clearBlock(world);
+    until(world, () => kratos().x >= 700, ['move-right']);
+    assert.equal(world.respawnAtCheckpoint(), true);
+    assert.equal(kratos().x, START);
+    assert.deepEqual(phases(world), ['dormant']);
+    until(world, () => fighting(world), ['move-right']);
+    assert.equal(living(world).length, 1);
+  });
+
+  it('tells the view to start clean, as when the level restarts', () => {
+    const { world } = deepInBlockTwo();
+    world.consumeResetNotice();
+    world.respawnAtCheckpoint();
+    assert.equal(world.consumeResetNotice(), true);
+  });
+
+  it('is there from the moment the block closes, under its name; restarting the level takes it away', () => {
+    const { world } = load();
+    assert.equal(world.getActiveCheckpoint(), undefined);
+    assert.equal(world.respawnAtCheckpoint(), false);
+    until(world, () => fighting(world), ['move-right']);
+    assert.equal(world.getActiveCheckpoint()?.name, 'Popa de la Nave');
+    world.reset();
+    assert.equal(world.getActiveCheckpoint(), undefined);
+    assert.deepEqual(phases(world), ['dormant']);
   });
 });
 

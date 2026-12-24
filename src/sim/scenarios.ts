@@ -13,6 +13,10 @@ export interface Platform {
 
 /** A stretch of the level closed by seals until its waves are over (D-63). All its x are level pixels. */
 export interface HordeBlock {
+  /** As the pause menu calls it. */
+  readonly name: string;
+  /** Where Kratos comes back to when the block restarts: before `triggerX`. */
+  readonly entryX: number;
   readonly minX: number;
   readonly maxX: number;
   /** Kratos closes the block when he gets this far. */

@@ -7,6 +7,7 @@ const legionnaire = (offsetX: number) => ({ kind: 'legionnaire' as const, offset
 
 /** The ship with the two first blocks of D-63 where they go, and a horde of one enemy per wave in the second. */
 const SECOND_BLOCK: HordeBlock = {
+  name: 'Cubierta Central', entryX: 520,
   minX: 504, maxX: 872, triggerX: 560, scrollX: 448,
   seals: { left: 'open', right: 'dormant' },
   encounters: [{ spawns: [legionnaire(300)] }, { spawns: [legionnaire(320)] }],
