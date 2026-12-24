@@ -48,15 +48,9 @@ function airCombo(dx: number, facing: -1 | 1, from: number): string[] {
 describe('Ascension takes the launched soldier up with Kratos', () => {
   for (const facing of [1, -1] as const) {
     const side = facing > 0 ? 'right' : 'left';
-    for (const dx of [30, 45, 60]) {
+    for (const dx of [30, 45, 60, 75, 90]) {
       it(`the three air squares land on him, launched ${dx} px to the ${side}`, () => {
         assert.deepEqual(airCombo(dx, facing, 12), ['air1', 'air2', 'air3']);
-      });
-    }
-    // Square tapped again during the first lash cuts it before the blade gets this far.
-    for (const dx of [75, 90]) {
-      it(`the last two land on him, launched ${dx} px to the ${side}`, () => {
-        assert.deepEqual(airCombo(dx, facing, 12), ['air2', 'air3']);
       });
     }
   }
