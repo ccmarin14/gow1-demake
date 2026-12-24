@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import type { AltarPlace } from './altar';
 import type { ArenaSeals } from './arena';
 import { createHydraState } from './hydra';
 import type { CheckpointState, ChestState, EntityState } from './types';
@@ -39,6 +40,8 @@ export interface Scenario {
   onShip?: boolean;
   /** Blocks of hordes, in the order they are played. */
   blocks?: readonly HordeBlock[];
+  /** Where Kratos is given his magic, in a level he starts without it. */
+  altar?: AltarPlace;
 }
 
 const GROUND_Y = 262;
@@ -373,14 +376,15 @@ registerScenario({
   targetPhysics: true,
 });
 
-/** The level (D-63): the enemies come out of its blocks. */
+/** The level (D-63): the enemies come out of its blocks, and Kratos starts without magic. */
 registerScenario({
   name: 'level1',
-  entities: [playerAt(100, GROUND_Y)],
+  entities: [{ ...playerAt(100, GROUND_Y), magicUnlocked: false }],
   platforms: [...CONFIG.map.level1.platforms],
   targetPhysics: true,
   onShip: true,
   blocks: CONFIG.map.level1.blocks,
+  altar: CONFIG.map.level1.altar,
 });
 
 /** The ship with a single legionnaire and no fights that start by themselves: to practise and to test one blow. */

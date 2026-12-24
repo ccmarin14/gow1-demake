@@ -1,3 +1,4 @@
+import type { AltarState } from './altar';
 import type { SealState } from './seal';
 import type { StrikeEntry, StrikeId } from './strike';
 
@@ -201,6 +202,8 @@ export interface EntityState {
   magicHitIds?: string[];
   /** Active tick at which each enemy can be shocked again by the current cast. */
   magicNextHitTick?: Record<string, number>;
+  /** Kratos-only: `false` until the altar gives him the *Ira de Poseidón*; without it, he has it from the start. */
+  magicUnlocked?: boolean;
   /** Last press made as the wave dies: it runs as soon as the recovery can be cut (`leaveMagic`). */
   magicBuffer?: GameAction;
   grabPhase: 'none' | 'whiff' | 'hold' | 'pummel' | 'floorhold' | 'stab' | 'slam' | 'throw' | 'break' | 'recovery' | 'finisher_qte' | 'finisher_slam';
@@ -322,6 +325,7 @@ export interface SavedPlayerData {
   gorgonUpgrades: number;
   phoenixFeathers: number;
   phoenixUpgrades: number;
+  magicUnlocked?: boolean;
 }
 
 export type GameFlowState = 'title' | 'playing' | 'paused' | 'victory' | 'gameover';
@@ -358,6 +362,8 @@ export interface SimulationSnapshot {
   arena?: ArenaState;
   /** The seals of every block, in order; absent in a scenario without blocks. */
   seals?: SealState[];
+  /** The altar of Poseidon; absent in a scenario without one. */
+  altar?: AltarState;
   cameraX?: number;
   segmentId?: number;
   segmentName?: string;

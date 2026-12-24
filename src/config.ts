@@ -659,6 +659,17 @@ export const CONFIG = {
           ],
         },
       ],
+      /** The altar where Kratos is given the *Ira de Poseidón* (D-63), lit once that many blocks are won. */
+      altar: {
+        x: 960,
+        afterBlocks: 2,
+        /** How near its middle he has to be, and how much he is drawn to it per tick once he touches it. */
+        reachPx: 10,
+        drawPx: 1,
+        /** It holds him this long; from `skipFromTick` a new press of any button of the fight cuts it short. */
+        givingTicks: 150,
+        skipFromTick: 24,
+      },
       platforms: [
         { x1: 0, x2: 1440, yTop: 262 },
         { x1: 200, x2: 290, yTop: 226 },
@@ -869,6 +880,13 @@ export const CONFIG = {
       depth: 36,
     },
     /** Poseidon's Rage: sky bolt on Kratos plus a flattened ground wave (BL-32). */
+    /** The altar of Poseidon: over the deck, behind the seals and the fighters. */
+    altar: {
+      depth: -0.95,
+      get flashAlpha() {
+        return 0.85 * flashScale;
+      },
+    },
     magicWave: {
       groundDepth: -1,
       boltDepth: 15,

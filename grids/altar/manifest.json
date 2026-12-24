@@ -1,0 +1,25 @@
+{
+  "character": "altar",
+  "palette": "altar.json",
+  "frame_size": {
+    "w": 72,
+    "h": 70
+  },
+  "anchors": {
+    "ground": 69
+  },
+  "frames": [
+    {
+      "file": "altar.txt",
+      "state": "asleep",
+      "grounded": true,
+      "png": "../fx/altar"
+    },
+    {
+      "file": "altar-lit.txt",
+      "state": "lit",
+      "grounded": true,
+      "png": "../fx/altar-lit"
+    }
+  ]
+}

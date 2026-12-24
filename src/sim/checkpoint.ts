@@ -40,6 +40,7 @@ export function capturePlayerData(player: EntityState): SavedPlayerData {
     gorgonUpgrades: player.gorgonUpgrades,
     phoenixFeathers: player.phoenixFeathers,
     phoenixUpgrades: player.phoenixUpgrades,
+    ...(player.magicUnlocked === undefined ? {} : { magicUnlocked: player.magicUnlocked }),
   };
 }
 

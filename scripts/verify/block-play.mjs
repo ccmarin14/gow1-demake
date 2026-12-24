@@ -1,6 +1,9 @@
-// Plays the first block of the level in headless Chrome with real keys, from the title. Easiest through block-play.sh.
-// Usage: node scripts/verify/block-play.mjs <cdpPort> <url> <outDir> <retry|win> ; env CPU=6 slows the page, SHOTS=1 keeps pictures.
+// Plays the blocks of the level in headless Chrome with real keys, from the title. Easiest through block-play.sh.
+// Usage: node scripts/verify/block-play.mjs <cdpPort> <url> <outDir> <retry|win|altar> ; env CPU=6 slows the page, SHOTS=1 keeps pictures,
+// RECORD=1 keeps a frame every 4 ticks (RECORD=block-2 or RECORD=altar: only that part of the `altar` mode).
 // `retry`: dies in the second wave and comes back with R, then again from the pause menu. `win`: beats the block and walks on.
+// `altar`: beats blocks 1 and 2 (his health is topped up), presses the magic without having it, takes it from the altar, casts it, and
+// walks to the bow.
 // Prints one JSON line with what happened, the largest camera step, the cost of the seals and the errors.
 import { mkdirSync, writeFileSync } from 'node:fs';
 const [port, url, outDir, mode] = process.argv.slice(2);
@@ -66,7 +69,7 @@ await evalJs(`(async () => {
   }
   return true; })()`);
 await sleep(1200);
-const KEYS = { a: ['KeyA', 65], d: ['KeyD', 68], j: ['KeyJ', 74], r: ['KeyR', 82], Escape: ['Escape', 27], Enter: ['Enter', 13], ArrowDown: ['ArrowDown', 40], ArrowRight: ['ArrowRight', 39] };
+const KEYS = { a: ['KeyA', 65], d: ['KeyD', 68], e: ['KeyE', 69], j: ['KeyJ', 74], r: ['KeyR', 82], Escape: ['Escape', 27], Enter: ['Enter', 13], ArrowDown: ['ArrowDown', 40], ArrowRight: ['ArrowRight', 39] };
 const down = new Set();
 const press = async (key, on) => {
   if (down.has(key) === on) return;
@@ -78,7 +81,7 @@ const tap = async (key, ms = 70) => { await press(key, true); await sleep(ms); a
 const free = async () => { for (const key of [...down]) await press(key, false); };
 const state = () => evalJs(`(() => { const w = window.__play.world; if (!w) return null; const p = w.peekEntity('player'); const wave = w.peekWave();
   return { x: p.x, facing: p.facing, hp: p.hp, dead: p.isDead, flow: w.getFlowState(), wave: wave && wave.waveIndex, phase: wave && wave.phase, seals: w.peekSeals().map((s) => s.phase).join(),
-    foes: w.peekTargets().filter((t) => !t.isDead).map((t) => t.x), kills: w.getCombatStats().totalKills, checkpoint: w.getActiveCheckpoint()?.name ?? null }; })()`);
+    foes: w.peekTargets().filter((t) => !t.isDead).map((t) => t.x), kills: w.getCombatStats().totalKills, checkpoint: w.getActiveCheckpoint()?.name ?? null, altar: w.peekAltar()?.phase ?? null, magic: p.magicUnlocked !== false, mp: p.mp, casting: p.magicPhase }; })()`);
 const shot = async (name) => {
   if (!process.env.SHOTS) return;
   mkdirSync(outDir, { recursive: true });
@@ -105,9 +108,12 @@ if (process.env.CPU) await send('Emulation.setCPUThrottlingRate', { rate: Number
 await shot('title');
 await tap('Enter'); await sleep(900);
 await tap('Enter'); await sleep(300);
+/** Keeps frames from now on, if this part is asked for. */
+const record = (part, on) => evalJs(`window.__play.recording = ${on && ['1', part].includes(process.env.RECORD)}`);
 if (process.env.RECORD) {
+  await record('all', true);
   await evalJs(`(() => { const c = document.querySelector('canvas'); let last = -9; const loop = () => { const f = window.__play.world?.frame ?? 0;
-    if (f - last >= 4 || f < last) { last = f; window.__play.shots.push([f, c.toDataURL('image/png')]); } requestAnimationFrame(loop); }; requestAnimationFrame(loop); return true; })()`);
+    if (window.__play.recording && (f - last >= 4 || f < last)) { last = f; window.__play.shots.push([f, c.toDataURL('image/png')]); } requestAnimationFrame(loop); }; requestAnimationFrame(loop); return true; })()`);
 }
 const seen = {};
 await play((s) => s.wave !== null);
@@ -127,9 +133,25 @@ if (mode === 'retry') {
   await tap('ArrowRight'); await tap('Enter'); await sleep(500);
   seen.afterPause = await state(); await shot('after-pause');
   seen.orbs = await evalJs(`window.__play.world.peekEntity('player').redOrbs`);
+} else if (mode === 'altar') {
+  await evalJs(`setInterval(() => { const p = window.__play.world.peekEntity('player'); if (!p.isDead) p.hp = Math.max(p.hp, 60); }, 100)`);
+  await play((s) => s.seals.startsWith('breaking'), 60000);
+  await tap('e'); seen.locked = await state(); await shot('locked');
+  await record('block-2', true);
+  await play((s) => s.wave !== null && s.x > 504); seen.closed2 = await state(); await sleep(300); await shot('closed-2');
+  await play((s) => s.altar === 'lit', 90000); seen.won2 = await state(); await sleep(700);
+  await record('block-2', false); await record('altar', true);
+  await play((s) => s.x > 900); await shot('altar-lit');
+  await play((s) => s.altar === 'giving'); await sleep(350); await shot('altar-taking');
+  await sleep(300); await shot('altar-bolt'); await sleep(900); await shot('altar-words');
+  for (let i = 0; i < 200 && (await state()).altar !== 'spent'; i += 1) await sleep(25);
+  seen.given = await state(); await sleep(1100); await shot('altar-button');
+  await tap('e'); await sleep(350); seen.cast = await state(); await shot('altar-cast');
+  await sleep(1500); await record('altar', false);
+  await play((s) => s.x >= 1420); seen.bow = await state(); await shot('bow');
 } else {
-  await play((s) => s.seals === 'breaking'); await shot('breaking');
-  await play((s) => s.x > 640); seen.beyond = await state(); await shot('beyond');
+  await play((s) => s.seals.startsWith('breaking')); await shot('breaking');
+  await play((s) => s.x > 510); seen.beyond = await state(); await shot('beyond');
 }
 const out = await evalJs(`(() => { const { camera, offscreen, seals, frames, events } = window.__play;
   const cost = {}; for (const [phase, ms, flow] of seals) { const k = flow === 'title' ? 'title' : phase; (cost[k] ??= []).push(ms); }

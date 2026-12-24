@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "max_colors": 12,
+  "note": "Altar of Poseidon (D-63): wet blue-grey stone and the light of the magic. The light over it (src/entities/altarArt.ts) uses the same blues.",
+  "colors": {
+    "o": "#10181f",
+    "d": "#2c3a46",
+    "m": "#3f5463",
+    "l": "#6b8c9c",
+    "h": "#96becd",
+    "g": "#1f6f94",
+    "c": "#46beeb",
+    "w": "#d6f6ff"
+  },
+  "roles": {
+    "o": "outline",
+    "d": "stone_dark",
+    "m": "stone",
+    "l": "stone_light",
+    "h": "stone_edge",
+    "g": "glow_dim",
+    "c": "glow",
+    "w": "glow_core"
+  }
+}

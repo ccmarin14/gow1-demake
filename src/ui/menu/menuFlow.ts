@@ -3,7 +3,8 @@
  * and does in the world what the player chooses. Without Phaser: `ShellScene` feeds it the controls and draws
  * `view()`.
  */
-import { PLAYER_ID, type EntityState, type GameAction, type GameFlowState } from '../../sim/types';
+import { ownsMagic } from '../../sim/magic';
+import { PLAYER_ID, type GameAction, type GameFlowState } from '../../sim/types';
 import type { World } from '../../sim/world';
 import { DEFAULT_SETTINGS, type MenuContext, type MenuSettings } from './menuModel';
 import { MENU_TIMING, openPause, openTitle, stepMenu, type MenuEvent, type MenuInput, type MenuKey, type MenuState, type MenuTarget } from './menuNav';
@@ -39,14 +40,6 @@ export interface FlowView {
   ticks: number;
   /** Lightning of the first gesture: 1 when it strikes, 0 when it is gone. */
   flash: number;
-}
-
-/**
- * Whether Kratos owns the *Ira de Poseidón*, mana aside. He starts with it today; the lock of D-63 goes here, and
- * nowhere else in the menus.
- */
-function ownsMagic(_player: Readonly<EntityState> | undefined): boolean {
-  return true;
 }
 
 export class MenuFlow {
@@ -165,11 +158,12 @@ export class MenuFlow {
   }
 
   private context(): MenuContext {
+    const player = this.world.peekEntity(PLAYER_ID);
     return {
       hasSave: false,
       hasCheckpoint: this.world.getActiveCheckpoint() !== undefined,
       optionsReady: true,
-      hasMagic: ownsMagic(this.world.peekEntity(PLAYER_ID)),
+      hasMagic: player !== undefined && ownsMagic(player),
     };
   }
 

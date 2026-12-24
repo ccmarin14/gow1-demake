@@ -158,7 +158,7 @@ describe('pause', () => {
     player.gorgonEyes = 2;
     game.pause();
     assert.deepEqual(game.flow.view()!.status, { redOrbs: 125, gorgonEyes: 2, phoenixFeathers: 0, checkpoint: null });
-    assert.equal(game.flow.view()!.ctx.hasMagic, true, 'today he starts with it');
+    assert.equal(game.flow.view()!.ctx.hasMagic, true, 'only level1 starts without it');
   });
 
   it('counts the same time on a fast screen and on a slow one', () => {

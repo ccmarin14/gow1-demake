@@ -11,13 +11,14 @@ import { stepArcher, stepArrows } from './archer';
 import { stepChests, collectGorgonEye, collectPhoenixFeather } from './chests';
 import { capturePlayerData, respawnAtCheckpoint, stepCheckpoints } from './checkpoint';
 import { WaveManager } from './waves';
+import { createAltar, enterAltarPhase, stepAltar, touchesAltar, type AltarPlace, type AltarState } from './altar';
 import { ArenaManager, type ArenaSide } from './arena';
 import { blockBySeal, type SealState } from './seal';
 import { isRolling, startRoll, stepRoll } from './roll';
 import { isGuarding, startGuard, stepGuard } from './guard';
 import { stepLegionnaire } from './legionnaire';
 import { stepHydra } from './hydra';
-import { bufferMagicExit, canStartMagic, isCastingMagic, leaveMagic, stepMagic } from './magic';
+import { bufferMagicExit, canStartMagic, isCastingMagic, leaveMagic, ownsMagic, stepMagic } from './magic';
 import { bufferGrabExit, bufferGrabInput, isGrabbing, isLastStab, leaveGrab, releaseVictims, startGrab, stepGrab, tossSide } from './grab';
 import { tossCircle } from './tossSpin';
 import { damageEnemy } from './damage';
@@ -132,6 +133,9 @@ export class World {
   private blockIndex = 0;
   /** The last block Kratos closed: where he comes back to. */
   private enteredBlock: number | null = null;
+  private altarPlace: AltarPlace | null = null;
+  private altar: AltarState | null = null;
+  private magicDenied = false;
   /** The restart button already took him back: until it is let go it does not also restart the level. */
   private restartSpent = false;
   private hydraSlamImpactNotice = false;
@@ -365,14 +369,7 @@ export class World {
     this.arrows = [];
     respawnAtCheckpoint(player, checkpoint, this.savedPlayerData);
     // he may come back from the middle of a blow (from the pause): nothing of it follows him
-    this.strike = null;
-    this.comboGrace = null;
-    this.rollAttackBuffer = null;
-    this.landingAttackBuffer = null;
-    this.jumpQueuedTicks = 0;
-    this.escapeQueued = null;
-    this.grabQueuedTicks = 0;
-    this.hitstopTicks = 0;
+    this.dropBlow();
 
     // Restore opened chests state
     for (const chest of this.chests) {
@@ -397,6 +394,18 @@ export class World {
     return true;
   }
 
+  /** Ends Kratos' blow and forgets the presses that waited for it. */
+  private dropBlow(): void {
+    this.strike = null;
+    this.comboGrace = null;
+    this.rollAttackBuffer = null;
+    this.landingAttackBuffer = null;
+    this.jumpQueuedTicks = 0;
+    this.escapeQueued = null;
+    this.grabQueuedTicks = 0;
+    this.hitstopTicks = 0;
+  }
+
   /**
    * The block starts over with Kratos at its entrance: a new Kratos who only keeps his orbs and upgrades, so nothing
    * of the fight comes with him. The blocks before it stay open.
@@ -412,6 +421,8 @@ export class World {
     this.arenaManager = this.blockArenas[index];
     this.arenaManager.reset();
     this.waveManager = null;
+    // won again, the block only lights the altar if it still has something to give
+    if (this.altarPlace && index < this.altarPlace.afterBlocks) this.altar = createAltar(this.altarPlace.x);
     if (this.mapData) this.cameraX = computeCameraScrollX(x, this.cameraX, null, this.mapData.camera, Infinity);
     this.resetNotice = true;
   }
@@ -428,20 +439,14 @@ export class World {
     this.heavyHeldTicks = 0;
     this.strikeImpactNotice = null;
     this.groundFires = [];
-    this.strike = null;
-    this.rollAttackBuffer = null;
-    this.landingAttackBuffer = null;
+    this.dropBlow();
     this.direction = 0;
     this.directionTicks = 0;
-    this.hitstopTicks = 0;
     this.strikeHitNotice = null;
+    this.magicDenied = false;
     this.sealStrikes = [];
     this.impactCount = 0;
     this.impactResetTicks = 0;
-    this.jumpQueuedTicks = 0;
-    this.escapeQueued = null;
-    this.grabQueuedTicks = 0;
-    this.comboGrace = null;
     this.orbs = [];
     this.arrows = [];
   }
@@ -489,7 +494,42 @@ export class World {
       this.blockIndex += 1;
       this.arenaManager = this.blockArenas[this.blockIndex] ?? null;
       this.waveManager = null;
+      const kratos = this.peekEntity(PLAYER_ID);
+      if (this.altar && this.blockIndex === this.altarPlace?.afterBlocks && kratos && !ownsMagic(kratos)) {
+        this.altar = enterAltarPhase(this.altar, 'lit');
+      }
     }
+  }
+
+  /**
+   * One tick of the altar. While it gives Kratos the magic it holds him, with everything else stopped but the orbs on
+   * their way to him, and this returns `true`: the tick is over.
+   */
+  private holdAtAltar(pressed: readonly GameAction[]): boolean {
+    const player = this.entities.find((entity) => entity.id === PLAYER_ID);
+    if (!this.altar || !this.altarPlace || !player) return false;
+    const { reachPx, drawPx, givingTicks, skipFromTick } = this.altarPlace;
+    if (this.altar.phase === 'lit' && touchesAltar(this.altar, player, reachPx)) {
+      this.altar = enterAltarPhase(this.altar, 'giving');
+      this.dropBlow();
+      Object.assign(player, { vx: 0, vy: 0, rollPhase: 'none', rollTicks: 0, guardPhase: 'none', guardTicks: 0, parryActive: false });
+    } else {
+      this.altar = stepAltar(this.altar);
+    }
+    if (this.altar.phase !== 'giving') return false;
+
+    const { ticks, x } = this.altar;
+    player.x += Math.max(-drawPx, Math.min(drawPx, x - player.x));
+    stepOrbs(this.orbs, player, TICK_DT, this.orbsCollected);
+    if (this.mapData) this.cameraX = computeCameraScrollX(player.x, this.cameraX, null, this.mapData.camera);
+    if (ticks >= givingTicks || (ticks >= skipFromTick && pressed.length > 0)) {
+      player.x = x;
+      player.magicUnlocked = true;
+      player.mp = player.maxMp;
+      this.altar = enterAltarPhase(this.altar, 'spent');
+    }
+    this.tick += 1;
+    return true;
   }
 
   /** Something of the fight lands on the seal of that side; `false` when it has none awake. */
@@ -582,6 +622,17 @@ export class World {
     return this.sealStrikes.splice(0);
   }
 
+  peekAltar(): AltarState | null {
+    return this.altar;
+  }
+
+  /** Whether Kratos has pressed the magic, without having it, since the last call. */
+  consumeMagicDenied(): boolean {
+    const denied = this.magicDenied;
+    this.magicDenied = false;
+    return denied;
+  }
+
   consumeHydraDefeatNotice(): boolean {
     const val = this.hydraDefeatedNotice;
     this.hydraDefeatedNotice = false;
@@ -661,9 +712,11 @@ export class World {
     return newOrbs;
   }
 
-  /** What an enemy leaves when he dies; the hit chain multiplies the red orbs (D-49). */
+  /** What an enemy leaves when he dies: the hit chain multiplies the red orbs (D-49), and the blue ones wait for the magic (D-63). */
   private dropOrbs(x: number, y: number, drop: Readonly<OrbCounts>): void {
-    this.spawnOrbs(x, y, drop.red * orbMultiplierForImpactCount(this.impactCount), drop.green, drop.blue);
+    const player = this.peekEntity(PLAYER_ID);
+    const blue = !player || ownsMagic(player) ? drop.blue : 0;
+    this.spawnOrbs(x, y, drop.red * orbMultiplierForImpactCount(this.impactCount), drop.green, blue);
   }
 
   getEntity(id: string): EntityState | undefined {
@@ -700,6 +753,8 @@ export class World {
     this.blockArenas = [];
     this.blockIndex = 0;
     this.enteredBlock = null;
+    this.altarPlace = scenario.altar ?? null;
+    this.altar = this.altarPlace && createAltar(this.altarPlace.x);
     if (name === 'waves') {
       this.waveManager = new WaveManager();
       this.waveEnemyIdCounter = 0;
@@ -837,6 +892,16 @@ export class World {
     if (jumpEdge) pressedNow.push('jump');
     if (dodgePressed) pressedNow.push(dodgePressed);
     if (magicEdge) pressedNow.push('magic');
+
+    if (this.holdAtAltar(pressedNow)) return;
+
+    // Without the magic its button does nothing at all, not even wait for the end of a blow.
+    const caster = this.peekEntity(PLAYER_ID);
+    if (magicEdge && caster && !ownsMagic(caster)) {
+      this.magicDenied = !caster.isDead;
+      magicEdge = false;
+      pressedNow.pop();
+    }
 
     // A roll or magic pressed during a strike waits until the strike lets it out.
     if (this.strike && !STRIKES[this.strike.id].air && (dodgePressed || magicEdge)) {
@@ -1731,6 +1796,7 @@ export class World {
       ...(waveState ? { wave: waveState } : {}),
       ...(arenaState ? { arena: arenaState } : {}),
       ...(this.blockArenas.length > 0 ? { seals: this.peekSeals() } : {}),
+      ...(this.altar ? { altar: this.altar } : {}),
       ...(this.mapData
         ? {
             cameraX: this.cameraX,

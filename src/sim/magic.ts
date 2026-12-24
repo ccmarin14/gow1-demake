@@ -30,9 +30,14 @@ export function isCastingMagic(entity: EntityState): boolean {
   return entity.magicPhase !== 'none';
 }
 
+/** Whether Kratos has been given the *Ira de Poseidón*, mana aside: what the HUD and the menus show. */
+export function ownsMagic(player: Readonly<EntityState>): boolean {
+  return player.magicUnlocked !== false;
+}
+
 /** Whether Kratos can cast at all, whatever he is doing: the one gate every cast goes through. */
 function hasMagic(player: Readonly<EntityState>): boolean {
-  return player.mp >= CONFIG.player.magic.poseidonsRage.cost;
+  return ownsMagic(player) && player.mp >= CONFIG.player.magic.poseidonsRage.cost;
 }
 
 /** Whether pressing magic now would cast it. */

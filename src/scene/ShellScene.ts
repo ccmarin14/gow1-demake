@@ -17,6 +17,8 @@ import { MenuFlow } from '../ui/menu/menuFlow';
 import { MenuLayer } from '../ui/menu/MenuLayer';
 import { DEFAULT_SETTINGS } from '../ui/menu/menuModel';
 import type { MenuEvent, MenuTarget } from '../ui/menu/menuNav';
+import { posedByAltar } from '../entities/altarArt';
+import { AltarLayer } from './AltarLayer';
 import { PlayerView } from './PlayerView';
 import { TossChainLayer } from './TossChainLayer';
 import { EnemyView } from './EnemyView';
@@ -29,6 +31,7 @@ import { VfxLayer } from './VfxLayer';
 import { parryFeedbackCount } from './parryFeedback';
 import { SoundManager } from '../audio/SoundManager';
 import { isLastStab } from '../sim/grab';
+import { isCastingMagic } from '../sim/magic';
 import { STRIKES } from '../sim/strike';
 import type { FrameMetrics } from '../metrics';
 import type { Simulation } from '../sim/engine';
@@ -48,6 +51,7 @@ export class ShellScene extends Phaser.Scene {
   private arrowRects = new Map<string, Phaser.GameObjects.Rectangle>();
   private orbLayer!: OrbLayer;
   private sealLayer!: SealLayer;
+  private altarLayer!: AltarLayer;
   private magicLayer!: MagicLayer;
   private readonly findEntity = (id: string): Readonly<EntityState> | null => this.simulation.world.peekEntity(id) ?? null;
   private readonly chestGfx = new Map<
@@ -156,6 +160,7 @@ export class ShellScene extends Phaser.Scene {
     this.tossChain = new TossChainLayer(this);
     this.orbLayer = new OrbLayer(this);
     this.sealLayer = new SealLayer(this);
+    this.altarLayer = new AltarLayer(this);
     this.magicLayer = new MagicLayer(this);
     this.ripHalves = new RipHalves(
       this,
@@ -300,9 +305,12 @@ export class ShellScene extends Phaser.Scene {
     this.prevParryContacts = player?.parryContacts ?? 0;
     const guardClashes = parryFeedbackCount(player?.legionnaireBlocks ?? 0, this.prevLegionnaireBlocks);
     this.prevLegionnaireBlocks = player?.legionnaireBlocks ?? 0;
-    if (player && this.playerView) {
+    // the altar casts the magic on him: what is seen and heard of it is that of his own
+    const altar = this.simulation.world.peekAltar();
+    const caster = player && posedByAltar(player, altar);
+    if (caster && this.playerView) {
       const isOpeningChest = this.simulation.world.peekChests().some((c) => c.state === 'opening');
-      this.playerView.update(player, isOpeningChest, this.simulation.world.peekStrike());
+      this.playerView.update(caster, isOpeningChest, this.simulation.world.peekStrike());
     }
 
     if (this.defeatText) {
@@ -413,18 +421,18 @@ export class ShellScene extends Phaser.Scene {
     }
 
     if (this.soundManager) {
-      if (player) {
+      if (player && caster) {
         // Thunder fires when the sky bolt lands, not while Kratos is charging.
-        if (player.magicPhase === 'active' && this.prevMagicPhase !== 'active') {
+        if (caster.magicPhase === 'active' && this.prevMagicPhase !== 'active') {
           this.soundManager.playMagicThunder();
           this.soundManager.startMagicHum();
           const { ms, px } = CONFIG.vfx.magicWave.landingShake;
           this.shakeCamera(ms, px / CONFIG.internal.width, true);
         }
-        if (player.magicPhase === 'none' && this.prevMagicPhase !== 'none') {
+        if (caster.magicPhase === 'none' && this.prevMagicPhase !== 'none') {
           this.soundManager.stopMagicHum();
         }
-        this.prevMagicPhase = player.magicPhase;
+        this.prevMagicPhase = caster.magicPhase;
 
         // Parry sound
         for (let i = 0; i < parryContact; i += 1) {
@@ -628,7 +636,9 @@ export class ShellScene extends Phaser.Scene {
     this.updateArrows();
     this.updateArenaBarriers();
     this.updateSeals();
-    this.updateMagic(player);
+    if (world.consumeMagicDenied()) this.altarLayer.deny();
+    this.altarLayer.update(altar, CONFIG.map.level1.groundY, world.frame, flowState === 'playing' ? delta : 0, this.inputManager.device, player !== null && isCastingMagic(player));
+    this.updateMagic(caster);
     this.updateChests(player);
     this.updateCheckpoints();
 
@@ -1331,6 +1341,7 @@ export class ShellScene extends Phaser.Scene {
     this.enemyViews.clear();
     this.orbLayer?.destroy();
     this.sealLayer?.destroy();
+    this.altarLayer?.destroy();
     for (const rect of this.arrowRects.values()) {
       rect.destroy();
     }

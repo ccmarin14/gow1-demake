@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { CONFIG } from '../config';
+import { emptyMagicSlot, MAGIC_SLOT } from '../entities/altarArt';
 import { PixelLayer } from '../entities/pixelLayer';
+import { ownsMagic } from '../sim/magic';
 import type { CombatStats, EntityState, GameAction } from '../sim/types';
 import { createHudSkin } from './hudSkin/createHudSkin';
 import { resolveHudSkin } from './hudSkin/hudSkin';
@@ -30,6 +32,10 @@ export interface HudMetrics {
   bossHp?: number;
   bossMaxHp?: number;
 }
+
+const EMPTY_SLOT_KEY = 'hud-empty-magic-slot';
+/** Seconds the mana bar takes to fill when Kratos is given the magic. */
+const MANA_FILL_S = 0.7;
 
 /** Width of the blade and its medallion. */
 const HUD_ENTRANCE_PX = 184;
@@ -74,6 +80,10 @@ export class HudLayer {
   private readonly manaBarOuter: Phaser.GameObjects.Rectangle;
   private readonly manaBarBody: Phaser.GameObjects.Rectangle;
   private readonly manaBarCore: Phaser.GameObjects.Rectangle;
+
+  // Hueco gris sobre el icono de la magia mientras Kratos no la tiene (D-63), y cuánto se ha llenado la barra al recibirla
+  private readonly emptySlot: Phaser.GameObjects.Image;
+  private manaFill = 1;
 
   // Alerta de salud crítica
   private readonly criticalGlow: Phaser.GameObjects.Rectangle;
@@ -159,6 +169,9 @@ export class HudLayer {
       this.elements.push(art);
       this.skinObjects.push(art);
     }
+
+    this.emptySlot = this.addEmptySlot((this.skinObjects[0] as Phaser.GameObjects.Image).texture.key, depth);
+    this.elements.push(this.emptySlot);
 
     // 2. Barra fantasma (Ghost Health, cápsula de 3 px con puntas redondeadas)
     this.ghostBarOuter = scene.add
@@ -472,6 +485,20 @@ export class HudLayer {
     this.elements.push(this.bossTitleText);
   }
 
+  /** The icon of the magic, grey, cut from the blade that is being shown. */
+  private addEmptySlot(skinKey: string, depth: number): Phaser.GameObjects.Image {
+    const { x, y, w, h } = MAGIC_SLOT;
+    const { textures } = this.scene;
+    if (textures.exists(EMPTY_SLOT_KEY)) textures.remove(EMPTY_SLOT_KEY);
+    const texture = textures.createCanvas(EMPTY_SLOT_KEY, w, h)!;
+    texture.context.drawImage(textures.get(skinKey).getSourceImage() as CanvasImageSource, x, y, w, h, 0, 0, w, h);
+    const icon = texture.context.getImageData(0, 0, w, h);
+    emptyMagicSlot(icon.data);
+    texture.context.putImageData(icon, 0, 0);
+    texture.refresh();
+    return this.scene.add.image(x, y, EMPTY_SLOT_KEY).setOrigin(0, 0).setScrollFactor(0).setDepth(depth).setVisible(false);
+  }
+
   /** Hides the whole HUD (title screen); applied at the end of every `update`. */
   setHidden(hidden: boolean): void {
     this.hidden = hidden;
@@ -543,6 +570,9 @@ export class HudLayer {
     boss?: { hp: number; maxHp: number; name?: string } | null,
     combatStats?: Pick<CombatStats, 'impactCount' | 'orbMultiplier' | 'points'>,
   ): void {
+    const magic = player !== undefined && ownsMagic(player);
+    this.emptySlot.setVisible(player !== undefined && !magic);
+    if (player) this.manaFill = magic ? Math.min(1, this.manaFill + dt / MANA_FILL_S) : 0;
     if (!player) {
       this.greenBarOuter.setVisible(false);
       this.greenBarBody.setVisible(false);
@@ -648,7 +678,7 @@ export class HudLayer {
     const targetManaBarWidth = maxMp >= 120 ? (CONFIG.presentation.hud.upgradedManaBarWidth ?? 96) : CONFIG.presentation.hud.manaBarWidth;
 
     const manaRatio = Math.max(0, Math.min(1, currentMp / maxMp));
-    const manaWidth = Math.round(targetManaBarWidth * manaRatio);
+    const manaWidth = Math.round(targetManaBarWidth * Math.min(manaRatio, this.manaFill));
 
     if (manaWidth > 0) {
       this.manaBarOuter.setSize(manaWidth, manaBarHeight).setVisible(true);
@@ -665,7 +695,7 @@ export class HudLayer {
     }
 
     // 6. Texto numérico
-    this.hpText.setText(`HP: ${currentHp}/${maxHp}  MP: ${currentMp}/${maxMp}`);
+    this.hpText.setText(`HP: ${currentHp}/${maxHp}${magic ? `  MP: ${currentMp}/${maxMp}` : ''}`);
 
     // 7. Puntos (el saldo de orbes rojos lo dibuja `renderOrbCounter`)
     const redOrbs = player.redOrbs ?? 0;
