@@ -1,6 +1,6 @@
 import { CONFIG } from '../config';
 import { damageEnemy } from './damage';
-import { GRAB_EXITS } from './grab';
+import { GRAB_EXITS, isGrabbing } from './grab';
 import type { EntityState, GameAction } from './types';
 
 /** Shared wave front: presentation and damage must advance at the same rate. */
@@ -54,13 +54,14 @@ function exitPressed(player: Readonly<EntityState>, inputActions: readonly GameA
 
 /**
  * Remembers the last action pressed as the wave dies, until the recovery can be cut short (`leaveMagic`). Called by the
- * world also while the hitstop freezes the tick.
+ * world also while the hitstop freezes the tick. With a soldier held the press belongs to the grab, which answers it on
+ * its own tick: keeping it here too would play it twice.
  */
 export function bufferMagicExit(player: EntityState, inputActions: readonly GameAction[]): void {
   const cfg = CONFIG.player.magic.poseidonsRage;
   const dying = player.magicPhase === 'recovery'
     || (player.magicPhase === 'active' && player.magicTicks >= cfg.activeTicks - cfg.exitKeepTicks);
-  if (!dying) return;
+  if (!dying || isGrabbing(player)) return;
   const pressed = exitPressed(player, inputActions);
   if (pressed) player.magicBuffer = pressed;
 }

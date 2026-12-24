@@ -5,6 +5,7 @@ import { CONFIG } from '../src/config';
 import { PLAYER_ID } from '../src/sim/types';
 import type { EntityState, GameAction } from '../src/sim/types';
 import { World } from '../src/sim/world';
+import { redPaid } from './helpers/orbs';
 
 const spell = CONFIG.player.magic.poseidonsRage;
 
@@ -154,6 +155,21 @@ describe('the end of Poseidon’s Rage gives control back early, like the Toss a
         assert.equal(scene.kratos.magicPhase, 'recovery');
         assert.equal(scene.kratos.y, y);
       });
+    }
+  });
+
+  it('one press lands one punch when the spell is cast over a soldier held by the neck', () => {
+    for (let wait = 40; wait <= 90; wait += 1) {
+      const { world, kratos } = setup(30);
+      world.step(['grab']);
+      for (let i = 0; i < 9; i += 1) world.step([]);
+      assert.equal(kratos.grabPhase, 'hold');
+      world.step(['magic']);
+      for (let i = 0; i < wait; i += 1) world.step([]);
+      world.step(['grab']);
+      world.step(['grab']);
+      for (let i = 0; i < 60; i += 1) world.step([]);
+      assert.equal(redPaid(world), CONFIG.player.grab.orbs.pummelPerHit, `pressed ${wait} ticks after the cast`);
     }
   });
 });
