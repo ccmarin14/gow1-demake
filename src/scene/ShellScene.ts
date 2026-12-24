@@ -1152,7 +1152,7 @@ export class ShellScene extends Phaser.Scene {
           Math.abs(player.x - chest.x) <= interactionRadius &&
           Math.abs(player.y - chest.y) <= verticalTolerance,
       );
-      gfx.prompt.setVisible(chest.state === 'closed' && inRange).setText(`[${buttonLabel('r2', this.inputManager.device)}] ABRIR`);
+      gfx.prompt.setVisible(chest.state === 'closed' && inRange).setText(`MANTÉN [${buttonLabel('r2', this.inputManager.device)}]`);
 
       const g = gfx.body;
       g.clear();

@@ -584,7 +584,8 @@ export const CONFIG = {
     chests: {
       interactionRadius: 28,
       verticalTolerance: 16,
-      openDurationTicks: 24,
+      // Held down all along: 1.95 to 2.25 s in the four chests of the video.
+      openDurationTicks: 120,
       gorgonEyesPerUpgrade: 6,
       healthUpgradeBonus: 20,
       eyeMagnetSpeed: 260,

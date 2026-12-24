@@ -57,11 +57,9 @@ export function collectPhoenixFeather(player: EntityState): boolean {
 }
 
 /**
- * Deterministic simulation step for chests.
- * - If chest is closed: pressing context-action (R2) while in proximity begins opening.
- * - If chest is opening: anchors Kratos (vx = 0) while openProgressTicks advances 1..24.
- * - At tick 25 (after 24 opening ticks completed): chest transitions to 'open', releases item,
- *   and absorbs it into Kratos.
+ * Deterministic simulation step for chests: context-action (R2) held next to a
+ * closed one opens it, with Kratos anchored (vx = 0), in `openDurationTicks`;
+ * then it gives what it holds. Letting go or taking a hit closes it again.
  */
 export function stepChests(
   chests: ChestState[],
@@ -72,17 +70,20 @@ export function stepChests(
     return;
   }
 
-  const wantsContextAction = actions.includes('context-action');
+  const holds = actions.includes('context-action') && player.hitstunTicks === 0;
 
   for (let i = 0; i < chests.length; i += 1) {
     const chest = chests[i];
 
     if (chest.state === 'closed') {
-      if (wantsContextAction && isNearChest(player, chest)) {
+      if (holds && isNearChest(player, chest)) {
         chest.state = 'opening';
         chest.openProgressTicks = 1;
         player.vx = 0;
       }
+    } else if (chest.state === 'opening' && !holds) {
+      chest.state = 'closed';
+      chest.openProgressTicks = 0;
     } else if (chest.state === 'opening') {
       player.vx = 0;
       if (chest.openProgressTicks < CONFIG.economy.chests.openDurationTicks) {

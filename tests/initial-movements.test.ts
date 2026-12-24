@@ -241,6 +241,55 @@ describe('pressed just before touching the deck', () => {
   });
 });
 
+describe('chests open with R2 held', () => {
+  const TICKS = CONFIG.economy.chests.openDurationTicks;
+  function atChest() {
+    const { world, kratos } = open('chest');
+    const chest = world.peekChests()[0];
+    Object.assign(kratos, { x: chest.x, y: chest.y });
+    world.step([]);
+    return { world, kratos, chest: () => world.peekChests()[0] };
+  }
+
+  it('takes about the two seconds of the original (1.95 to 2.25 s)', () => {
+    assert.ok(TICKS >= 117 && TICKS <= 135, `${TICKS}`);
+  });
+
+  it('opens while the button is down', () => {
+    const { world, chest } = atChest();
+    step(world, TICKS - 1, 'context-action');
+    assert.equal(chest().state, 'opening');
+    step(world, 3, 'context-action');
+    assert.equal(chest().state, 'open');
+  });
+
+  it('a tap opens nothing and gives Kratos back at once', () => {
+    const { world, kratos, chest } = atChest();
+    step(world, 5, 'context-action');
+    world.step([]);
+    assert.equal(chest().state, 'closed');
+    assert.equal(chest().openProgressTicks, 0);
+    step(world, 10, 'move-right');
+    assert.ok(kratos.vx > 0);
+  });
+
+  it('starts over after letting go', () => {
+    const { world, chest } = atChest();
+    step(world, TICKS - 5, 'context-action');
+    world.step([]);
+    step(world, TICKS - 5, 'context-action');
+    assert.equal(chest().state, 'opening');
+  });
+
+  it('a hit makes him let go', () => {
+    const { world, kratos, chest } = atChest();
+    step(world, 20, 'context-action');
+    kratos.hitstunTicks = 10;
+    world.step(['context-action']);
+    assert.equal(chest().state, 'closed');
+  });
+});
+
 describe('the measures of the original', () => {
   /** Height in px of his running and fighting poses, the yardstick against the video. */
   const RUNNING = 41;

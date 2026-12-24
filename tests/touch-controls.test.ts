@@ -64,6 +64,20 @@ it('puts the counter on R1 and the interaction on R2', () => {
   });
 });
 
+it('opens a chest with the finger kept on R2', () => {
+  withTouchPage((buttons) => {
+    const world = new World();
+    world.loadScenario('chest');
+    world.peekEntity('player')!.x = world.peekChests()[0].x;
+    const button = named(buttons, 'context-action');
+    button.listeners.pointerdown(press);
+    for (let tick = 0; tick < 123; tick += 1) world.step([...touchActions()]);
+    button.listeners.pointerup({});
+    consumeTouchTaps();
+    assert.equal(world.peekChests()[0].state, 'open');
+  });
+});
+
 it('has a pause button of its own, away from the combat buttons', () => {
   withTouchPage((buttons, groups) => {
     const group = groups.find(candidate => candidate.children.includes(named(buttons, 'pause')))!;
