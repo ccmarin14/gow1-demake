@@ -207,39 +207,21 @@ describe('combat grab with Circle / L key (BL-06, D-42)', () => {
   });
 
   it('cannot initiate grab while rolling, guarding, striking, or in hitstun', () => {
-    const world = createWorld();
-    const p = getPlayer(world);
-    const e = getEnemy(world);
-    p.x = 300;
-    p.facing = 1;
-    e.x = 330;
-
-    // 1. Durante guardia
-    world.step(['guard']);
-    world.step(['guard', 'grab']);
-    assert.equal(p.grabPhase, 'none');
-
-    // Liberar guardia
-    stepTicks(world, [], 10);
-
-    // 2. Durante rodada
-    world.step(['dodge']);
-    world.step(['grab']);
-    assert.equal(p.grabPhase, 'none');
-
-    // Liberar rodada
-    stepTicks(world, [], CONFIG.player.damage.hurtInvulTicks);
-
-    // 3. Durante golpe con espada (strike)
-    world.step(['light-attack']);
-    world.step(['grab']);
-    assert.equal(p.grabPhase, 'none');
-
-    // 4. En hitstun
-    stepTicks(world, [], 40);
-    p.hitstunTicks = 10;
-    world.step(['grab']);
-    assert.equal(p.grabPhase, 'none');
+    // One world for each: a circle pressed too early is remembered and comes out later (tests/lost-presses.test.ts).
+    const pressed = (before: (world: World, p: EntityState) => void, held: GameAction[] = []): string => {
+      const world = createWorld();
+      const p = getPlayer(world);
+      p.x = 300;
+      p.facing = 1;
+      getEnemy(world).x = 330;
+      before(world, p);
+      world.step([...held, 'grab']);
+      return p.grabPhase;
+    };
+    assert.equal(pressed((world) => world.step(['guard']), ['guard']), 'none', 'guard');
+    assert.equal(pressed((world) => world.step(['dodge'])), 'none', 'roll');
+    assert.equal(pressed((world) => world.step(['light-attack'])), 'none', 'blow');
+    assert.equal(pressed((_, p) => { p.hitstunTicks = 10; }), 'none', 'hitstun');
   });
 
   it('ground grab option □ (light-attack): throws victim as projectile and bowls over another enemy in path', () => {

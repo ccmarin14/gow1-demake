@@ -460,6 +460,8 @@ export const CONFIG = {
       jumpQueueTicks: 10,
       /** Ticks a roll or magic pressed during a strike that cannot be cut yet is remembered. */
       escapeQueueTicks: 10,
+      /** Ticks a blow pressed as another one ends, before landing, in a roll or with the guard up waits for Kratos to be free. */
+      attackQueueTicks: 12,
       hoverStrikes: ['air1', 'air2', 'air3', 'airTriangle'] as const,
       hoverVyMin: -140,
       hoverVyMax: 40,

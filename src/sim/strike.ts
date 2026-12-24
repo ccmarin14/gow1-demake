@@ -2044,6 +2044,21 @@ export function queueChain(state: StrikeState, direction: HeldDirection = 0, but
   return state.queued;
 }
 
+/** Whether an air blow has come back to the deck: not the crouch Ascension leaps from, nor the Harpoon thrown standing. */
+export function strikeLanded(state: StrikeState, player: EntityState): boolean {
+  const def = STRIKES[state.id];
+  if (!def.air || !player.grounded || def.grabsAirborne) return false;
+  const now = def.phases.indexOf(strikePhaseAt(def, state.tick).phase);
+  return !def.phases.some((phase, i) => i > now && phase.leapVy !== undefined);
+}
+
+/** Whether the strike can take `button` into its combo (a finisher takes none). */
+export function strikeTakes(state: StrikeState, button: 'light' | 'heavy'): boolean {
+  const def = STRIKES[state.id];
+  const closes = strikeChainTicks(def)?.closes;
+  return Boolean(button === 'heavy' ? def.chain?.heavy : def.chain?.into) && (closes === undefined || state.tick < closes);
+}
+
 /**
  * Starts the queued next strike if its window is open on the strike's
  * current tick: from the body's current place, remembering where the

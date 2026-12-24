@@ -22,7 +22,7 @@ import { bufferMagicExit, canStartMagic, isCastingMagic, leaveMagic, ownsMagic, 
 import { bufferGrabExit, bufferGrabInput, isGrabbing, isLastStab, leaveGrab, releaseVictims, startGrab, stepGrab, tossSide } from './grab';
 import { tossCircle } from './tossSpin';
 import { damageEnemy } from './damage';
-import { STRIKES, branchStrike, carryIntoAscension, strikeHeightAt, chainStrike, holdForNextBlow, stepGroundFires, strikeChainTicks, strikeGravityAt, queueChain, startStrike, stepStrike, strikeCancellable, strikeEvadable, strikeLength, strikePhaseAt, type HeldDirection, type StrikeImpactNotice, type StrikeState } from './strike';
+import { STRIKES, branchStrike, carryIntoAscension, strikeHeightAt, chainStrike, holdForNextBlow, stepGroundFires, strikeChainTicks, strikeGravityAt, queueChain, startStrike, stepStrike, strikeCancellable, strikeEvadable, strikeLanded, strikeLength, strikePhaseAt, strikeTakes, type HeldDirection, type StrikeImpactNotice, type StrikeState } from './strike';
 import { buildLevel1Map, computeCameraScrollX, getSegmentAtX, type LevelMapData } from './map';
 
 const TICK_DT = 1 / CONFIG.sim.tickRate;
@@ -82,6 +82,8 @@ export class World {
   /** A ground attack pressed during a roll waits until the roll releases control. */
   private rollAttackBuffer: { button: 'light' | 'heavy'; ticks: number } | null = null;
   private landingAttackBuffer: { button: 'light' | 'heavy'; ticks: number } | null = null;
+  /** A blow pressed while nothing could take it (see `rememberBlow`): it comes out as soon as Kratos is free. */
+  private queuedBlow: { button: 'light' | 'heavy' | 'grab'; ticks: number } | null = null;
   /** Kratos' strike in progress (`null` when not striking). */
   private strike: StrikeState | null = null;
   /** Left/right held on this tick and for how many ticks in a row (a combo turns only on a steady hold). */
@@ -400,6 +402,7 @@ export class World {
     this.comboGrace = null;
     this.rollAttackBuffer = null;
     this.landingAttackBuffer = null;
+    this.queuedBlow = null;
     this.jumpQueuedTicks = 0;
     this.escapeQueued = null;
     this.grabQueuedTicks = 0;
@@ -666,6 +669,27 @@ export class World {
     return groundY === Infinity ? Infinity : groundY - player.y;
   }
 
+  /**
+   * A blow pressed when neither Kratos nor the strike in progress can take it: at the end of a finisher, in the air
+   * before landing, with the guard up, or circle in a roll. The last button pressed is the one that counts.
+   */
+  private rememberBlow(player: EntityState, light: boolean, heavy: boolean, grab: boolean, escapes: boolean): void {
+    const { strike } = this;
+    if (escapes || player.isDead) this.queuedBlow = null;
+    if ((light || heavy) && strike) this.grabQueuedTicks = 0;
+    if (!light && !heavy && !grab) return;
+    this.queuedBlow = null;
+    const guarding = isGuarding(player);
+    const button = grab ? 'grab' : heavy ? 'heavy' : 'light';
+    const waits = button === 'grab' ? guarding || isRolling(player) : guarding || (strike !== null && !strikeTakes(strike, button));
+    if (waits) this.queuedBlow = { button, ticks: CONFIG.combat.feel.attackQueueTicks };
+    if (button === 'grab' && isRolling(player)) this.rollAttackBuffer = null;
+  }
+
+  private tooLowForAirHeavy(player: EntityState): boolean {
+    return player.vy >= 0 && this.altitudeAboveGround(player) < CONFIG.combat.feel.minAirHeavyAltitudePx;
+  }
+
   /** Fastest rise left to Kratos as the air triangle starts: none, or what takes him to its lowest height. */
   private airHeavyVyMin(player: EntityState): number {
     const { minAirHeavyAltitudePx, airHeavyHangGravity } = CONFIG.combat.feel;
@@ -914,6 +938,8 @@ export class World {
       this.escapeQueued = { action: dodgePressed ?? 'magic', ticks: CONFIG.combat.feel.escapeQueueTicks };
     }
 
+    if (caster) this.rememberBlow(caster, lightAttackEdge, heavyAttackPress, grabEdge, jumpEdge || dodgeEdge || magicEdge);
+
     // A strike that connects freezes the whole world for a few ticks; a press
     // made meanwhile still queues the next strike of the combo.
     if (this.hitstopTicks > 0) {
@@ -1028,7 +1054,7 @@ export class World {
           }
         }
         // Landing from an air strike: if Kratos is on the ground, pressing an attack or having a buffered landing attack cuts recovery to start a ground attack.
-        if (this.strike && STRIKES[this.strike.id].air && player.grounded && (lightAttackEdge || heavyAttackPress || this.landingAttackBuffer)) {
+        if (this.strike && strikeLanded(this.strike, player) && (lightAttackEdge || heavyAttackPress || this.landingAttackBuffer || this.queuedBlow)) {
           this.strike = null;
         }
         // Defence always wins over a basic blow: a roll, a jump, a guard or magic cuts it on the spot.
@@ -1056,6 +1082,24 @@ export class World {
         const jumpNow = jumpEdge || (this.jumpQueuedTicks > 0 && this.strike === null);
         if (this.strike === null) {
           this.jumpQueuedTicks = jumpNow ? 0 : Math.max(0, this.jumpQueuedTicks - 1);
+        }
+        // The blow that was waiting comes out now that Kratos is free, as if it had just been pressed.
+        if (this.queuedBlow && inHitstun) this.queuedBlow = null;
+        if (this.queuedBlow && this.strike === null && !isRolling(player) && !wantsGuard && player.grounded) {
+          const { button } = this.queuedBlow;
+          this.queuedBlow = null;
+          player.guardPhase = 'none';
+          player.guardTicks = 0;
+          lightAttackEdge = button === 'light';
+          heavyAttackPress = button === 'heavy';
+          grabEdge = button === 'grab';
+        } else if (this.queuedBlow && this.queuedBlow.button !== 'grab' && this.strike && strikeTakes(this.strike, this.queuedBlow.button)) {
+          // Pressed in the launcher, it is Ascension's to take: the first blow of the air combo.
+          queueChain(this.strike, 0, this.queuedBlow.button);
+          this.queuedBlow = null;
+        } else if (this.queuedBlow && !isRolling(player)) {
+          this.queuedBlow.ticks -= 1;
+          if (this.queuedBlow.ticks <= 0) this.queuedBlow = null;
         }
         let striking = this.strike !== null;
 
@@ -1085,8 +1129,8 @@ export class World {
             (t.x - player.x) * player.facing >= -12 &&
             (t.x - player.x) * player.facing <= 110,
         );
-        // Pulsar ○ desde el tajo de un golpe terrestre (tick >= 5) recuerda el agarre para encadenarlo al abrir la ventana
-        if (grabEdge && this.strike && !STRIKES[this.strike.id].air && this.strike.id !== 'launcher' && this.strike.tick >= 5 && !hasJuggledAhead) {
+        // Pulsar ○ durante un golpe terrestre recuerda el agarre para encadenarlo al abrir la ventana
+        if (grabEdge && this.strike && !STRIKES[this.strike.id].air && this.strike.id !== 'launcher' && !hasJuggledAhead) {
           this.grabQueuedTicks = 16;
         }
         const strikeChainWindow = this.strike ? strikeChainTicks(STRIKES[this.strike.id]) : null;
@@ -1193,7 +1237,8 @@ export class World {
             delete state.queuedDirection;
             queueChain(state, steadyDirection, grabAllowedForHarpoon ? 'grab' : heavyAttackPress ? 'heavy' : 'light');
             const next = chainStrike(state, player, steadyDirection);
-            if (next) {
+            // (too low for the air triangle, it waits for the deck below like any other)
+            if (next && !(next.id === 'airTriangle' && this.tooLowForAirHeavy(player))) {
               holdForNextBlow(state, next, this.targets);
               this.strike = next;
               startedNow = true;
@@ -1227,7 +1272,7 @@ export class World {
           if (grabAllowedForHarpoon) {
             this.strike = startStrike(player, 'harpoon');
             startedNow = true;
-          } else if (heavyAttackPress && player.vy >= 0 && this.altitudeAboveGround(player) < CONFIG.combat.feel.minAirHeavyAltitudePx) {
+          } else if (heavyAttackPress && this.tooLowForAirHeavy(player)) {
             this.landingAttackBuffer = {
               button: 'heavy',
               ticks: CONFIG.combat.feel.landingAttackBufferTicks,
@@ -1262,7 +1307,7 @@ export class World {
             }
             const next = chainStrike(this.strike, player, steadyDirection);
             if (next) {
-              if (next.id === 'airTriangle' && player.vy >= 0 && this.altitudeAboveGround(player) < CONFIG.combat.feel.minAirHeavyAltitudePx) {
+              if (next.id === 'airTriangle' && this.tooLowForAirHeavy(player)) {
                 this.landingAttackBuffer = {
                   button: 'heavy',
                   ticks: CONFIG.combat.feel.landingAttackBufferTicks,
@@ -1302,7 +1347,8 @@ export class World {
           this.comboGrace.ticks -= 1;
           if (nowStriking || this.comboGrace.ticks <= 0) this.comboGrace = null;
         }
-        if (this.landingAttackBuffer && !bufferedNow) {
+        // (a triangle pressed too low for the air one waits as long as the fall takes)
+        if (this.landingAttackBuffer && !bufferedNow && player.grounded) {
           this.landingAttackBuffer.ticks -= 1;
           if (this.landingAttackBuffer.ticks <= 0) this.landingAttackBuffer = null;
         }
