@@ -214,6 +214,7 @@ Lista viva; el estado lo pone el usuario después de jugar. `—` = sin revisar;
 - **2026-12-23 · primer bloque de hordas (BL-60, unidad 2, D-63):** `level1` empieza con dos oleadas, cinco legionarios y el sello del león en la salida, que se rompe al vencer; después la cubierta queda abierta y vacía hasta el segundo bloque. La cámara se fija y se suelta sin saltos. El legionario suelto de antes está en el escenario `deck`, que usan las pruebas de golpes.
 - **2026-12-23 · reinicio por bloque (BL-60, unidad 3):** morir o volver al punto de control reinicia el bloque con sus enemigos nuevos y conserva los orbes rojos. Al volver a un punto de control ya no quedan un soldado agarrado congelado, una rodada a medias ni flechas en vuelo, y mantener `R` no reinicia además todo el nivel.
 - **2026-12-24 · segundo bloque de hordas (BL-60, unidad 4):** siete legionarios en dos oleadas, entre dos sellos. Dentro de un bloque cerrado los enemigos ven a Kratos en todo el bloque.
+- **2026-12-24 · golpes contra el sello (BL-60, unidad 5):** hojas, cuerpos lanzados y flechas lo hacen reaccionar una vez, a la altura del contacto, y nada lo atraviesa. Un soldado que se estrella contra él pierde 10 de vida. Las flechas llegan hasta el borde del nivel.
 
 - **2026-11-27 · multitoque:** el usuario revisará más adelante las pulsaciones simultáneas en celular; ejemplos y estado registrados en BL-17.
 

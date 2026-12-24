@@ -192,6 +192,8 @@ export function stepArrows(
   player: EntityState | undefined,
   targets: readonly EntityState[],
   dt: number,
+  /** Width of the place, where an arrow that hits nobody goes on for 20 px more. */
+  width: number = CONFIG.internal.width,
 ): void {
   for (let i = 0; i < arrows.length; i += 1) {
     const arrow = arrows[i];
@@ -207,8 +209,8 @@ export function stepArrows(
       continue;
     }
 
-    // Límites de pantalla
-    if (arrow.x < -20 || arrow.x > 500) {
+    // Límites del escenario
+    if (arrow.x < -20 || arrow.x > width + 20) {
       arrow.active = false;
       continue;
     }

@@ -135,10 +135,13 @@ export class ArenaManager {
     return this.seals[side] ?? null;
   }
 
-  /** Something lands on the seal of that side at world height `y`. */
-  strikeSeal(side: ArenaSide, y: number): void {
+  /** Something lands on the seal of that side at world height `y`; `false` when there is no awake seal to answer. */
+  strikeSeal(side: ArenaSide, y: number): boolean {
     const seal = this.seals[side];
-    if (seal) this.seals[side] = strikeSeal(seal, y);
+    const struck = seal && strikeSeal(seal, y);
+    if (!struck || struck === seal) return false;
+    this.seals[side] = struck;
+    return true;
   }
 
   getState(): ArenaState {

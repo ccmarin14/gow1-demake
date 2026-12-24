@@ -242,6 +242,14 @@ export interface EntityState {
   phoenixUpgrades: number;
 }
 
+/** Something of the fight has landed on the closed seal of that side, at (x, y): the view adds sparks, a shake and a sound. */
+export interface SealStrikeNotice {
+  side: 'left' | 'right';
+  kind: 'blade' | 'body' | 'arrow';
+  x: number;
+  y: number;
+}
+
 export interface ArrowState {
   id: string;
   x: number;

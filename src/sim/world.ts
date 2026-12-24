@@ -3,7 +3,7 @@ import { checksumOf } from './checksum';
 import { stepHorizontal } from './movement';
 import type { HordeBlock, Platform } from './scenarios';
 import { cloneCheckpoints, cloneChests, cloneEntities, DEFAULT_SCENARIO, getScenario, archerAt, legionnaireAt } from './scenarios';
-import type { CheckpointState, ChestState, CombatStats, EntityState, GameAction, GroundFireState, GameFlowState, OrbState, ArrowState, SavedPlayerData, WaveState, ArenaState, SimulationSnapshot } from './types';
+import type { CheckpointState, ChestState, CombatStats, EntityState, GameAction, GroundFireState, GameFlowState, OrbState, SealStrikeNotice, ArrowState, SavedPlayerData, WaveState, ArenaState, SimulationSnapshot } from './types';
 import { PLAYER_ID, sortActions } from './types';
 import { stepVertical, type VerticalParams } from './vertical';
 import { burstOrbs, collectAllOrbs, stepOrbs, type OrbCounts } from './orbs';
@@ -11,7 +11,7 @@ import { stepArcher, stepArrows } from './archer';
 import { stepChests, collectGorgonEye, collectPhoenixFeather } from './chests';
 import { capturePlayerData, respawnAtCheckpoint, stepCheckpoints } from './checkpoint';
 import { WaveManager } from './waves';
-import { ArenaManager } from './arena';
+import { ArenaManager, type ArenaSide } from './arena';
 import { blockBySeal, type SealState } from './seal';
 import { isRolling, startRoll, stepRoll } from './roll';
 import { isGuarding, startGuard, stepGuard } from './guard';
@@ -21,7 +21,7 @@ import { bufferMagicExit, canStartMagic, isCastingMagic, leaveMagic, stepMagic }
 import { bufferGrabExit, bufferGrabInput, isGrabbing, isLastStab, leaveGrab, releaseVictims, startGrab, stepGrab, tossSide } from './grab';
 import { tossCircle } from './tossSpin';
 import { damageEnemy } from './damage';
-import { STRIKES, branchStrike, chainStrike, holdForNextBlow, stepGroundFires, strikeChainTicks, strikeGravityAt, queueChain, startStrike, stepStrike, strikeCancellable, strikeEvadable, strikeLength, strikePhaseAt, type HeldDirection, type StrikeImpactNotice, type StrikeState } from './strike';
+import { STRIKES, branchStrike, strikeHeightAt, chainStrike, holdForNextBlow, stepGroundFires, strikeChainTicks, strikeGravityAt, queueChain, startStrike, stepStrike, strikeCancellable, strikeEvadable, strikeLength, strikePhaseAt, type HeldDirection, type StrikeImpactNotice, type StrikeState } from './strike';
 import { buildLevel1Map, computeCameraScrollX, getSegmentAtX, type LevelMapData } from './map';
 
 const TICK_DT = 1 / CONFIG.sim.tickRate;
@@ -41,6 +41,12 @@ const VERTICAL_PARAMS: VerticalParams = {
   groundY: CONFIG.map.level1.groundY,
   topY: CONFIG.player.vertical.topY,
 };
+
+/** Speed (px/s) from which a body in the air is a projectile, not somebody who falls. */
+const THROWN_SPEED = 180;
+
+/** Closest (px) the centre of an enemy gets to a limit on the ship. */
+const BLOCK_BODY_MARGIN = 16;
 
 export function orbMultiplierForImpactCount(impactCount: number): number {
   const { thresholds, multipliers } = CONFIG.combat.impactChain;
@@ -87,6 +93,8 @@ export class World {
   private impactResetTicks = 0;
   private playerLastHp = 100;
   private strikeHitNotice: { x: number; y: number; power: number; kind: 'light' | 'heavy' | 'air' } | null = null;
+  /** What has landed on the seals of the fight since the view last asked. */
+  private sealStrikes: SealStrikeNotice[] = [];
   /** A jump pressed during a ground strike, remembered for a few ticks (it fires once the strike ends). */
   private jumpQueuedTicks = 0;
   /** A roll or magic pressed while the world is frozen or a finisher commits, remembered for a few ticks. */
@@ -427,6 +435,7 @@ export class World {
     this.directionTicks = 0;
     this.hitstopTicks = 0;
     this.strikeHitNotice = null;
+    this.sealStrikes = [];
     this.impactCount = 0;
     this.impactResetTicks = 0;
     this.jumpQueuedTicks = 0;
@@ -483,6 +492,49 @@ export class World {
     }
   }
 
+  /** Something of the fight lands on the seal of that side; `false` when it has none awake. */
+  private hitSeal(side: ArenaSide, kind: SealStrikeNotice['kind'], y: number): boolean {
+    const arena = this.arenaManager;
+    if (!arena?.isActive() || !arena.strikeSeal(side, y)) return false;
+    this.sealStrikes.push({ side, kind, x: side === 'left' ? arena.getMinX() : arena.getMaxX(), y });
+    return true;
+  }
+
+  /** The blades strike a seal once per attack, however long they stay on it. */
+  private strikeSeals(strike: StrikeState, player: EntityState): void {
+    if (!this.arenaManager?.isActive()) return;
+    for (const side of ['left', 'right'] as const) {
+      const key = `seal:${side}`;
+      if (strike.hits.includes(key)) continue;
+      const y = strikeHeightAt(strike, player, side === 'left' ? this.arenaManager.getMinX() : this.arenaManager.getMaxX());
+      if (y !== null && this.hitSeal(side, 'blade', y)) strike.hits.push(key);
+    }
+  }
+
+  /**
+   * `body` has been stopped at the limit of that side with `vx` of speed. One that was flying from a throw crashes into
+   * the seal: it strikes it, hurts him, and he falls at its foot.
+   */
+  private crashIntoSeal(side: ArenaSide, body: EntityState, vx: number): void {
+    const flying = body.aiState === 'juggle' || (body.thrownDead === true && !body.grounded);
+    if (!flying || Math.abs(vx) < THROWN_SPEED) return;
+    if (!this.hitSeal(side, 'body', body.y - CONFIG.combat.target.halfHeight) || body.isDead) return;
+    // killed here, he goes on falling like one the throw killed
+    body.thrownDead = damageEnemy(body, CONFIG.player.grab.sealCrashDamage, CONFIG.enemy.legionnaire.knockdownTicks);
+  }
+
+  /** With his back to a seal there is no room for the soldier at arm's length: Kratos steps back until there is. */
+  private makeRoomAtSeal(player: EntityState): void {
+    const arena = this.arenaManager;
+    const victim = this.targets.find((t) => t.id === player.grabTargetId);
+    if (!arena?.isActive() || victim?.aiState !== 'grabbed') return;
+    const right = victim.x > player.x;
+    if (!arena.getSeal(right ? 'right' : 'left')) return;
+    const limit = right ? arena.getMaxX() - BLOCK_BODY_MARGIN : arena.getMinX() + BLOCK_BODY_MARGIN;
+    const over = right ? victim.x - limit : limit - victim.x;
+    if (over > 0) player.x -= (right ? 1 : -1) * Math.min(over, CONFIG.player.grab.lungeStepPx);
+  }
+
   /** Outside a fight, the seals that still stand keep a body from going through. */
   private holdAtSeals(body: EntityState, fromX: number, halfWidth: number): void {
     if (this.arenaManager?.isActive()) return;
@@ -523,6 +575,11 @@ export class World {
     const notice = this.strikeHitNotice;
     this.strikeHitNotice = null;
     return notice;
+  }
+
+  /** Every blow a closed seal has taken, once each. */
+  consumeSealStrikes(): SealStrikeNotice[] {
+    return this.sealStrikes.splice(0);
   }
 
   consumeHydraDefeatNotice(): boolean {
@@ -1004,6 +1061,7 @@ export class World {
           }
           const victim = this.targets.find((t) => t.id === player.grabTargetId);
           const { redOrbs } = stepGrab(player, this.targets, followUpEdges, undefined, steadyDirection);
+          this.makeRoomAtSeal(player);
           if (victim && redOrbs > 0) this.spawnOrbs(victim.x, victim.y - (victim.heldLying ? 8 : 18), redOrbs, 0, 0, 1);
           // Only the freeze is simulation: the shake, blood, sparks and sound of each circle blow are fired once by the
           // scene on the tick of the contact, from the same scale (`CONFIG.player.grab.shake`). These blows used to
@@ -1327,7 +1385,10 @@ export class World {
           if (result.done) {
             this.comboGrace = STRIKES[this.strike.id].chain ? { state: { ...this.strike }, ticks: CONFIG.combat.feel.comboGraceTicks } : null;
             this.strike = null;
-          } else if (result.hits.length > 0) {
+          } else {
+            this.strikeSeals(this.strike, player);
+          }
+          if (this.strike && result.hits.length > 0) {
             const def = STRIKES[this.strike.id];
             this.registerImpacts(result.hits.length);
             // A heavy blow holds the world a little longer and throws the target back.
@@ -1380,7 +1441,7 @@ export class World {
       const gravity = CONFIG.player.vertical.gravity;
       const maxFallSpeed = CONFIG.player.vertical.maxFallSpeed;
       const friction = CONFIG.combat.target.groundFriction;
-      const targetMargin = this.mapData ? 16 : CONFIG.combat.target.halfWidth;
+      const targetMargin = this.mapData ? BLOCK_BODY_MARGIN : CONFIG.combat.target.halfWidth;
       const minX = (this.arenaManager && this.arenaManager.isActive())
         ? this.arenaManager.getMinX() + targetMargin
         : (this.mapData ? 16 : CONFIG.combat.target.minX);
@@ -1456,7 +1517,7 @@ export class World {
           }
           // Si el enemigo fue lanzado como proyectil humano (□ en agarre), derriba a otros enemigos en su trayectoria
           const thrownBody = target.thrownDead === true && !target.grounded;
-          if ((target.aiState === 'juggle' || thrownBody) && Math.abs(target.vx) >= 180) {
+          if ((target.aiState === 'juggle' || thrownBody) && Math.abs(target.vx) >= THROWN_SPEED) {
             for (let j = 0; j < this.targets.length; j += 1) {
               const other = this.targets[j];
               if (!canBeBowledOver(other, target)) continue;
@@ -1481,11 +1542,15 @@ export class World {
           }
           this.holdAtSeals(target, fromX, targetMargin);
           if (target.x < minX) {
+            const { vx } = target;
             target.x = minX;
             target.vx = 0;
+            this.crashIntoSeal('left', target, vx);
           } else if (target.x > maxX) {
+            const { vx } = target;
             target.x = maxX;
             target.vx = 0;
+            this.crashIntoSeal('right', target, vx);
           }
 
           if (!target.grounded) {
@@ -1567,7 +1632,7 @@ export class World {
       }
     }
 
-    stepArrows(this.arrows, player, this.targets, TICK_DT);
+    stepArrows(this.arrows, player, this.targets, TICK_DT, this.mapData?.width);
     if (this.arenaManager && this.arenaManager.isActive()) {
       const minX = this.arenaManager.getMinX();
       const maxX = this.arenaManager.getMaxX();
@@ -1575,6 +1640,8 @@ export class World {
         const arrow = this.arrows[i];
         if (arrow.active && (arrow.x <= minX || arrow.x >= maxX)) {
           arrow.active = false;
+          const side = arrow.x <= minX ? 'left' : 'right';
+          if (this.hitSeal(side, 'arrow', arrow.y)) arrow.x = side === 'left' ? minX : maxX;
         }
       }
     }

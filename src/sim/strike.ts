@@ -2212,6 +2212,25 @@ export function strikeBranchTick(def: StrikeDef): number {
   return end.start + end.ticks - 1;
 }
 
+/** The stretches the blades sweep on this tick when they can hit, in world pixels. */
+function worldHitSegments(state: Readonly<StrikeState>, player: Readonly<EntityState>): { a: Vec2; b: Vec2; window: number }[] {
+  const toWorld = (p: Vec2): Vec2 => [state.originX + state.facing * p[0], player.y + p[1]];
+  return strikeHitSegmentsWithWindow(STRIKES[state.id], state.tick).map(({ segment: [a, b], window }) => ({
+    a: toWorld(a),
+    b: toWorld(b),
+    window,
+  }));
+}
+
+/** Height at which a blade that can hit on this tick goes over the vertical line at `x`, or `null` when none does. */
+export function strikeHeightAt(state: Readonly<StrikeState>, player: Readonly<EntityState>, x: number): number | null {
+  for (const { a, b } of worldHitSegments(state, player)) {
+    if ((a[0] - x) * (b[0] - x) > 0) continue;
+    return a[0] === b[0] ? b[1] : a[1] + ((b[1] - a[1]) * (x - a[0])) / (b[0] - a[0]);
+  }
+  return null;
+}
+
 /**
  * Advances a strike one tick: steps the body forward (clamped to
  * `minX`..`maxX`) and hits every target the blade's swept segment touches,
@@ -2249,12 +2268,7 @@ export function stepStrike(
   player.x = Math.max(minX, Math.min(maxX, player.x + state.facing * step));
   state.originX = player.x - state.facing * strikeAdvanceAt(def, state.tick);
 
-  const toWorld = (p: Vec2): Vec2 => [state.originX + state.facing * p[0], player.y + p[1]];
-  const segments = strikeHitSegmentsWithWindow(def, state.tick).map(({ segment: [a, b], window }) => ({
-    a: toWorld(a),
-    b: toWorld(b),
-    window,
-  }));
+  const segments = worldHitSegments(state, player);
   for (const target of targets) {
     if (target.isDead || target.aiState === 'death' || target.aiState === 'hydra_defeat') {
       continue;

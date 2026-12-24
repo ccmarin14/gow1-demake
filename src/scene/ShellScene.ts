@@ -987,6 +987,16 @@ export class ShellScene extends Phaser.Scene {
     const seals = world.peekSeals();
     this.sealLayer.update(seals, world.frame);
     this.sealLayer.prepare(seals);
+    for (const { kind, x, y } of world.consumeSealStrikes()) {
+      const body = kind === 'body';
+      this.vfxLayer?.emitCombatSparks(x, y, body ? 16 : 8, true);
+      if (body) {
+        this.shakeCamera(140, 0.006);
+        this.soundManager?.playSlamImpact();
+      } else {
+        this.soundManager?.playGuardClash();
+      }
+    }
   }
 
   /** The barriers of an arena without seals (the `arena` scenario). */

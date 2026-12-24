@@ -245,6 +245,8 @@ grab: {
   collateralDamage: 20,
   /** Horizontal projectile speed of a thrown victim (px/s): he lands ~150 px away (~22 ticks of flight), the range where the other undead stand. */
   throwVx: 480,
+  /** Life a soldier in flight loses when he crashes into a closed seal. */
+  sealCrashDamage: 10,
   /** Slight upward arc impulse of a thrown victim (px/s). */
   throwVy: -125,
   /** Direct damage dealt to the victim on brutal snap/break (△ / I). */
