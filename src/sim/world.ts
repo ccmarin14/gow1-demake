@@ -77,6 +77,8 @@ export class World {
   private counterHeld = false;
   /** R1 pressed while a blow froze the world: it comes out as it thaws. */
   private counterQueued = false;
+  /** Ticks left to an R1 pressed in the air to find the deck. */
+  private counterQueuedTicks = 0;
   private dodgeHeld = new Set<GameAction>();
   private magicHeld = false;
   private grabHeld = false;
@@ -711,6 +713,27 @@ export class World {
     if (button === 'grab' && isRolling(player)) this.rollAttackBuffer = null;
   }
 
+  /** The last button pressed in a roll is the one that comes out of it. */
+  private forgetInRoll(blow: boolean, jump: boolean, roll: boolean, counter: boolean): void {
+    if (!blow && !jump && !roll && !counter) return;
+    if (!blow) this.rollAttackBuffer = this.queuedBlow = null;
+    if (!jump) this.jumpQueuedTicks = 0;
+    if (!roll) this.escapeQueued = null;
+    if (!counter) this.counterQueued = false;
+  }
+
+  /** Whether R1 is his to answer on this tick: in a roll it waits for its end, and in the air for a deck close by. */
+  private takeCounter(player: EntityState | undefined): boolean {
+    if (!this.counterQueued) return false;
+    if (player && isRolling(player)) return false;
+    if (player && !player.grounded && this.counterQueuedTicks > 0) {
+      this.counterQueuedTicks -= 1;
+      return false;
+    }
+    this.counterQueued = false;
+    return true;
+  }
+
   private tooLowForAirHeavy(player: EntityState): boolean {
     return player.vy >= 0 && this.altitudeAboveGround(player) < CONFIG.combat.feel.minAirHeavyAltitudePx;
   }
@@ -930,7 +953,11 @@ export class World {
 
     const wantsGuard = this.input.includes('guard');
     const wantsCounter = this.input.includes('counter');
-    if (wantsCounter && !this.counterHeld) this.counterQueued = true;
+    const counterPressed = wantsCounter && !this.counterHeld;
+    if (counterPressed) {
+      this.counterQueued = true;
+      this.counterQueuedTicks = CONFIG.combat.feel.landingAttackBufferTicks;
+    }
     this.counterHeld = wantsCounter;
     const wantsGrab = this.input.includes('grab');
     let grabEdge = wantsGrab && !this.grabHeld;
@@ -984,8 +1011,11 @@ export class World {
       pressedNow.pop();
     }
 
-    // A roll or magic pressed during a strike waits until the strike lets it out; a roll pressed in the air, for the deck.
-    if ((this.strike && (dodgePressed || magicEdge)) || (dodgePressed && caster && !caster.grounded)) {
+    if (caster && isRolling(caster)) this.forgetInRoll(lightAttackEdge || heavyAttackPress || grabEdge, jumpEdge, dodgeEdge, counterPressed);
+
+    // A roll or magic pressed during a strike waits until the strike lets it out; a roll pressed in the air, for the deck;
+    // in another roll, for its end.
+    if ((this.strike && (dodgePressed || magicEdge)) || (dodgePressed && caster && (!caster.grounded || isRolling(caster)))) {
       this.escapeQueued = { action: dodgePressed ?? 'magic', ticks: CONFIG.combat.feel.escapeQueueTicks };
     }
 
@@ -1033,10 +1063,9 @@ export class World {
       return;
     }
 
-    const counterEdge = this.counterQueued;
-    this.counterQueued = false;
     const newFires: GroundFireState[] = [];
     const player = this.entities.find((entity) => entity.id === PLAYER_ID);
+    const counterEdge = this.takeCounter(player);
     const playerFromX = player?.x ?? 0;
     if (player) {
       if (player.hurtInvulTicks > 0) {
@@ -1136,17 +1165,19 @@ export class World {
           dodgeEdge = true;
         }
         if (this.escapeQueued) {
-          this.escapeQueued.ticks -= 1;
-          const waitsForDeck = this.escapeQueued.action !== 'magic' && !player.grounded;
-          if ((this.strike === null && !waitsForDeck) || this.escapeQueued.ticks <= 0) this.escapeQueued = null;
+          const inRoll = isRolling(player);
+          if (!inRoll) this.escapeQueued.ticks -= 1;
+          const waits = this.escapeQueued.action !== 'magic' && (inRoll || !player.grounded);
+          if ((this.strike === null && !waits) || this.escapeQueued.ticks <= 0) this.escapeQueued = null;
         }
-        // A jump pressed during a ground strike waits for it to end instead of being lost.
-        if (this.strike && jumpEdge) {
+        // A jump pressed during a ground strike or a roll waits for it to end instead of being lost.
+        const jumpWaits = isRolling(player);
+        if ((this.strike || jumpWaits) && jumpEdge) {
           this.jumpQueuedTicks = CONFIG.combat.feel.jumpQueueTicks;
         }
-        const jumpNow = jumpEdge || (this.jumpQueuedTicks > 0 && this.strike === null);
+        const jumpNow = !jumpWaits && (jumpEdge || (this.jumpQueuedTicks > 0 && this.strike === null));
         // (in the air it is already spent, so it only waits for a deck he is about to touch)
-        if (this.strike === null || airBlow) {
+        if (!jumpWaits && (this.strike === null || airBlow)) {
           this.jumpQueuedTicks = jumpNow ? 0 : Math.max(0, this.jumpQueuedTicks - 1);
         }
         // The blow that was waiting comes out now that Kratos is free, as if it had just been pressed.
@@ -1195,6 +1226,10 @@ export class World {
             (t.x - player.x) * player.facing >= -12 &&
             (t.x - player.x) * player.facing <= 110,
         );
+        // Circle just before landing grabs on the deck (with an enemy in the air it is the harpoon's).
+        if (grabEdge && !striking && !rolling && !player.grounded && !hasJuggledAhead) {
+          this.queuedBlow = { button: 'grab', ticks: CONFIG.combat.feel.landingAttackBufferTicks };
+        }
         // Pulsar ○ durante un golpe terrestre recuerda el agarre para encadenarlo al abrir la ventana
         if (grabEdge && this.strike && !STRIKES[this.strike.id].air && this.strike.id !== 'launcher' && !hasJuggledAhead) {
           this.grabQueuedTicks = 16;
@@ -1474,6 +1509,8 @@ export class World {
         }
         stepGuard(player, wantsGuard && !nowRolling && !nowCastingMagic && !nowGrabbing && !inHitstun && !isOpeningChest && !nowStriking);
         const nowGuarding = isGuarding(player);
+        // Behind the blades he turns to where the stick is held, to meet the blow; his back stays open.
+        if (nowGuarding && steadyDirection !== 0 && player.counterFrom === undefined && !inHitstun) player.facing = steadyDirection;
 
         // Decelerate knockback during hitstun
         if (inHitstun && player.grounded) {
@@ -1511,8 +1548,12 @@ export class World {
         const playerMaxX = (this.arenaManager && this.arenaManager.isActive())
           ? this.arenaManager.getMaxX() - marginX
           : (this.mapData ? this.mapData.width - marginX : CONFIG.player.maxX);
+        const walks = direction !== 0 ? this.input.includes('walk') : player.walking && player.vx !== 0;
+        if (walks) player.walking = true;
+        else delete player.walking;
         const playerMovementParams = {
           ...CONFIG.player,
+          settleSpeed: player.walking ? CONFIG.player.walkSpeed : undefined,
           minX: playerMinX,
           maxX: playerMaxX,
         };

@@ -6,6 +6,8 @@ export type GameAction =
   | 'move-left'
   | 'move-right'
   | 'move-down'
+  /** The stick only lightly tilted: with a direction, Kratos walks. */
+  | 'walk'
   | 'jump'
   | 'light-attack'
   | 'heavy-attack'
@@ -26,6 +28,7 @@ export const DOMAIN_ACTIONS: readonly GameAction[] = [
   'move-left',
   'move-right',
   'move-down',
+  'walk',
   'jump',
   'light-attack',
   'heavy-attack',
@@ -162,6 +165,8 @@ export interface EntityState {
   parryContacts?: number;
   /** While R1 (the counter) is out: `parryContacts` as it was pressed. Missing the rest of the time. */
   counterFrom?: number;
+  /** Set while he walks (light tilt of the stick): he plays the walk instead of the run. */
+  walking?: true;
   /** Signed guard recoil distance still to travel, in logical pixels. */
   guardRecoilPx?: number;
   /** Successful normal blocks against legionnaires, for presentation. */

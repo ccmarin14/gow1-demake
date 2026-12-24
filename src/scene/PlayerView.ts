@@ -9,6 +9,7 @@ import {
   ROLL_KEYS,
   RUN_KEY,
   RUN_KEYS,
+  WALK_KEY,
   strikeFrameKey,
 } from '../assets/manifest';
 import { CONFIG, ROLL_TICKS } from '../config';
@@ -106,6 +107,7 @@ export class PlayerView {
     const defs: { key: string; frames: readonly string[]; frameRate: number }[] = [
       { key: IDLE_KEY, frames: IDLE_KEYS, frameRate: CONFIG.player.idle.frameRate },
       { key: RUN_KEY, frames: RUN_KEYS, frameRate: CONFIG.player.run.frameRate },
+      { key: WALK_KEY, frames: CONFIG.player.walk.frames.map((frame) => RUN_KEYS[frame]), frameRate: CONFIG.player.run.frameRate },
     ];
     for (const def of defs) {
       if (this.scene.anims.exists(def.key)) {
@@ -240,7 +242,7 @@ export class PlayerView {
       return;
     }
     if (speed > CONFIG.player.run.idleSpeedThreshold) {
-      this.playRun(speed);
+      this.playRun(speed, simPlayer.walking === true);
     } else {
       this.playLoop(IDLE_KEY);
     }
@@ -269,19 +271,25 @@ export class PlayerView {
     this.sprite.anims.timeScale = 1;
   }
 
-  private playRun(speed: number): void {
-    const { frameRate, stridePx, minTimeScale, maxTimeScale } = CONFIG.player.run;
-    if (!this.scene.anims.exists(RUN_KEY)) {
+  private playRun(speed: number, walking: boolean): void {
+    const { frameRate, minTimeScale, maxTimeScale } = CONFIG.player.run;
+    const key = walking ? WALK_KEY : RUN_KEY;
+    const stridePx = walking ? CONFIG.player.walk.stridePx : CONFIG.player.run.stridePx;
+    if (!this.scene.anims.exists(key)) {
       this.sprite.anims.stop();
       this.sprite.setTexture(PLAYER_KEY, 0);
       return;
     }
-    if (this.sprite.anims.currentAnim?.key !== RUN_KEY || !this.sprite.anims.isPlaying) {
-      this.sprite.play(RUN_KEY);
+    const { currentAnim, currentFrame, isPlaying } = this.sprite.anims;
+    if (currentAnim?.key !== key || !isPlaying) {
+      // Between the walk and the run the legs go on from the same pose.
+      const shown = isPlaying && currentFrame ? RUN_KEYS.indexOf(currentFrame.textureKey) : -1;
+      const startFrame = walking ? CONFIG.player.walk.frames.findIndex((frame) => frame >= shown) : shown;
+      this.sprite.play({ key, startFrame: Math.max(0, startFrame) });
     }
     // Zero-slide cadence: one loop must cover `stridePx` of ground.
     const cyclesPerSecond = speed / stridePx;
-    const target = (cyclesPerSecond * RUN_KEYS.length) / frameRate;
+    const target = (cyclesPerSecond * (walking ? CONFIG.player.walk.frames.length : RUN_KEYS.length)) / frameRate;
     this.sprite.anims.timeScale = Phaser.Math.Clamp(target, minTimeScale, maxTimeScale);
   }
 }

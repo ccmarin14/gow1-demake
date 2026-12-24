@@ -179,3 +179,4 @@ export const PLAYER_KEY = STATIC_KEY;
 
 export const IDLE_KEY = 'kratos-idle';
 export const RUN_KEY = 'kratos-run';
+export const WALK_KEY = 'kratos-walk';

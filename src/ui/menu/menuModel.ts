@@ -277,9 +277,9 @@ const MOVE_GROUPS: readonly MoveGroup[] = [
     label: 'DEFENSA',
     pose: 'kratos-guard-b',
     moves: [
-      { name: 'Guardia', description: 'Tocada a tiempo, también desvía.', combo: [{ button: 'l1', note: 'mantén' }] },
+      { name: 'Guardia', description: 'Gira con la dirección. Tocada, desvía.', combo: [{ button: 'l1', note: 'mantén' }] },
       { name: 'Desvío', description: 'Justo antes del golpe.', combo: [{ button: 'r1' }] },
-      { name: 'Rodar', description: 'También hacia atrás.', combo: [{ button: 'roll' }] },
+      { name: 'Rodar', description: 'Encadena otra, salto o golpe.', combo: [{ button: 'roll' }] },
       { name: MAGIC_MOVE, description: 'Gasta magia.', combo: [{ button: 'l2' }] },
       {
         name: 'Bajar',

@@ -84,7 +84,7 @@ describe('block 1 of level1', () => {
 describe('block 2 of level1', () => {
   it('closes on both sides when Kratos crosses x 560, leaving the first one open', () => {
     const { world, kratos } = enterBlockTwo();
-    assert.ok(kratos().x >= 560 && kratos().x < 565, `${kratos().x}`);
+    assert.ok(kratos().x >= 560 && kratos().x < 566, `${kratos().x}`);
     assert.deepEqual(phases(world), ['open', 'appearing', 'active']);
     assert.deepEqual([world.peekArena()?.minX, world.peekArena()?.maxX], [504, 872]);
     let nearest = Infinity;

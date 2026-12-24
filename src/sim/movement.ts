@@ -2,6 +2,8 @@ import type { EntityState } from './types';
 
 export interface MovementParams {
   maxSpeed: number;
+  /** Set while he walks: the speed he settles at instead of `maxSpeed`. */
+  settleSpeed?: number;
   accel: number;
   brake: number;
   minX: number;
@@ -32,7 +34,8 @@ function clampSpeed(vx: number, maxSpeed: number): number {
 
 /**
  * One tick of steering: brake with no input (or both), brake
- * while the input opposes the motion, otherwise accelerate up to `maxSpeed`.
+ * while the input opposes the motion, otherwise accelerate up to `maxSpeed`
+ * (or down to `settleSpeed`, coming from a run).
  */
 function steer(
   entity: EntityState,
@@ -41,6 +44,7 @@ function steer(
   accel: number,
   brake: number,
   maxSpeed: number,
+  settleSpeed: number | undefined,
   dtSeconds: number,
 ): number {
   if (inputDir === 0) {
@@ -50,7 +54,10 @@ function steer(
   if (vx * inputDir < 0) {
     return brakeTowardZero(vx, brake * dtSeconds);
   }
-  return clampSpeed(vx + inputDir * accel * dtSeconds, maxSpeed);
+  if (settleSpeed !== undefined && Math.abs(vx) > settleSpeed) {
+    return inputDir * Math.max(settleSpeed, Math.abs(vx) - brake * dtSeconds);
+  }
+  return clampSpeed(vx + inputDir * accel * dtSeconds, settleSpeed ?? maxSpeed);
 }
 
 export function stepHorizontal(
@@ -61,7 +68,7 @@ export function stepHorizontal(
   params: MovementParams,
   locked: boolean = false,
 ): void {
-  const { maxSpeed, accel, brake, minX, maxX, airControl } = params;
+  const { maxSpeed, settleSpeed, accel, brake, minX, maxX, airControl } = params;
   const inputDir: -1 | 0 | 1 = wantsLeft === wantsRight ? 0 : wantsRight ? 1 : -1;
   let vx = entity.vx;
 
@@ -69,8 +76,8 @@ export function stepHorizontal(
   // with `brake` and then accelerates back.
   if (!locked) {
     vx = entity.grounded
-      ? steer(entity, vx, inputDir, accel, brake, maxSpeed, dtSeconds)
-      : steer(entity, vx, inputDir, airControl.accel, airControl.brake, maxSpeed, dtSeconds);
+      ? steer(entity, vx, inputDir, accel, brake, maxSpeed, settleSpeed, dtSeconds)
+      : steer(entity, vx, inputDir, airControl.accel, airControl.brake, maxSpeed, settleSpeed, dtSeconds);
   }
 
   entity.vx = vx;

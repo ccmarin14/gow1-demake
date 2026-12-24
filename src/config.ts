@@ -24,7 +24,11 @@ const PLAYER_BOUNDS = {
 // Kept as a named constant so CONFIG.player and CONFIG.scale read the same
 // source: the reference scale is derived, never hand-copied.
 const PLAYER = {
-maxSpeed: 140,
+// The original runs 4 of his heights a second (3.7 to 4.3 on the video): 176 to 204 px/s here, by his running and by his
+// standing height. The low end, because our stride is drawn half as long as his and the legs keep the pace of the ground.
+maxSpeed: 176,
+// With the stick only lightly tilted. There is no footage of it to measure.
+walkSpeed: 60,
 accel: 1050,
 brake: 1650,
 minX: PLAYER_BOUNDS.marginX,
@@ -59,6 +63,12 @@ run: {
   maxTimeScale: 2,
   idleSpeedThreshold: 1,
 },
+/** The walk is played with the run frames that have a foot on the ground, at the pace of that foot. */
+walk: {
+  frames: [0, 1, 2, 4, 5, 6] as const,
+  // The planted foot goes back 9 to 11 px from one frame to the next (x 40, 32 and 21 of the canvas), times six.
+  stridePx: 58,
+},
 idle: {
   // Tired panting: one breath (exhale, mid, inhale, mid) per second.
   frameRate: 4,
@@ -88,11 +98,9 @@ dodge: {
   // `ROLL_TICKS` / `ROLL_INVUL_TICKS` below, which are the single source of
   // truth consumed by `src/sim/roll.ts` and `src/main.ts`.
   //
-  // Tuned against a 20-tick roll: 260 px/s * (19/60) s ~= 82 px travelled,
-  // which reads as a full body-length dive at the 480 px internal width
-  // instead of a short hop. Raising this without raising `ROLL_TICKS` makes
-  // the roll feel like a teleport; raising both makes it a free escape.
-  rollSpeed: 260,
+  // 300 px/s * (19/60) s = 95 px, 2.4 times his fighting height. The original
+  // covers 2.4 to 3.2 in 22 ticks (one take): the low end, to go with the run.
+  rollSpeed: 300,
 },
 guard: {
   startupTicks: 2,

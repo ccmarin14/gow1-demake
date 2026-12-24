@@ -190,7 +190,7 @@ it('crosses a soldier in a full roll without relocating either body afterward', 
     if (i === 14) assert.equal(player.invulTicks, 0);
     assert.equal(player.rollPhase, i < 19 ? 'active' : 'none');
   }
-  assert.ok(player.x - start > 82 && player.x - start < 83);
+  assert.ok(player.x - start > 94 && player.x - start < 96);
   assert.equal(enemy.x, 240);
 });
 

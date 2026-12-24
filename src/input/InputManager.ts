@@ -4,7 +4,7 @@ import { DOMAIN_ACTIONS } from '../sim/types';
 import { MENU_KEYBOARD, menuKeysFrom } from '../ui/menu/menuInput';
 import type { MenuKey } from '../ui/menu/menuNav';
 import type { MenuDevice } from '../ui/menu/menuScreens';
-import { KEY_NAMES, PAD_ACTIONS } from './buttonMap';
+import { KEY_NAMES, PAD_ACTIONS, stickActions } from './buttonMap';
 import { consumeTouchTaps, touchActions } from './touchControls';
 
 const { KeyCodes } = Phaser.Input.Keyboard;
@@ -95,11 +95,7 @@ export class InputManager {
     const pad = this.standardPad();
     const gamepadActions = new Set<GameAction>();
     if (pad) {
-      if (pad.axes[0] < -0.35) gamepadActions.add('move-left');
-      if (pad.axes[0] > 0.35) gamepadActions.add('move-right');
-      if (pad.axes[1] > 0.35) gamepadActions.add('move-down');
-      if (pad.axes[2] < -0.35) gamepadActions.add('dodge-left');
-      if (pad.axes[2] > 0.35) gamepadActions.add('dodge-right');
+      for (const action of stickActions(pad.axes)) gamepadActions.add(action);
       for (const [index, action] of PAD_ACTIONS) if (pad.buttons[index]?.pressed) gamepadActions.add(action);
     }
     for (let i = 0; i < this.bindings.length; i += 1) {
