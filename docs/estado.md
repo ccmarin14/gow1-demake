@@ -38,6 +38,7 @@ Cuadros commiteados sin tu aprobación (regla de `AGENTS.md`); ninguno sirve de 
 | Legionarios que atacan más | Si la presión se siente justa y divertida. Se ajusta en `CONFIG.enemy.legionnaire`. | `docs/tmp/ia/pelea-antes.gif` y `pelea-despues.gif`, o el juego. |
 | Ascensión, △ aéreo y chispas | Que el combo aéreo y el golpe vertical se sientan firmes. | `docs/tmp/ataques/*.gif`, o el juego. |
 | Contraataque con R1 y ritmo de *Plume* | Que R1 a tiempo se sienta justo, que fallarlo cueste lo debido y que *Plume* pese sin volverse lenta. | `docs/tmp/set-inicial/*.gif`, o el juego. |
+| Caminar, correr más rápido y rodada más larga | Que el paso con el stick a medias se lea como caminar; que la carrera y la rodada se sientan bien y las piernas no vayan demasiado rápido. | `docs/tmp/set-inicial/movimientos/*.gif`, o el juego (caminar, con mando). |
 | Altar de Poseidón y segundo bloque | Que el altar se lea como el lugar que da el poder y combine con la cubierta. | El juego, después del segundo bloque. |
 | Bloques 3 y 4 de las hordas | Si los *furiosos* se distinguen por el fuego y la *Ira* se siente necesaria; si los arqueros en alto molestan lo justo; si los bloques 1 a 3 se sienten cortos (duran 15 a 20 s) y el 4 demasiado duro. El arquero usa un solo cuadro. | `docs/tmp/mapa/bloque-3.gif` y `bloque-4.gif`, o el juego. |
 
@@ -51,7 +52,7 @@ Cuadros commiteados sin tu aprobación (regla de `AGENTS.md`); ninguno sirve de 
 | **Harpoon** | Verificación con teclas reales | La ventana de ○ en el aire tras el lanzador es corta y no se pudo encadenar con teclas CDP en Chrome sin cabeza; solo hay pruebas unitarias. | Probarlo a mano; si resulta corta, ensanchar la ventana en `CONFIG`. |
 | **M1** | ~~Fuerza de la *Ira de Poseidón*~~ **Resuelto (BL-51):** se adoptó el punto medio. Un lanzamiento aplica **14 impactos de 4** (56 de daño) al enemigo que está en los pies de Kratos, 11 impactos (44) a 20 px y 2 (8) a 80 px, porque el frente de onda llega más tarde. Deja al legionario (60) con 4 de vida y mata al arquero (40); el aturdimiento se renueva en cada impacto. Las cifras de 13 / 25 / 37 impactos por enemigo en el original siguen sin confirmar. Estudio y fuentes en [`archivo/investigacion-magia-gow1.md`](archivo/investigacion-magia-gow1.md). | Queda como referencia de la decisión tomada; los niveles con orbes y *Wrath of Poseidon* siguen sin implementar. |
 
-**Fuera del set inicial: por decidir (D-65).** Nada de esto se tocó. La tabla completa de ataques está en `direccion.md` §6.
+**Fuera del set inicial: por decidir (D-65).** Nada de esto se tocó. La tabla completa de ataques y movimientos está en `direccion.md` §6.
 
 | Qué | Qué dice la referencia | Recomendación |
 | --- | --- | --- |
@@ -66,6 +67,14 @@ Cuadros commiteados sin tu aprobación (regla de `AGENTS.md`); ninguno sirve de 
 | Un golpe aéreo gasta el doble salto (D-40) | Sin fuente | **Mantener.** |
 | L1 tocado a tiempo también desvía | Las fuentes se dividen entre L1 y R1 | **Mantener los dos.** |
 | Remate contextual | Solo en enemigos grandes | **Mantener apagado** hasta tener uno (C-O1). |
+| Velocidad al correr: 176 px/s | 176 a 204 | **Mantener** hasta dibujar una carrera de zancada más larga: la nuestra mide la mitad, y a más velocidad las piernas van frenéticas. |
+| Distancia de la rodada: 95 px | 95 a 125, con una sola toma | **Mantener.** Más lejos escapa de cualquier cerco. |
+| Invulnerabilidad de la rodada: 15 de 20 ticks | Ninguna fuente la nombra | **Mantener:** quedan 5 ticks expuestos entre dos rodadas. |
+| Rodar en el aire (no se puede) | Una guía encadena evadir, saltar, golpear y evadir otra vez antes de caer | **Mantener:** la rodada espera al suelo si está cerca. |
+| Altura del salto fija | No se pudo ver si depende de mantener ✕ | **Mantener.** |
+| Agacharse al aterrizar | Unos 0,25 s si no se pulsa nada | **Añadir la pose** cuando se dibujen cuadros nuevos, sin quitar el control. |
+| Bajar de plataformas con abajo + ✕ | Sin equivalente | **Mantener:** lo pide el 2D. |
+| Caminar con los cuadros de la carrera | El original tiene su propio paso | **Dibujar un paso propio**; mientras tanto se lee como un acecho encorvado. |
 
 ### Decisiones de combate (referencia)
 
@@ -91,9 +100,9 @@ Las implementaron agentes anteriores. El usuario fijó la intención general (D-
 
 | Mecánica | Estado | Detalles que el usuario no decidió |
 | --- | --- | --- |
-| Correr y frenar (D-32) | Decidida y verificada | Velocidad 140 px/s, aceleración y frenado. Sin caminar y sin derrape. |
+| Correr, caminar y frenar (D-32) | Decidida y verificada | Correr a 176 px/s y caminar a 60 (solo con el stick a medias), aceleración y frenado. Sin derrape. |
 | Salto, doble salto y plataformas (D-32) | Decidida y verificada | Altura fija (no depende de cuánto se mantiene la tecla); se cae del borde cuando sale el centro, no el pie. |
-| Rodada con invulnerabilidad (D-32) | Decidida y verificada | Duración 20 ticks, unos 82 px, invulnerable los primeros 15; solo en el suelo. |
+| Rodada con invulnerabilidad (D-32) | Decidida y verificada | Duración 20 ticks, unos 95 px, invulnerable los primeros 15; solo en el suelo. |
 | Guardia y desvío (*parry*) | Sin verificar | Ventana de desvío y efectos. |
 | Magia (*Ira de Poseidón*) | Verificada (BL-32, BL-51) | Costo 35 y radio 90; cada enemigo recibe un impacto de 4 al ser alcanzado y otro cada 4 ticks mientras siga dentro (14 en los pies = 56 de daño, 11 a 20 px = 44, 2 a 80 px = 8), con el aturdimiento renovado en cada impacto (`tests/magic-wave.test.ts`); el conjuro dura 84 ticks (`tests/magic-spectacle.test.ts`). El rayo, la iluminación y la elevación son decisión del usuario (P-08 resuelto). |
 | Orbes, cofres y puntos de control | Sin verificar; fuera del nivel (D-33) | Cantidades y reglas. |
@@ -242,6 +251,7 @@ Lista viva; el estado lo pone el usuario después de jugar. `—` = sin revisar;
 - **2026-12-24 · set inicial (D-65):** revisión golpe por golpe contra el primer juego de PS2. R1 (`U`) es el contraataque e interactuar pasa a R2 (`O`); *Plume* golpea al ritmo del video (26 ticks). El resto coincide o queda en «Fuera del set inicial: por decidir». Tabla en `direccion.md` §6.
 - **2026-12-24 · hordas completas (BL-60, unidades 7 y 8, D-63):** bloque 3 con seis *furiosos* alrededor del altar y bloque 4 con arqueros en las plataformas, hasta la victoria. Sin cartel de oleada en `level1`; el contador de golpes se aparta de la cara del león; las pantallas finales responden al toque. Medido con un jugador simulado medio, 60 partidas: pierde 19, 20, 28 y 60 de vida en cada bloque, tarda 15, 20, 20 y 43 s y muere como mucho un 2 %. `LEVEL=1 … scripts/verify/legionnaire-bots.mjs 60` repite la medida.
 - **2026-12-24 · verificación independiente de hordas, legionarios y ataques:** 320 partidas al azar del nivel completo terminan en victoria y nadie sale de un bloque cerrado. Se corrigieron tres fallos: la victoria salía aunque una última flecha matara a Kratos, un R1 pulsado en el altar se disparaba solo después, y un △ pulsado justo antes de caer sobrevivía a un golpe recibido. Pendiente de decidir: los legionarios no atacan a Kratos sobre una plataforma, así que en los bloques 1 y 2 está a salvo allí.
+- **2026-12-24 · movimientos del set inicial (D-65, D-32):** revisión de cada movimiento contra el primer juego de PS2. Corre a 176 px/s (antes 140), rueda 95 px (antes 82) y camina con el stick a medias; los cofres se abren manteniendo R2 dos segundos; la guardia gira con la dirección; durante la rodada se guardan otra rodada, ✕ y R1. Los cuatro bloques cuestan lo mismo a los jugadores simulados (60 partidas antes y después) y se sigue subiendo a todas las plataformas. Tabla en `direccion.md` §6.
 
 - **2026-11-27 · multitoque:** el usuario revisará más adelante las pulsaciones simultáneas en celular; ejemplos y estado registrados en BL-17.
 

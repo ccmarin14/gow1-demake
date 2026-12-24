@@ -23,15 +23,15 @@ Verificación completa de un cambio: `pnpm test`, `npx tsc --noEmit -p .`, `pnpm
 
 | Acción | Tecla |
 | --- | --- |
-| Moverse | `A` / `D` |
+| Correr (con mando, el stick a medias camina) | `A` / `D` |
 | Saltar / doble salto (`S` + `K` baja de plataforma) | `K` |
 | Ataque ligero □ / pesado △ (también en el aire; mantener `I` levanta a los enemigos) | `J` / `I` |
 | Agarre ○ (con el enemigo sujeto: `J` lanza, `I` lo parte, `L` otra vez golpea; con un enemigo en el aire, *Harpoon*) | `L` |
 | Guardia L1 (tocada justo antes del golpe, también desvía) | `Q` |
 | Contraataque R1 (justo antes del golpe) | `U` |
-| Rodar adelante / atrás | `Shift` / `Ñ` |
+| Rodar adelante / atrás (se encadena con otra rodada, un salto o un golpe) | `Shift` / `Ñ` |
 | Magia L2 | `E` |
-| Interactuar R2 (cofres) | `O` |
+| Interactuar R2 (mantener para abrir cofres) | `O` |
 | Pausa / silenciar | `Escape` / `M` |
 
 En el celular hay botones táctiles equivalentes (□, △, ○, ✕, L1, L2, R1, R2). El mapa completo y la especificación de cada mecánica están en [`docs/direccion.md`](docs/direccion.md).

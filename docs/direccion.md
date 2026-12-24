@@ -12,7 +12,8 @@ Los botones son los del primer *God of War* de PS2 (D-65). La tabla sale de `src
 
 | Acción de dominio | Teclado | Mando y celular | Uso |
 | --- | --- | --- | --- |
-| `move-left` / `move-right` / `move-down` | `A` / `D` / `S` | Stick izquierdo; `◀` `▶` `▼` | Movimiento y orientación. Abajo + ✕ baja de una plataforma. |
+| `move-left` / `move-right` / `move-down` | `A` / `D` / `S` | Stick izquierdo; `◀` `▶` `▼` | Movimiento y orientación; con la guardia arriba, solo orientación. Abajo + ✕ baja de una plataforma. |
+| `walk` | — | Stick izquierdo a media inclinación | Caminar. Con el stick a fondo, en teclado y en celular, Kratos corre. |
 | `jump` | `K` | ✕ | Salto y doble salto (✕, ✕). Un ataque en el aire gasta el doble salto hasta aterrizar (D-40). |
 | `light-attack` | `J` | □ | Combo de 6 □ en el suelo y de 3 en el aire. La dirección pulsada junto con el botón da vuelta a Kratos (D-37). |
 | `heavy-attack` | `I` | △ | Tocar: tajo doble. **Mantener: levanta al enemigo** y, si se sigue sosteniendo, Kratos salta tras él. En el aire, el golpe vertical. |
@@ -20,8 +21,8 @@ Los botones son los del primer *God of War* de PS2 (D-65). La tabla sale de `src
 | `guard` | `Q` | L1 | Guardia frontal. Tocada justo antes del golpe, también lo desvía (§6.2). |
 | `counter` | `U` | **R1** | **Contraataque:** pulsado justo antes del golpe, lo desvía (§6.2). Si no había golpe que desviar, Kratos queda vulnerable. |
 | `magic` | `E` | L2 | Magia activa (*Ira de Poseidón*). |
-| `context-action` | `O` | **R2** | Interacción con cofres y entorno. |
-| `dodge-forward` / `dodge-back` | `Shift` / `Ñ` | Stick derecho; botones «Adelante» y «Atrás» | Rodar, con invulnerabilidad. |
+| `context-action` | `O` | **R2** | Interacción con el entorno. Los cofres se abren **manteniéndolo**; al soltar o recibir un golpe se cierran. |
+| `dodge-forward` / `dodge-back` | `Shift` / `Ñ` | Stick derecho; botones «Adelante» y «Atrás» | Rodar, con invulnerabilidad. Lo último pulsado durante la rodada (otra rodada, ✕, □, △, ○ o R1) sale al terminar. |
 | `pause` | `Esc` | Start; botón de pausa | Pausa. En los menús, L1 y R1 cambian de pestaña. |
 
 Ningún movimiento pide L1 más otro botón: levantar es △ mantenido, nunca L1 + △ (con la guardia arriba, △ no hace nada).
@@ -56,7 +57,7 @@ Antes de dar el diseño por definitivo, probar el alcance de `L1`, `L2`, `R1` y 
 ### Espadas del Caos: posición y brillo (D-60)
 
 - **Atacar y quedarse quieto:** al terminar el golpe, Kratos conserva las espadas en las manos, sin envainarlas por el solo hecho de que terminó el ataque.
-- **Correr sin atacar o rodar:** las espadas vuelven a la espalda. El proyecto no tiene una marcha separada de la carrera (D-32).
+- **Correr sin atacar o rodar:** las espadas vuelven a la espalda. Al caminar también van en la espalda.
 - **Brillo:** el filo brilla al empuñarlas. En la espalda se lee como metal apagado, sin brillo incandescente. El brillo del filo no es una estela ni un destello de impacto.
 
 Es el comportamiento objetivo, aún no implementado. La referencia es la observación del usuario sobre *God of War* de PS2, no una medición fotograma a fotograma.
@@ -104,9 +105,11 @@ Criterio: se implementa lo que respaldan el manual oficial, el cartel del juego 
 
 **Fuentes:** manual oficial de PS2 en español (SCES-53133, archive.org `god-of-war-manueal-espan-ol-a-color`: controles de suelo y aire, sin lista de combos); video de la colección remasterizada con el nombre y los botones de cada golpe (YouTube `0X9RiODtCB4`, "Kratos Moveset Showcase"); guía de GameFAQs (A_I_e_x) y controles de Neoseeker (vía web.archive.org); wiki de Fandom *Blades of Chaos*. GameSpot, StrategyWiki y GameFAQs directos dan 403.
 
-**Regla (D-65):** los ataques son los del set inicial, sin mejoras. Lo que no tiene equivalente sigue como está y espera decisión en `docs/estado.md` («Fuera del set inicial: por decidir»).
+**Regla (D-65):** los ataques y los movimientos son los del set inicial, sin mejoras. Lo que no tiene equivalente sigue como está y espera decisión en `docs/estado.md` («Fuera del set inicial: por decidir»).
 
 **Tiempos.** Se miden en ticks (60 por segundo) sobre `moveset.mp4`. Nuestra cadena de □, aprobada, corre a 0,8 del video; esa es la escala con la que se compara el resto. El video no muestra cuándo se pulsa el botón y hay una sola toma de cada golpe: el primer impacto es aproximado.
+
+**Distancias.** Una altura es Kratos de pie: 51 px en nuestro juego. En el video se compara también con la misma pose (carrera o combate) y se sigue la cubierta a la altura de sus pies, porque la cámara se mueve. Las duraciones de los movimientos se comparan sin la escala de 0,8.
 
 | Movimiento | Botón | Antes | Ahora | Fuente | Estado |
 | --- | --- | --- | --- | --- | --- |
@@ -120,17 +123,28 @@ Criterio: se implementa lo que respaldan el manual oficial, el cartel del juego 
 | □ aéreos | □ ×3 en el aire | Tres golpes de 10, impactos en 4, 10 y 22 | Igual | Cartel AIR □□□ y manual ("ataque horizontal"); video: 18, 30 y 54 | Botón y golpes coinciden; van al doble de rápido: en la lista. |
 | △ aéreo | △ en el aire | Lazo vertical y caída, impacto en el tick 14 | Igual | Cartel AIR △, manual ("ataque vertical"); video: 20 | Coincide. |
 | *Orion's Harpoon* | ○ con un enemigo en el aire | Desde el suelo o el aire; ○ otra vez lo repite | Igual | StrategyWiki, Supercheats (*Death Bounce*); el video lo muestra desde el suelo y repetido | Coincide. |
-| *Icarus Lift* | ✕ ✕ | Doble salto, 58 ticks en el aire | Igual | StrategyWiki, Supercheats; video: 66 | Coincide. Un golpe aéreo lo gasta (D-40): en la lista. |
+| *Icarus Lift* | ✕ ✕ | Doble salto: 1,5 alturas, 58 ticks en el aire | Igual | StrategyWiki, Supercheats; video: 1,4 y 1,55 alturas en dos tomas, 66 ticks | Coincide. Un golpe aéreo lo gasta (D-40): en la lista. |
 | Agarre y *whiff* | ○ | §6.1 | Igual | Manual, Supercheats | Coincide. |
 | *Pummel* | ○ ○ ○ | §6.1 | Igual | Supercheats, *Grab 1* del video | Coincide; tres puñetazos y puñaladas solas son del usuario. |
 | *Toss* | ○ □ | §6.1 | Igual | Supercheats, *Grab 3* del video | Coincide; el giro dirigido es del usuario. |
 | *Rip* | ○ △ | §6.1 | Igual | Supercheats, *Grab 2* del video | Coincide. |
-| Rodar | Stick derecho | Evasión con invulnerabilidad; □ o △ salen al terminar | Igual | Manual. La evasión ofensiva es de nivel superior | Coincide. |
-| Bloqueo | L1 | De frente no quita vida | Igual | Manual, Supercheats, Neoseeker | Coincide. |
+| Rodar | Stick derecho | 82 px en 20 ticks; pulsar otra rodada, ✕ o R1 durante la rodada no hacía nada | **95 px** en 20 ticks; **otra rodada, ✕ o R1 salen al terminar**, como □, △ y ○ | Rótulo del juego («derecho: evadir»), manual; Supercheats (dos o tres seguidas, agarre y □ al salir). Video: 95 a 125 px a nuestra escala en 22 ticks, una toma útil | **Cambió.** La invulnerabilidad (15 ticks) no tiene fuente: en la lista. |
+| Bloqueo | L1 | De frente no quita vida; se alza en 2 ticks y baja en 4; no se podía girar | **Gira hacia donde se mantiene la dirección**, sin andar | Rótulo del juego («mantén L1»), manual; Supercheats (dirigir el bloqueo hacia el ataque). Video: alzada en 2 ticks o menos, bajada en 6 | **Cambió.** |
 | Contraataque (*Hades Reverse*) | **R1**, o L1 tocado a tiempo | Solo L1 tocado (6 ticks) | **R1 desvía desde que se pulsa durante 8 ticks**; al fallar, 18 ticks vulnerable. L1 tocado sigue igual | R1: StrategyWiki y un foro de GameFAQs. L1: Supercheats, Neoseeker y el rótulo del video | **Cambió.** Contradicción en §6.2. |
-| Interactuar | **R2** | R1 | **R2** | StrategyWiki | **Cambió.** |
+| Interactuar | **R2**; cofres, **mantenido** | R1; un toque abría en 0,4 s | **R2 mantenido 2 s**; soltar o recibir un golpe lo cancela | Rótulo del juego («mantén R2 para abrir cofres»); cuatro cofres del video: 1,95 a 2,25 s | **Cambió.** Que soltar cancele es nuestra lectura de «mantén». |
+| Caminar | Stick izquierdo a medias | No existía | **60 px/s**, con los cuadros de la carrera que apoyan un pie y a su paso | Guías: el stick izquierdo camina y corre. Sin toma para medir la velocidad | **Nuevo.** Solo con mando; revisión visual pendiente. |
+| Correr | Stick izquierdo a fondo | 140 px/s | **176 px/s**; llega en 0,18 s, frena en 0,11 s, gira sin derrape | Video: 4 alturas por segundo (3,7 a 4,3 en tres tramos), 176 a 204 px/s a nuestra escala; frena en 0,1 s | **Cambió.** Se tomó el valor bajo: en la lista. |
+| Salto | ✕ | 0,8 alturas (42 px), altura fija | Igual | Video: 0,8 alturas, una toma | Coincide. Si mantener ✕ cambia la altura no se pudo ver: en la lista. |
+| Control en el aire | Stick izquierdo | Dos tercios de la aceleración del suelo | Igual | Sin toma para medirlo | Sin cambios. |
+| Caída y aterrizaje | — | Sin pausa: cualquier botón sale al tocar el suelo | Igual; **○ y R1 pulsados justo antes también salen** | Video: queda agachado unos 0,25 s si no se pulsa nada | Coincide en el control; la pose, en la lista. |
+| Bajar de plataformas | Abajo + ✕ | Adición del 2D | Igual | Sin equivalente | En la lista. |
+| Alcance del agarre | ○ | 64 px (1,3 alturas), quieto, corriendo o al salir de una rodada | Igual | Supercheats (agarrar al salir de la rodada); alcance sin medida fiable | Coincide en cuándo sale. |
 | *Ira de Poseidón* | L2 | Magia activa | Igual | Manual; no es un golpe de las Espadas | Coincide; se recibe en el altar (D-63). |
 | Remate contextual | ○ sobre un enemigo débil | Inalcanzable con el legionario (C-O1) | Igual | Supercheats: solo enemigos grandes | En la lista. |
+
+**Cómo se encadenan.** `scripts/verify/move-lab.mjs` imprime la tabla completa. Correr, caminar, girar y aterrizar no retrasan ningún botón. Desde la rodada todo sale al terminar, y la *Ira* al instante. En el aire, □, △ y la magia salen al instante; ○, R1, L1 y otra rodada esperan al suelo si está cerca. No sale nada distinto de L1 durante un ○ fallado, un R1 fallado ni la magia: es su costo.
+
+Fuera de alcance por ahora: trepar, cuerdas, vigas, nadar, balancearse y empujar objetos.
 
 △ dentro de la cadena de □ (salvo tras 2 a 5 □) arranca el △ normal. No existen, por ser de niveles superiores o no tener respaldo: *Apollo's Ascension*, *Hermes Rush*, *Tempest of the Fates*, *Cyclone of Chaos* (L1 + □), *Valor of Hercules* (△△□), *Rising Helios*, *Hermes Fury*, *Lance of the Furies*, *Might of Hercules* y los golpes tras un desvío (*Hades Revenge*, nivel 3).
 
