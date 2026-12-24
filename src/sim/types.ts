@@ -257,6 +257,10 @@ export interface OrbState {
   vy: number;
   value: number;
   ageTicks: number;
+  /** Age at which it stops hanging in the air and flies to Kratos. */
+  hangTicks: number;
+  /** How far its flight still leans to one side of the straight line to Kratos (radians); it dies down as it flies. */
+  swing: number;
   absorbed: boolean;
 }
 

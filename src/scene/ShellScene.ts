@@ -17,6 +17,7 @@ import { GameFlowOverlay } from '../ui/GameFlowOverlay';
 import { PlayerView } from './PlayerView';
 import { TossChainLayer } from './TossChainLayer';
 import { EnemyView } from './EnemyView';
+import { OrbLayer } from './OrbLayer';
 import { grabImpactPoint, kratosGrabFrameKey, ripHalvesOrigin, tossHookWorld } from './grabPose';
 import { RipHalves } from './RipHalves';
 import { VfxLayer } from './VfxLayer';
@@ -40,7 +41,7 @@ export class ShellScene extends Phaser.Scene {
   private targetRects = new Map<string, Phaser.GameObjects.Rectangle>();
   private readonly enemyViews = new Map<string, EnemyView>();
   private arrowRects = new Map<string, Phaser.GameObjects.Rectangle>();
-  private readonly orbSprites = new Map<string, { outer: Phaser.GameObjects.Arc; core: Phaser.GameObjects.Arc; highlight: Phaser.GameObjects.Arc }>();
+  private orbLayer!: OrbLayer;
   private readonly chestGfx = new Map<
     string,
     {
@@ -79,7 +80,6 @@ export class ShellScene extends Phaser.Scene {
   /** Enemy IDs already spark-burst by the visual wave in the current cast. */
   private prevMagicHitIds: string[] = [];
   private prevHydraState = 'none';
-  private prevAbsorbedOrbsCount = 0;
   private prevOpenChestsCount = 0;
   private prevFlowState = 'playing';
   private prevStrikeId: string | null = null;
@@ -133,6 +133,7 @@ export class ShellScene extends Phaser.Scene {
     this.flowOverlay = new GameFlowOverlay(this);
     this.vfxLayer = new VfxLayer(this);
     this.tossChain = new TossChainLayer(this);
+    this.orbLayer = new OrbLayer(this);
     this.ripHalves = new RipHalves(
       this,
       (x, y) => this.vfxLayer.emitBloodBurst(x, y - 6, 14),
@@ -418,14 +419,6 @@ export class ShellScene extends Phaser.Scene {
         this.prevHydraState = hydra.aiState;
       }
 
-      // Orbs absorbed sound
-      const absorbedOrbs = this.simulation.world.peekOrbs().filter((o) => o.absorbed);
-      if (absorbedOrbs.length > this.prevAbsorbedOrbsCount) {
-        const lastOrb = absorbedOrbs[absorbedOrbs.length - 1];
-        this.soundManager.playOrbAbsorb(lastOrb ? lastOrb.type : 'red');
-      }
-      this.prevAbsorbedOrbsCount = absorbedOrbs.length;
-
       // Chest opened sound
       const openChests = this.simulation.world.peekChests().filter((c) => c.state === 'open').length;
       if (openChests > this.prevOpenChestsCount) {
@@ -593,7 +586,7 @@ export class ShellScene extends Phaser.Scene {
     this.playerView?.updateWeapon(isPlayerAlive ? player : null, strike, this.tossChain.bladesOut);
     this.playerView?.updateGroundFires(this.simulation.world.peekGroundFires());
     this.updateTargets(player);
-    this.updateOrbs();
+    this.updateOrbs(player);
     this.updateArrows();
     this.updateArenaBarriers();
     this.updateMagic(player);
@@ -887,52 +880,11 @@ export class ShellScene extends Phaser.Scene {
     this.renderedScenario = this.simulation.world.scenarioName;
   }
 
-  private updateOrbs(): void {
-    const simOrbs = this.simulation.world.peekOrbs();
-    const activeIds = new Set(simOrbs.map((o) => o.id));
-
-    // Eliminar orbes que ya no existen en la simulación
-    for (const [id, gfx] of this.orbSprites.entries()) {
-      if (!activeIds.has(id)) {
-        gfx.outer.destroy();
-        gfx.core.destroy();
-        gfx.highlight.destroy();
-        this.orbSprites.delete(id);
-      }
-    }
-
-    // Renderizar o actualizar cada orbe activo
-    for (let i = 0; i < simOrbs.length; i += 1) {
-      const orb = simOrbs[i];
-      let gfx = this.orbSprites.get(orb.id);
-      const isGreen = orb.type === 'green';
-      const isBlue = orb.type === 'blue';
-
-      if (!gfx) {
-        const outerColor = isGreen ? 0x22c55e : (isBlue ? 0x2563eb : 0xef4444);
-        const coreColor = isGreen ? 0x4ade80 : (isBlue ? 0x60a5fa : 0xf87171);
-        const hlColor = isGreen ? 0xdcfce7 : (isBlue ? 0xeff6ff : 0xfef2f2);
-
-        const outer = this.add.circle(orb.x, orb.y, 5, outerColor, 0.45).setDepth(50);
-        const core = this.add.circle(orb.x, orb.y, 3, coreColor, 0.95).setDepth(51);
-        const highlight = this.add.circle(orb.x - 1, orb.y - 1, 1.2, hlColor, 1.0).setDepth(52);
-
-        gfx = { outer, core, highlight };
-        this.orbSprites.set(orb.id, gfx);
-      }
-
-      if (orb.absorbed) {
-        // Destello de absorción en el frame de contacto
-        gfx.outer.setPosition(orb.x, orb.y).setRadius(7).setAlpha(0.85);
-        gfx.core.setPosition(orb.x, orb.y).setRadius(4).setAlpha(1.0);
-        gfx.highlight.setPosition(orb.x, orb.y).setRadius(2);
-      } else {
-        const pulse = 0.85 + 0.15 * Math.sin(orb.ageTicks * 0.4);
-        gfx.outer.setPosition(orb.x, orb.y).setRadius(5 * pulse).setAlpha(0.45);
-        gfx.core.setPosition(orb.x, orb.y).setRadius(3 * pulse).setAlpha(0.95);
-        gfx.highlight.setPosition(orb.x - 1, orb.y - 1);
-      }
-    }
+  /** The orbs, the glint they leave on Kratos and the sound of the ones that got to him. */
+  private updateOrbs(player: Readonly<EntityState> | null): void {
+    const { world } = this.simulation;
+    const arrived = this.orbLayer.update(world.peekOrbs(), world.peekOrbsCollected(), player, this.cameras.main.scrollX, world.frame);
+    if (arrived) this.soundManager?.playOrbAbsorb(arrived);
   }
 
   private updateArrows(): void {
@@ -1501,12 +1453,7 @@ export class ShellScene extends Phaser.Scene {
       view.destroy();
     }
     this.enemyViews.clear();
-    for (const gfx of this.orbSprites.values()) {
-      gfx.outer.destroy();
-      gfx.core.destroy();
-      gfx.highlight.destroy();
-    }
-    this.orbSprites.clear();
+    this.orbLayer?.destroy();
     for (const rect of this.arrowRects.values()) {
       rect.destroy();
     }

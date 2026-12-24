@@ -4,6 +4,7 @@ import { withoutGrabHitstop } from './helpers/grab-hitstop';
 import { CONFIG } from '../src/config';
 import { PLAYER_ID } from '../src/sim/types';
 import type { EntityState, GameAction } from '../src/sim/types';
+import { redPaid } from './helpers/orbs';
 import { World } from '../src/sim/world';
 
 // Each test file runs in its own process: the ticks of the chain are counted without the hitstop freezes
@@ -564,6 +565,8 @@ describe('combat grab with Circle / L key (BL-06, D-42)', () => {
  */
 describe('grab orb tiers (Pummel > Rip > Toss)', () => {
   const orbs = CONFIG.player.grab.orbs;
+  /** The normal drop of the victim, on top of what the blow pays. */
+  const killDrop = CONFIG.economy.orbs.dropPerLegionnaire.red * CONFIG.economy.orbs.redOrbValue;
 
   function setUp(hp = 60): { world: World; p: EntityState; victim: EntityState } {
     const world = createWorld();
@@ -589,54 +592,54 @@ describe('grab orb tiers (Pummel > Rip > Toss)', () => {
 
   it('Rip (○ then △) pays the Rip amount on the kill', () => {
     const { world, p } = setUp();
-    const before = p.redOrbs;
+    const before = redPaid(world);
     world.step(['heavy-attack']);
     stepTicks(world, [], CONFIG.player.grab.ripTick);
-    assert.equal(p.redOrbs - before, orbs.rip);
+    assert.equal(redPaid(world) - before, orbs.rip + killDrop);
   });
 
   it('Toss (○ then □) pays the Toss amount when the victim survives the throw', () => {
     const { world, p, victim } = setUp();
-    const before = p.redOrbs;
+    const before = redPaid(world);
     world.step(['light-attack']);
     stepTicks(world, [], CONFIG.player.grab.toss.releaseTick);
     assert.equal(victim.isDead, false, 'the throw alone does not kill a full-health legionnaire');
-    assert.equal(p.redOrbs - before, orbs.toss);
+    assert.equal(redPaid(world) - before, orbs.toss);
   });
 
   it('every Circle chain hit pays, even when it does not kill: punches, the throw to the floor and the stabs', () => {
     const { world, p, victim } = setUp(100);
     const c = CONFIG.player.grab.chain;
-    const before = p.redOrbs;
+    const before = redPaid(world);
     world.step([]);
     let hits = 0;
     for (let i = 0; i < c.punches; i += 1) {
       world.step(['grab']);
       stepTicks(world, [], c.punchTicks);
       hits += 1;
-      assert.equal(p.redOrbs - before, orbs.pummelPerHit * hits, `punch ${i + 1} pays`);
+      assert.equal(redPaid(world) - before, orbs.pummelPerHit * hits, `punch ${i + 1} pays`);
     }
     world.step(['grab']);
     stepTicks(world, [], CONFIG.player.grab.slamTicks);
     hits += 1;
-    assert.equal(p.redOrbs - before, orbs.pummelPerHit * hits, 'the throw to the floor pays too');
+    assert.equal(redPaid(world) - before, orbs.pummelPerHit * hits, 'the throw to the floor pays too');
     assert.equal(victim.isDead, false);
     // he raises the blade (or a tap brings the stab forward) and goes in
     stepTicks(world, [], c.stabDelayTicks[0] + c.stabTicks);
     hits += 1;
-    assert.equal(p.redOrbs - before, orbs.pummelPerHit * hits, 'a stab pays');
+    assert.equal(redPaid(world) - before, orbs.pummelPerHit * hits, 'a stab pays');
   });
 
   it('a punch that kills pays once and the chain ends', () => {
     const { world, p, victim } = setUp(CONFIG.player.grab.chain.punchDamage);
-    const before = p.redOrbs;
+    const before = redPaid(world);
     world.step([]);
     world.step(['grab']);
     stepTicks(world, [], 4);
     assert.equal(victim.isDead, true);
-    assert.equal(p.redOrbs - before, orbs.pummelPerHit);
+    assert.equal(redPaid(world) - before, orbs.pummelPerHit + killDrop);
     stepTicks(world, [], 2);
-    assert.equal(p.redOrbs - before, orbs.pummelPerHit, 'no second payment');
+    assert.equal(redPaid(world) - before, orbs.pummelPerHit + killDrop, 'no second payment');
   });
 });
 

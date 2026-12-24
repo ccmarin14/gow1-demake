@@ -276,8 +276,8 @@ grab: {
   /**
    * Red orbs paid by each Circle grab ending. GoW 1 ranks them Pummel (most) > Rip
    * (medium) > Toss (least) and pays orbs on every Pummel punch; the amounts are the
-   * team's choice (docs/direccion.md 6.1). Orbs go straight to Kratos, on top of the
-   * normal drop when the victim dies.
+   * team's choice (docs/direccion.md 6.1). They burst out of the victim as red orbs worth
+   * 1 each, on top of the normal drop when he dies.
    */
   orbs: {
     /** Per hit of the Circle chain: each punch, the throw to the floor and each stab. */
@@ -497,9 +497,31 @@ export const CONFIG = {
       blueOrbMana: 20,
       dropPerLegionnaire: { red: 4, green: 1, blue: 1 },
       dropPerArcher: { red: 3, green: 1, blue: 1 },
-      magnetRadius: 180,
-      magnetSpeed: 320,
-      burstImpulseVy: -110,
+      /** The burst: a fan `fanDeg` wide at most (`fanStepDeg` between two orbs), thrown at `burstSpeed` px/s and braked. */
+      fanDeg: 170,
+      fanStepDeg: 28,
+      burstSpeed: 165,
+      burstDrag: 0.84,
+      /** Strength of the burst of what a blow pays (Toss, stabs, Rip), next to that of what the victim drops. */
+      awardBurst: 0.86,
+      /**
+       * Ticks of the burst and of the instant they hang before flying (user, GoW 1: they come to Kratos by themselves).
+       * Each one leaves `staggerTicks` after the last, `maxStaggerTicks` in all, so the counter climbs in steps.
+       */
+      burstTicks: 12,
+      hangTicks: 8,
+      staggerTicks: 3,
+      maxStaggerTicks: 36,
+      /** The flight (px/s): it always speeds up and ends faster than anything Kratos does, so every orb arrives. */
+      flightStartSpeed: 70,
+      flightAccelPerTick: 20,
+      flightMaxSpeed: 960,
+      /** The curve: how much it leans to a side as it leaves, and what is left of that after each tick. */
+      swingDeg: 70,
+      swingDecay: 0.9,
+      /** Collected this close to Kratos' chest, `chestPx` over his feet. */
+      collectPx: 8,
+      chestPx: 26,
     },
     chests: {
       interactionRadius: 28,

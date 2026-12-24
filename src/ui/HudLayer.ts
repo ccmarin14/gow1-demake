@@ -1,8 +1,10 @@
 import Phaser from 'phaser';
 import { CONFIG } from '../config';
+import { PixelLayer } from '../entities/pixelLayer';
 import type { CombatStats, EntityState, GameAction } from '../sim/types';
 import { createHudSkin } from './hudSkin/createHudSkin';
 import { resolveHudSkin } from './hudSkin/hudSkin';
+import { drawOrbCounter, ORB_COUNTER_BOX, ORB_COUNTER_PULSE_FRAMES } from './hudSkin/orbCounter';
 import { advanceMagicSelector, INITIAL_MAGIC_SELECTOR_STATE, type MagicSelectorState } from './magicSelector';
 
 export interface HudMetrics {
@@ -75,10 +77,11 @@ export class HudLayer {
   // Texto numérico
   private readonly hpText: Phaser.GameObjects.Text;
 
-  // Icono y contador de orbes rojos
-  private readonly redOrbIconOuter: Phaser.GameObjects.Arc;
-  private readonly redOrbIconHighlight: Phaser.GameObjects.Arc;
-  private readonly redOrbsText: Phaser.GameObjects.Text;
+  // Contador de orbes rojos: se redibuja solo cuando cambia el número o su destello
+  private readonly orbCounter: PixelLayer;
+  private orbCounterShown = '';
+  private orbCounterPulse = 0;
+  private lastRedOrbs: number | null = null;
   private readonly pointsText: Phaser.GameObjects.Text;
 
   // Cadena de impactos estilo GoW 1
@@ -238,34 +241,10 @@ export class HudLayer {
       .setVisible(false);
     this.elements.push(this.hpText);
 
-    // 8. Icono y saldo de orbes rojos
-    const orbIconX = x;
+    // 8. Contador de orbes rojos, bajo la hoja
+    this.orbCounter = new PixelLayer(scene, 'hud-orb-counter', depth + 6, ORB_COUNTER_BOX.w, ORB_COUNTER_BOX.h);
+    this.orbCounter.setScrollFactor(0);
     const orbIconY = CONFIG.presentation.hud.infoY + 10;
-
-    this.redOrbIconOuter = scene.add
-      .circle(orbIconX, orbIconY, 3.5, 0xef4444)
-      .setStrokeStyle(1, 0xb91c1c)
-      .setScrollFactor(0)
-      .setDepth(depth + 6);
-    this.elements.push(this.redOrbIconOuter);
-
-    this.redOrbIconHighlight = scene.add
-      .circle(orbIconX - 1, orbIconY - 1, 1.2, 0xfca5a5)
-      .setScrollFactor(0)
-      .setDepth(depth + 7);
-    this.elements.push(this.redOrbIconHighlight);
-
-    this.redOrbsText = scene.add
-      .text(barX, orbIconY - 4, 'ORBES: 0', {
-        fontFamily: 'monospace',
-        fontSize: '9px',
-        color: '#fca5a5',
-      })
-      .setOrigin(0, 0)
-      .setScrollFactor(0)
-      .setDepth(depth + 6)
-      .setShadow(1, 1, '#000000', 1);
-    this.elements.push(this.redOrbsText);
 
     this.pointsText = scene.add
       .text(barX + 56, orbIconY - 4, 'PUNTOS: 0', {
@@ -502,6 +481,7 @@ export class HudLayer {
   ): void {
     this.magicSelector = advanceMagicSelector(this.magicSelector, actions);
     this.render(player, dt, boss, combatStats);
+    this.renderOrbCounter(player ? player.redOrbs ?? 0 : null);
     // render() solo enciende sus propias barras; el arte del marco vuelve a visible aquí.
     for (const art of this.skinObjects) {
       (art as Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible).setVisible(!this.hidden);
@@ -522,6 +502,26 @@ export class HudLayer {
     }
   }
 
+  /** El número sube con cada orbe que llega a Kratos y se enciende unos cuadros. */
+  private renderOrbCounter(redOrbs: number | null): void {
+    if (this.orbCounterPulse > 0) this.orbCounterPulse -= 1;
+    if (redOrbs !== null && this.lastRedOrbs !== null && redOrbs > this.lastRedOrbs) {
+      this.orbCounterPulse = ORB_COUNTER_PULSE_FRAMES;
+    }
+    this.lastRedOrbs = redOrbs;
+    const shown = this.hidden || this.barsOff || redOrbs === null ? '' : `${redOrbs}/${this.orbCounterPulse}`;
+    if (shown === this.orbCounterShown) return;
+    this.orbCounterShown = shown;
+    this.orbCounter.clear();
+    if (shown !== '' && redOrbs !== null) {
+      // el dibujo trabaja en coordenadas de la caja: la ventana se coloca al volcarla
+      this.orbCounter.setWindow(0, 0);
+      drawOrbCounter(this.orbCounter, redOrbs, this.orbCounterPulse);
+      this.orbCounter.setWindow(ORB_COUNTER_BOX.x, ORB_COUNTER_BOX.y);
+    }
+    this.orbCounter.flush();
+  }
+
   private render(
     player: EntityState | undefined,
     dt: number,
@@ -539,7 +539,6 @@ export class HudLayer {
       this.manaBarCore.setVisible(false);
       this.criticalGlow.setVisible(false);
       this.hpText.setText('HP: -/-');
-      this.redOrbsText.setText('ORBES: -');
       this.pointsText.setText('PUNTOS: -');
       this.impactCountText.setVisible(false);
       this.orbMultiplierText.setVisible(false);
@@ -653,9 +652,8 @@ export class HudLayer {
     // 6. Texto numérico
     this.hpText.setText(`HP: ${currentHp}/${maxHp}  MP: ${currentMp}/${maxMp}`);
 
-    // 7. Saldo de orbes rojos y nivel de arma
+    // 7. Puntos (el saldo de orbes rojos lo dibuja `renderOrbCounter`)
     const redOrbs = player.redOrbs ?? 0;
-    this.redOrbsText.setText(`ORBES: ${redOrbs}`);
     const points = combatStats?.points ?? 0;
     this.pointsText.setText(`PUNTOS: ${points}`);
 
@@ -804,6 +802,7 @@ export class HudLayer {
   }
 
   destroy(): void {
+    this.orbCounter.destroy();
     for (const elem of this.elements) {
       elem.destroy();
     }

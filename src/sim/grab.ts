@@ -7,6 +7,8 @@ export interface GrabStepResult {
   targetId: string | null;
   damageDealt: number;
   killed: boolean;
+  /** Red orbs this tick pays: the world throws them out of the victim. */
+  redOrbs: number;
 }
 
 /** Kratos stands over the fallen victim, who lies on the floor in front of him. */
@@ -294,6 +296,7 @@ export function stepGrab(
     targetId: null,
     damageDealt: 0,
     killed: false,
+    redOrbs: 0,
   };
 
   if (player.grabPhase === 'none') {
@@ -362,7 +365,7 @@ export function stepGrab(
 
       // Bonificación de salud y orbes rojos al ejecutar remate contextual
       player.hp = Math.min(player.maxHp, player.hp + CONFIG.enemy.legionnaire.finisherHealAmount);
-      player.redOrbs = (player.redOrbs ?? 0) + CONFIG.enemy.legionnaire.finisherBonusRedOrbs;
+      result.redOrbs += CONFIG.enemy.legionnaire.finisherBonusRedOrbs;
 
       const overkillDamage = target.hp + 50;
       damageEnemy(target, overkillDamage, 60);
@@ -546,7 +549,7 @@ export function stepGrab(
       result.targetId = target.id;
       result.damageDealt = cfg.chain.punchDamage;
       result.killed = killed;
-      player.redOrbs = (player.redOrbs ?? 0) + cfg.orbs.pummelPerHit;
+      result.redOrbs += cfg.orbs.pummelPerHit;
       if (killed) {
         killVictim(target, onKill);
       } else {
@@ -622,7 +625,7 @@ export function stepGrab(
       result.targetId = target.id;
       result.damageDealt = damage;
       result.killed = killed;
-      player.redOrbs = (player.redOrbs ?? 0) + cfg.orbs.pummelPerHit;
+      result.redOrbs += cfg.orbs.pummelPerHit;
       if (killed) {
         killVictim(target, onKill);
       } else {
@@ -685,7 +688,7 @@ export function stepGrab(
           result.targetId = target.id;
           result.damageDealt = cfg.throwDamage;
           result.killed = killed;
-          player.redOrbs = (player.redOrbs ?? 0) + cfg.orbs.toss;
+          result.redOrbs += cfg.orbs.toss;
 
           if (killed) {
             killVictim(target, onKill);
@@ -720,7 +723,7 @@ export function stepGrab(
           // Ejecución brutal como en GoW 1 PS2: quiebra al soldado y lo asienta en la cubierta
           const overkillDamage = Math.max(target.hp + 20, cfg.breakDamage);
           damageEnemy(target, overkillDamage, 60);
-          player.redOrbs = (player.redOrbs ?? 0) + cfg.orbs.rip;
+          result.redOrbs += cfg.orbs.rip;
           target.hp = 0;
           target.aiState = 'death';
           target.aiTicks = 0;
@@ -770,7 +773,7 @@ export function stepGrab(
           result.targetId = target.id;
           result.damageDealt = cfg.damage;
           result.killed = killed;
-          player.redOrbs = (player.redOrbs ?? 0) + cfg.orbs.pummelPerHit;
+          result.redOrbs += cfg.orbs.pummelPerHit;
 
           target.x = player.x + player.facing * cfg.lyingOffsetPx;
           target.y = player.y;

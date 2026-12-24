@@ -32,6 +32,12 @@ export class PixelLayer implements PixelSink {
     return this;
   }
 
+  /** 0 pins the layer to the screen (HUD). */
+  setScrollFactor(factor: number): this {
+    this.image.setScrollFactor(factor);
+    return this;
+  }
+
   fillStyle(color: number): this {
     this.buffer.fillStyle(color);
     return this;

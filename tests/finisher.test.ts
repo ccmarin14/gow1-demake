@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { withoutGrabHitstop } from './helpers/grab-hitstop';
 import { CONFIG } from '../src/config';
 import type { EntityState, GameAction } from '../src/sim/types';
+import { redPaid } from './helpers/orbs';
 import { World } from '../src/sim/world';
 
 // Each test file runs in its own process: the ticks of the chain are counted without the hitstop freezes
@@ -101,7 +102,7 @@ describe('contextual QTE finisher (BL-07, ESE-01)', () => {
     // Éxito: pasa a finisher_slam, cura 25 HP y otorga 5 orbes rojos extra
     assert.equal(p.grabPhase, 'finisher_slam');
     assert.equal(p.hp, 50 + CONFIG.enemy.legionnaire.finisherHealAmount);
-    assert.ok(p.redOrbs >= 10 + CONFIG.enemy.legionnaire.finisherBonusRedOrbs);
+    assert.ok(redPaid(world) >= 10 + CONFIG.enemy.legionnaire.finisherBonusRedOrbs);
     assert.equal(e.hp, 0);
     assert.equal(e.isDead, true);
     assert.equal(e.aiState, 'death');

@@ -1,162 +1,97 @@
 import { CONFIG } from '../config';
 import type { EntityState, OrbState } from './types';
 
-export interface OrbStepResult {
-  healed: number;
-  redCollected: number;
-}
+/** Orbs that reached Kratos, by colour. */
+export type OrbCounts = Record<OrbState['type'], number>;
 
 /**
- * Genera una colección determinista de orbes verdes y rojos que eclosionan de un enemigo derrotado.
- * Los impulsos iniciales dispersan los orbes balísticamente en abanico ascendente.
+ * Orbs thrown out of a body: red ones pay, green heal, blue give mana. They open in a fan over (x, y), centre first:
+ * the green and the blue go straight up and the red ones spread to the sides. `redValue` is what each red orb pays.
  */
-export function spawnOrbsFromDeath(
-  sourceX: number,
-  sourceY: number,
-  countRed: number,
-  countGreen: number,
-  countBlue: number = 0,
-  startIdIndex: number = 0,
+export function burstOrbs(
+  x: number,
+  y: number,
+  counts: Readonly<OrbCounts>,
+  firstId: number,
+  redValue: number = CONFIG.economy.orbs.redOrbValue,
 ): OrbState[] {
-  const orbs: OrbState[] = [];
-  const burstVy = CONFIG.economy.orbs.burstImpulseVy;
-
-  let idCounter = startIdIndex;
-
-  // 1. Orbes verdes de curación (lanzamiento central superior)
-  const greenSpread = [0, -15, 15];
-  for (let i = 0; i < countGreen; i += 1) {
-    const vx = greenSpread[i % greenSpread.length];
-    const vy = burstVy - 15 - (i % 2) * 10;
-    orbs.push({
-      id: `orb-green-${idCounter++}`,
-      type: 'green',
-      x: sourceX,
-      y: sourceY,
-      vx,
-      vy,
-      value: CONFIG.economy.orbs.greenOrbHeal,
+  const cfg = CONFIG.economy.orbs;
+  const total = counts.red + counts.green + counts.blue;
+  const step = Math.min(cfg.fanStepDeg, cfg.fanDeg / Math.max(1, total - 1));
+  const stagger = Math.min(cfg.staggerTicks, cfg.maxStaggerTicks / Math.max(1, total));
+  // what a blow pays opens half a step aside and a little tighter, so it does not lie on top of what the victim drops
+  // on the same tick
+  const award = redValue < cfg.redOrbValue;
+  const tilt = award ? step / 2 : 0;
+  const strength = award ? cfg.awardBurst : 1;
+  return Array.from({ length: total }, (_, i) => {
+    const type = i < counts.green ? 'green' : i < counts.green + counts.blue ? 'blue' : 'red';
+    // 0, +1, -1, +2, -2... steps away from straight up; neighbours are thrown at different strengths
+    const side = i % 2 === 1 ? 1 : -1;
+    const angle = (-90 + side * Math.ceil(i / 2) * step + tilt) * (Math.PI / 180);
+    const speed = cfg.burstSpeed * strength * [1, 0.72, 1.25][i % 3];
+    return {
+      id: `orb-${type}-${firstId + i}`,
+      type,
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      value: type === 'red' ? redValue : type === 'green' ? cfg.greenOrbHeal : cfg.blueOrbMana,
       ageTicks: 0,
+      hangTicks: cfg.burstTicks + cfg.hangTicks + Math.floor(i * stagger),
+      swing: side * cfg.swingDeg * (Math.PI / 180),
       absorbed: false,
-    });
-  }
+    } satisfies OrbState;
+  });
+}
 
-  // 2. Orbes rojos de experiencia / economía (abanico balístico simétrico)
-  const redSpread = [-36, 36, -20, 20, -48, 48];
-  for (let i = 0; i < countRed; i += 1) {
-    const vx = redSpread[i % redSpread.length];
-    const vy = burstVy + ((i % 3) * 12 - 12);
-    orbs.push({
-      id: `orb-red-${idCounter++}`,
-      type: 'red',
-      x: sourceX,
-      y: sourceY,
-      vx,
-      vy,
-      value: CONFIG.economy.orbs.redOrbValue,
-      ageTicks: 0,
-      absorbed: false,
-    });
-  }
-
-  // 3. Orbes azules de magia / maná (Ira de Poseidón)
-  const blueSpread = [-24, 24, 0];
-  for (let i = 0; i < countBlue; i += 1) {
-    const vx = blueSpread[i % blueSpread.length];
-    const vy = burstVy - 22 - (i % 2) * 8;
-    orbs.push({
-      id: `orb-blue-${idCounter++}`,
-      type: 'blue',
-      x: sourceX,
-      y: sourceY,
-      vx,
-      vy,
-      value: CONFIG.economy.orbs.blueOrbMana,
-      ageTicks: 0,
-      absorbed: false,
-    });
-  }
-
-  return orbs;
+/** Gives Kratos what the orb carries. */
+function collect(orb: OrbState, player: EntityState, collected: OrbCounts): void {
+  orb.absorbed = true;
+  collected[orb.type] += 1;
+  if (orb.type === 'red') player.redOrbs += orb.value;
+  else if (orb.type === 'green') player.hp = Math.min(player.maxHp, player.hp + orb.value);
+  else player.mp = Math.min(player.maxMp, player.mp + orb.value);
 }
 
 /**
- * Simulación física determinista de orbes:
- * - Primeros ticks: inercia balística de dispersión hacia arriba con leve gravedad.
- * - Tras la eclosión inicial (ageTicks > 4): atracción magnética continua hacia el pecho de Kratos (x, y - 26).
- * - A distancia <= 12 px: absorción inmediata en el héroe (curación o acumulación de orbes rojos).
+ * One tick of every orb. Each one bursts out and brakes, hangs until its `hangTicks` and then flies to Kratos' chest
+ * wherever he is, always faster, on a curve that straightens as it closes in: none can miss him or be left behind.
+ * With Kratos dead they wait in the air. `collected` counts the ones that arrive.
  */
-export function stepOrbs(
-  orbs: OrbState[],
-  player: EntityState | undefined,
-  dt: number,
-): OrbStepResult {
-  let healed = 0;
-  let redCollected = 0;
-
-  const magnetRadius = CONFIG.economy.orbs.magnetRadius;
-  const magnetSpeed = CONFIG.economy.orbs.magnetSpeed;
-  const absorbDistSq = 12 * 12; // 144 px²
-
-  for (let i = 0; i < orbs.length; i += 1) {
-    const orb = orbs[i];
-    if (orb.absorbed) {
+export function stepOrbs(orbs: readonly OrbState[], player: EntityState | undefined, dt: number, collected: OrbCounts): void {
+  const cfg = CONFIG.economy.orbs;
+  for (const orb of orbs) {
+    if (orb.absorbed) continue;
+    const flying = orb.ageTicks >= orb.hangTicks;
+    if (!flying || !player || player.isDead) {
+      if (!flying) orb.ageTicks += 1;
+      orb.vx *= cfg.burstDrag;
+      orb.vy *= cfg.burstDrag;
+      orb.x += orb.vx * dt;
+      orb.y += orb.vy * dt;
       continue;
     }
-
     orb.ageTicks += 1;
-
-    // Destino: pecho de Kratos
-    const targetX = player ? player.x : orb.x;
-    const targetY = player ? player.y - 26 : orb.y;
-    const dx = targetX - orb.x;
-    const dy = targetY - orb.y;
-    const distSq = dx * dx + dy * dy;
-
-    const canMagnetize =
-      player &&
-      !player.isDead &&
-      orb.ageTicks > 4 &&
-      distSq <= magnetRadius * magnetRadius;
-
-    if (canMagnetize) {
-      // Absorción cuando el orbe hace contacto con el cuerpo de Kratos
-      if (distSq <= absorbDistSq) {
-        orb.absorbed = true;
-        if (orb.type === 'green') {
-          const oldHp = player.hp;
-          player.hp = Math.min(player.maxHp, player.hp + orb.value);
-          healed += player.hp - oldHp;
-        } else if (orb.type === 'red') {
-          player.redOrbs += orb.value;
-          redCollected += orb.value;
-        } else if (orb.type === 'blue') {
-          player.mp = Math.min(player.maxMp, player.mp + orb.value);
-        }
-        continue;
-      }
-
-      const dist = Math.sqrt(distSq);
-      const dirX = dx / dist;
-      const dirY = dy / dist;
-
-      // Velocidad progresiva que acelera fluidamente hacia el héroe
-      const ramp = Math.min(1.2, 0.6 + orb.ageTicks * 0.04);
-      const targetVx = dirX * magnetSpeed * ramp;
-      const targetVy = dirY * magnetSpeed * ramp;
-
-      // Conducción suave de la velocidad (steering)
-      orb.vx += (targetVx - orb.vx) * 0.32;
-      orb.vy += (targetVy - orb.vy) * 0.32;
-    } else {
-      // Movimiento balístico: gravedad suave y fricción del aire
-      orb.vy += 160 * dt;
-      orb.vx *= Math.max(0, 1 - 2.0 * dt);
+    const dx = player.x - orb.x;
+    const dy = player.y - cfg.chestPx - orb.y;
+    const distance = Math.hypot(dx, dy);
+    const speed = Math.min(cfg.flightMaxSpeed, cfg.flightStartSpeed + (orb.ageTicks - orb.hangTicks) * cfg.flightAccelPerTick);
+    if (distance <= Math.max(cfg.collectPx, speed * dt)) {
+      collect(orb, player, collected);
+      continue;
     }
-
+    const angle = Math.atan2(dy, dx) + orb.swing;
+    orb.swing *= cfg.swingDecay;
+    orb.vx = Math.cos(angle) * speed;
+    orb.vy = Math.sin(angle) * speed;
     orb.x += orb.vx * dt;
     orb.y += orb.vy * dt;
   }
+}
 
-  return { healed, redCollected };
+/** Collects at once every orb still in the air (the fight is over and the world stops). */
+export function collectAllOrbs(orbs: readonly OrbState[], player: EntityState, collected: OrbCounts): void {
+  for (const orb of orbs) if (!orb.absorbed) collect(orb, player, collected);
 }

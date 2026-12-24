@@ -6,7 +6,7 @@ import { cloneCheckpoints, cloneChests, cloneEntities, DEFAULT_SCENARIO, getScen
 import type { CheckpointState, ChestState, CombatStats, EntityState, GameAction, GroundFireState, GameFlowState, OrbState, ArrowState, SavedPlayerData, WaveState, ArenaState, SimulationSnapshot } from './types';
 import { PLAYER_ID, sortActions } from './types';
 import { stepVertical, type VerticalParams } from './vertical';
-import { spawnOrbsFromDeath, stepOrbs } from './orbs';
+import { burstOrbs, collectAllOrbs, stepOrbs, type OrbCounts } from './orbs';
 import { stepArcher, stepArrows } from './archer';
 import { stepChests, collectGorgonEye, collectPhoenixFeather } from './chests';
 import { capturePlayerData, respawnAtCheckpoint, stepCheckpoints } from './checkpoint';
@@ -102,6 +102,8 @@ export class World {
   private targetPhysics = false;
   private orbs: OrbState[] = [];
   private orbIdCounter = 0;
+  /** Orbs that reached Kratos since the scenario started, for the view (its flash and its sound fire when they rise). */
+  private orbsCollected: OrbCounts = { red: 0, green: 0, blue: 0 };
   private arrows: ArrowState[] = [];
   private arrowIdCounter = 0;
   private chests: ChestState[] = [];
@@ -159,6 +161,9 @@ export class World {
   }
 
   triggerVictory(): void {
+    const player = this.entities.find((entity) => entity.id === PLAYER_ID);
+    if (player) collectAllOrbs(this.orbs, player, this.orbsCollected);
+    this.orbs = [];
     this.flowState = 'victory';
   }
 
@@ -205,6 +210,10 @@ export class World {
 
   peekOrbs(): readonly OrbState[] {
     return this.orbs;
+  }
+
+  peekOrbsCollected(): Readonly<OrbCounts> {
+    return this.orbsCollected;
   }
 
   peekArrows(): readonly ArrowState[] {
@@ -473,11 +482,16 @@ export class World {
     return arrow;
   }
 
-  spawnOrbs(x: number, y: number, redCount: number, greenCount: number, blueCount: number = 0): OrbState[] {
-    const newOrbs = spawnOrbsFromDeath(x, y, redCount, greenCount, blueCount, this.orbIdCounter);
+  spawnOrbs(x: number, y: number, redCount: number, greenCount: number, blueCount: number = 0, redValue?: number): OrbState[] {
+    const newOrbs = burstOrbs(x, y, { red: redCount, green: greenCount, blue: blueCount }, this.orbIdCounter, redValue);
     this.orbIdCounter += newOrbs.length;
     this.orbs.push(...newOrbs);
     return newOrbs;
+  }
+
+  /** What an enemy leaves when he dies; the hit chain multiplies the red orbs (D-49). */
+  private dropOrbs(x: number, y: number, drop: Readonly<OrbCounts>): void {
+    this.spawnOrbs(x, y, drop.red * orbMultiplierForImpactCount(this.impactCount), drop.green, drop.blue);
   }
 
   getEntity(id: string): EntityState | undefined {
@@ -523,6 +537,7 @@ export class World {
     this.playerLastHp = this.peekEntity(PLAYER_ID)?.hp ?? 100;
     this.orbs = [];
     this.orbIdCounter = 0;
+    this.orbsCollected = { red: 0, green: 0, blue: 0 };
     this.arrows = [];
     this.arrowIdCounter = 0;
     this.chests = cloneChests(scenario.chests ?? []);
@@ -906,7 +921,9 @@ export class World {
             if (jumpEdge) followUpEdges.push('jump');
             if (dodgeEdge) followUpEdges.push('dodge');
           }
-          stepGrab(player, this.targets, followUpEdges, undefined, steadyDirection);
+          const victim = this.targets.find((t) => t.id === player.grabTargetId);
+          const { redOrbs } = stepGrab(player, this.targets, followUpEdges, undefined, steadyDirection);
+          if (victim && redOrbs > 0) this.spawnOrbs(victim.x, victim.y - (victim.heldLying ? 8 : 18), redOrbs, 0, 0, 1);
           // Only the freeze is simulation: the shake, blood, sparks and sound of each circle blow are fired once by the
           // scene on the tick of the contact, from the same scale (`CONFIG.player.grab.shake`). These blows used to
           // also raise the strike notices, so the punch and the slam sounded twice and the first, weaker shake won.
@@ -1302,13 +1319,7 @@ export class World {
           if (target.aiState === 'death' && target.aiTicks === 0) {
             this.totalKills += 1;
             this.combatPoints += 250;
-            this.spawnOrbs(
-              target.x,
-              target.y - 18,
-              CONFIG.economy.orbs.dropPerLegionnaire.red,
-              CONFIG.economy.orbs.dropPerLegionnaire.green,
-              CONFIG.economy.orbs.dropPerLegionnaire.blue,
-            );
+            this.dropOrbs(target.x, target.y - 18, CONFIG.economy.orbs.dropPerLegionnaire);
             target.aiTicks = 1;
             if (this.waveManager) {
               this.waveManager.recordKill();
@@ -1319,13 +1330,7 @@ export class World {
           if (target.aiState === 'death' && target.aiTicks === 0) {
             this.totalKills += 1;
             this.combatPoints += 250;
-            this.spawnOrbs(
-              target.x,
-              target.y - 18,
-              CONFIG.economy.orbs.dropPerArcher.red,
-              CONFIG.economy.orbs.dropPerArcher.green,
-              CONFIG.economy.orbs.dropPerArcher.blue,
-            );
+            this.dropOrbs(target.x, target.y - 18, CONFIG.economy.orbs.dropPerArcher);
             target.aiTicks = 1;
             if (this.waveManager) {
               this.waveManager.recordKill();
@@ -1339,13 +1344,7 @@ export class World {
           if (hydraRes.orbsSpawned) {
             this.totalKills += 1;
             this.combatPoints += 250;
-            this.spawnOrbs(
-              target.x - 70,
-              target.y - 30,
-              CONFIG.enemy.hydra.dropOrbs.red,
-              CONFIG.enemy.hydra.dropOrbs.green,
-              CONFIG.enemy.hydra.dropOrbs.blue,
-            );
+            this.dropOrbs(target.x - 70, target.y - 30, CONFIG.enemy.hydra.dropOrbs);
             this.hydraDefeatedNotice = true;
           }
         }
@@ -1501,7 +1500,9 @@ export class World {
         }
       }
     }
-    stepOrbs(this.orbs, player, TICK_DT);
+    // Damage is read before the orbs arrive: a green one healing on the same tick must not hide it from the hit chain.
+    const playerAfterHp = player?.hp;
+    stepOrbs(this.orbs, player, TICK_DT, this.orbsCollected);
     stepChests(this.chests, player, this.input);
 
     const activatedChk = stepCheckpoints(this.checkpoints, player, this.activeCheckpointId);
@@ -1539,17 +1540,17 @@ export class World {
 
     if (this.flowState === 'playing') {
       const hydra = this.entities.find((e) => e.kind === 'hydra');
-      if (this.mapData && hydra && hydra.isDead && player && (player.x >= 1280 || hydra.aiTicks >= 30)) {
-        this.flowState = 'victory';
+      // The level is won once the Hydra has fallen and her last orb has reached Kratos.
+      if (this.mapData && hydra && hydra.isDead && player && this.orbs.length === 0 && (player.x >= 1280 || hydra.aiTicks >= 30)) {
+        this.triggerVictory();
       }
     }
 
-    const playerAfterHp = this.peekEntity(PLAYER_ID)?.hp;
     if (playerBeforeHp !== undefined && playerAfterHp !== undefined && playerAfterHp < playerBeforeHp) {
       this.resetImpactChain();
     }
-    if (playerAfterHp !== undefined) {
-      this.playerLastHp = playerAfterHp;
+    if (player) {
+      this.playerLastHp = player.hp;
     }
 
     this.tick += 1;
