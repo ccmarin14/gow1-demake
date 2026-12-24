@@ -23,17 +23,18 @@ Verificación completa de un cambio: `pnpm test`, `npx tsc --noEmit -p .`, `pnpm
 
 | Acción | Tecla |
 | --- | --- |
-| Moverse | `A` / `D` o `←` / `→` |
-| Saltar / doble salto (`↓ + Espacio` baja de plataforma) | `Espacio` |
-| Ataque ligero □ / pesado △ (también en el aire; mantener `I` lanza a los enemigos) | `J` / `I` |
-| Agarre ○ (con el enemigo sujeto: `J` lanza, `I` lo parte, `K`/`L` otra vez golpea; en el aire, *Harpoon*) | `K` / `L` |
-| Guardia / desvío | `Q` |
-| Rodar | `Shift` |
-| Magia | `U` |
-| Interactuar (cofres) | `E` |
+| Moverse | `A` / `D` |
+| Saltar / doble salto (`S` + `K` baja de plataforma) | `K` |
+| Ataque ligero □ / pesado △ (también en el aire; mantener `I` levanta a los enemigos) | `J` / `I` |
+| Agarre ○ (con el enemigo sujeto: `J` lanza, `I` lo parte, `L` otra vez golpea; con un enemigo en el aire, *Harpoon*) | `L` |
+| Guardia L1 (tocada justo antes del golpe, también desvía) | `Q` |
+| Contraataque R1 (justo antes del golpe) | `U` |
+| Rodar adelante / atrás | `Shift` / `Ñ` |
+| Magia L2 | `E` |
+| Interactuar R2 (cofres) | `O` |
 | Pausa / silenciar | `Escape` / `M` |
 
-En el celular hay botones táctiles equivalentes (□, △, ○). El mapa completo y la especificación de cada mecánica están en [`docs/direccion.md`](docs/direccion.md).
+En el celular hay botones táctiles equivalentes (□, △, ○, ✕, L1, L2, R1, R2). El mapa completo y la especificación de cada mecánica están en [`docs/direccion.md`](docs/direccion.md).
 
 ## Estructura
 

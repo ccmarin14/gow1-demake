@@ -8,43 +8,33 @@
 
 ## 2. Mapa de controles
 
-El mapa actual de teclado corresponde al diseño de la tabla siguiente; la comodidad en celular y el mando físico aún esperan prueba. La tabla histórica describe los controles anteriores, no las teclas actuales:
+Los botones son los del primer *God of War* de PS2 (D-65). La tabla sale de `src/input/buttonMap.ts` y `src/input/touchControls.ts`; `tests/button-map.test.ts` la protege. La comodidad en celular y el mando físico aún esperan prueba.
 
-| Acción de dominio | Tecla | Equivalente PS2 | Uso |
+| Acción de dominio | Teclado | Mando y celular | Uso |
 | --- | --- | --- | --- |
-| `move-left` / `move-right` | `A` / `D` o `←` / `→` | Stick izquierdo | Movimiento horizontal y orientación (`facing`). |
-| `jump` | `Espacio` | Cruz ($\times$) | Salto simple, doble salto y descenso en plataformas (`Abajo + Espacio`). Un ataque en el aire gasta el doble salto hasta aterrizar (D-40). |
-| `light-attack` | `J` (□ en pantalla táctil) | Cuadrado (□) | Combo de 6 □ en el suelo: cada `J` en el final del golpe anterior encadena el siguiente, y mantener la dirección contraria da vuelta a Kratos (D-37). En □6 no hace nada. |
-| `dodge` | `Shift` | Stick derecho | Evasión terrestre con ventana de invulnerabilidad. |
-| `heavy-attack` | `I` (△ en pantalla táctil) | Triángulo (△) | △ en tres niveles por tiempo; en el aire, el golpe vertical (D-37). |
-| `grab` | `K` / `L` (○ en pantalla táctil) | Círculo (○) | Agarre terrestre; con el enemigo sujeto: `□` lanza (*Toss*), `△` lo parte en dos (*Rip*), `○` repetido son tres puñetazos y el azote al suelo, y las 4 puñaladas salen solas. En el *Toss*, la dirección mantenida durante el giro decide hacia qué lado sale el soldado. En el aire, *Orion's Harpoon* con cadena contra enemigos en `juggle`. Especificación en §6.1. |
+| `move-left` / `move-right` / `move-down` | `A` / `D` / `S` | Stick izquierdo; `◀` `▶` `▼` | Movimiento y orientación. Abajo + ✕ baja de una plataforma. |
+| `jump` | `K` | ✕ | Salto y doble salto (✕, ✕). Un ataque en el aire gasta el doble salto hasta aterrizar (D-40). |
+| `light-attack` | `J` | □ | Combo de 6 □ en el suelo y de 3 en el aire. La dirección pulsada junto con el botón da vuelta a Kratos (D-37). |
+| `heavy-attack` | `I` | △ | Tocar: tajo doble. **Mantener: levanta al enemigo** y, si se sigue sosteniendo, Kratos salta tras él. En el aire, el golpe vertical. |
+| `grab` | `L` | ○ | Agarre (§6.1); con un enemigo en el aire, *Orion's Harpoon*. |
+| `guard` | `Q` | L1 | Guardia frontal. Tocada justo antes del golpe, también lo desvía (§6.2). |
+| `counter` | `U` | **R1** | **Contraataque:** pulsado justo antes del golpe, lo desvía (§6.2). Si no había golpe que desviar, Kratos queda vulnerable. |
 | `magic` | `E` | L2 | Magia activa (*Ira de Poseidón*). |
-| `context-action` | `U` | R2 | Interacción con cofres y entorno. |
-| `guard` | `Q` | L1 | Guardia frontal con ambas espadas alzadas; tocarlo justo antes del golpe lo desvía (*parry*). Ver §6.2. |
-| `pause` | `Escape` | Start | Pausa. |
+| `context-action` | `O` | **R2** | Interacción con cofres y entorno. |
+| `dodge-forward` / `dodge-back` | `Shift` / `Ñ` | Stick derecho; botones «Adelante» y «Atrás» | Rodar, con invulnerabilidad. |
+| `pause` | `Esc` | Start; botón de pausa | Pausa. En los menús, L1 y R1 cambian de pestaña. |
 
-Tras 2 a 4 □, △ lanza *Plume of Prometheus*; tras 5 □, *Spirit of Hercules* (§6). Rodar, saltar, cubrirse o lanzar magia corta al instante cualquier □ o △ básico, aun antes de pegar; los remates comprometen hasta su cierre (D-61). △ (`I`, o el botón △ táctil) tiene tres niveles por tiempo: tocar es el golpe pesado, mantener hasta el final de la carga lanza a los enemigos **verticalmente hacia arriba** sin que Kratos salte y seguir sosteniendo lo hace saltar tras ellos (*Ascension*). En el aire, `J` encadena tres golpes que mantienen suspendido al enemigo, `I` el golpe vertical y `K`/`L` (○) lanza *Orion's Harpoon* para enganchar al enemigo elevado y estamparlo contra el suelo; un salto corta un golpe aéreo con el doble salto. En el suelo, `K`/`L` (○) sujeta a un enemigo sano permitiendo elegir entre arrojarlo como proyectil (`J`/□), quebrarlo (`I`/△) o azotarlo (`K`/`L`/○), o inicia el remate QTE si está debilitado (`hp <= 20`).
+Ningún movimiento pide L1 más otro botón: levantar es △ mantenido, nunca L1 + △ (con la guardia arriba, △ no hace nada).
 
-### Mapa acordado y estado de implementación
+Tras 2 a 4 □, △ lanza *Plume of Prometheus*; tras 5 □, *Spirit of Hercules* (§6). Rodar, saltar, cubrirse o lanzar magia corta al instante cualquier □ o △ básico, aun antes de pegar; los remates comprometen hasta su cierre (D-61). El repertorio completo, golpe por golpe, está en §6.
 
-Este mapa toma como referencia *God of War 2*, adaptado a la vista lateral y a cada dispositivo; la selección de magia y las funciones indicadas como «por definir» siguen pendientes. Su comodidad, especialmente en celular, queda pendiente de probar con el usuario.
+### Pendiente del mapa
 
-| Acción | Celular | Teclado | Mando conectado a PC |
-| --- | --- | --- | --- |
-| Mover / bajar | `◀`, `▶`, `▼` | `A`, `D`, `S` | Stick izquierdo |
-| Ataque ligero / fuerte / agarre / salto | Rombo PlayStation: `□` izquierda, `△` arriba, `○` derecha, `✕` abajo | `J` / `I` / `L` / `K` | `□` / `△` / `○` / `✕` |
-| Bajar de plataformas | `▼ + ✕` | `S + K` | Abajo + `✕` |
-| Guardia | `L1` | `Q` | `L1` |
-| Magia | `L2` | `E` | `L2` |
-| Interactuar | `R1` | `U` | `R1` |
-| Rodar | Botones «atrás» y «adelante» | `Ñ` atrás / `Shift` adelante | Stick derecho en la dirección deseada |
-| Seleccionar magia | Por definir | Flechas reservadas para más adelante, no para movimiento | Cruceta reservada para más adelante |
-| `R2` | Por definir | `O`, función por definir | `R2`, función por definir |
-| Pausa | Por definir | `Esc` | Por definir |
+La selección de magia (flechas en teclado, cruceta en el mando) está por definir.
 
-«Adelante» y «atrás» se refieren a la orientación de Kratos. El lanzamiento de la magia actual con una pulsación es una adaptación del proyecto, no una copia de todas las combinaciones de *God of War 2*. `R1` se propone para cofres y otras interacciones; los puntos de enganche son una posibilidad futura, no una mecánica comprometida por este mapa. En mandos que no sean PlayStation se mostrarán los equivalentes cuando sea posible.
+«Adelante» y «atrás» se refieren a la orientación de Kratos. El lanzamiento de la magia actual con una pulsación es una adaptación del proyecto. En mandos que no sean PlayStation se mostrarán los equivalentes cuando sea posible.
 
-Antes de dar el diseño por definitivo, probar el alcance de `L1`, `L2` y `R1`, el multitoque y la visibilidad con dos rodadas en un celular real; probar también `Shift` y `Ñ` durante el combate. Permitir reasignar teclas es una mejora recomendada para teclados sin `Ñ`, pendiente de decisión. Referencia para `R1`, cofres y puntos de enganche: [guía de *God of War 2*](https://www.supercheats.com/playstation2/walkthroughs/godofwarii-walkthrough02.txt).
+Antes de dar el diseño por definitivo, probar el alcance de `L1`, `L2`, `R1` y `R2`, el multitoque y la visibilidad con dos rodadas en un celular real; probar también `Shift` y `Ñ` durante el combate. Permitir reasignar teclas es una mejora recomendada para teclados sin `Ñ`, pendiente de decisión.
 
 **Distribución en celular, pendiente de probar con el usuario:**
 
@@ -114,21 +104,35 @@ Criterio: se implementa lo que respaldan el manual oficial, el cartel del juego 
 
 **Fuentes:** manual oficial de PS2 en español (SCES-53133, archive.org `god-of-war-manueal-espan-ol-a-color`: controles de suelo y aire, sin lista de combos); video de la colección remasterizada con el nombre y los botones de cada golpe (YouTube `0X9RiODtCB4`, "Kratos Moveset Showcase"); guía de GameFAQs (A_I_e_x) y controles de Neoseeker (vía web.archive.org); wiki de Fandom *Blades of Chaos*. GameSpot, StrategyWiki y GameFAQs directos dan 403.
 
-| Tema | Decisión | Respaldo |
-| --- | --- | --- |
-| Cadena de □ | 6 golpes; *Plume of Prometheus* tras □□△ | Cartel "Light Attack" del video (6 □) |
-| △ | Tres niveles por tiempo: golpe (tajo doble secuencial, dos impactos de 10), lanzador (el enemigo sube **verticalmente** sin empuje horizontal, Kratos se queda en tierra) y *Ascension* (Kratos salta tras él) | Manual: "△ mantener: lanzar al enemigo y seguirlo"; GameFAQs: "Kratos salta con él"; Neoseeker: "lanzar, luego saltar". **Los tiempos y el tajo doble son del usuario** (pasos 68 a 71; sin fuente). |
-| *Plume of Prometheus* | Tras 2, 3 o 4 □ + △. 1 □ + △ es el △ normal; 6 □ no encadena | *Plume* es de nivel 1 (StrategyWiki, *Chains of Olympus*: □□△). **La regla de 2 a 4 □ es del usuario** (pasos 74 y 76). |
-| *Spirit of Hercules* | 5 □ + △: la cinemática de *Plume* más lenta, con salto corto hacia adelante, ralentización entre el ápice y el suelo, 64 de daño en total (dos impactos de 32) y fuego residual | **Con respaldo parcial.** La lista de movimientos de la guía de orbes de Supercheats ([`godofwar-walkthrough35.txt`](https://www.supercheats.com/playstation2/walkthroughs/godofwar-walkthrough35.txt)) da *Spirit of Hercules* como △△△ de **nivel 3** de las Espadas del Caos ("muy poderoso pero lento"), no 5□+△ de nivel 1. Nuestra versión (5 □ + △ en el nivel 1) es **decisión del usuario** (pasos 75 a 78, D-41). |
-| △ dentro de la cadena de □ | Arranca el △ normal desde la ventana de cualquier □ | Regla general de los combos; sin variantes propias en las fuentes |
-| □ aéreo | 3 golpes distintos con la caída frenada que mantienen suspendido al enemigo en `juggle` sin alejarlo | Cartel AIR □□□ y manual ("ataque horizontal") |
-| △ aéreo | Lazo vertical y caída con impacto, igual tras cualquier □ aéreo | Cartel AIR △, manual ("ataque vertical") y video |
-| Remate de □ (□6) | Empieza atrás, anillo de atrás hacia adelante y látigo doble al frente | **Decisión del usuario**: el análisis del video no fue concluyente |
-| Ataque al salir de una rodada | Solo con búfer, sin golpes especiales | Sin respaldo; la evasión ofensiva es de nivel 4 |
-| Remate aéreo fuerte (□□□△), dos niveles de lanzador en suelo | No existen (*Spirit of Hercules* es un remate de suelo, ver arriba) | Sin respaldo en ninguna fuente |
-| Agarre con ○, opciones de presa y *Orion's Harpoon* | ○ = `K` / `L` en teclado y botón `○` táctil (D-42, BL-06, BL-07). Sistema de 10 eslabones secuenciales desglosados en el apartado siguiente (§6.1). | Manual oficial de PS2 (pág. 10 y 14: controles de presa y arpón); video *Kratos Moveset Showcase* (`0X9RiODtCB4`, fotogramas 75 a 96: *Lunge*, *Break Free*, *Grab 1* tap ○, *Grab 2* □ throw, *Grab 3* △ rip, *Orion's Harpoon*); contraste web del 2026-11-12 en §6.1 (el desgarro con △ da orbes medios; el 0 solo consta para la arpía). |
+**Regla (D-65):** los ataques son los del set inicial, sin mejoras. Lo que no tiene equivalente sigue como está y espera decisión en `docs/estado.md` («Fuera del set inicial: por decidir»).
 
-**Contraste del nivel 1 con la lista de movimientos de Supercheats (2026-11-17).** La guía de orbes lista por nivel las Espadas del Caos. Nivel 1 (el nuestro): *Icarus Lift* (X, X: doble salto), *Ascension* (△ mantenido: lanza al enemigo y a Kratos), *Orion's Harpoon* (○ tras lanzar al enemigo), *Hades Revenge* (tocar L1 justo antes del golpe: parry) y *Plume of Prometheus* (□, □, △: derriba y rompe los escudos mágicos). Todo está en el juego y probado; las diferencias son las de arriba: la regla de 2 a 4 □ antes de *Plume* y el *Spirit of Hercules* de nivel 1 son decisiones del usuario. Son de niveles superiores y **no** se implementan: *Apollo's Ascension*, *Hermes Rush*, *Tempest of the Fates*, *Cyclone of Chaos* (L1 + □), *Valor of Hercules* (△△□), *Rising Helios*, *Hermes Fury*, *Lance of the Furies* y *Might of Hercules*. La contraofensiva tras un parry (□, △ o R1) también es de nivel 3 en la guía; la que tenemos es del equipo.
+**Tiempos.** Se miden en ticks (60 por segundo) sobre `moveset.mp4`. Nuestra cadena de □, aprobada, corre a 0,8 del video; esa es la escala con la que se compara el resto. El video no muestra cuándo se pulsa el botón y hay una sola toma de cada golpe: el primer impacto es aproximado.
+
+| Movimiento | Botón | Antes | Ahora | Fuente | Estado |
+| --- | --- | --- | --- | --- | --- |
+| Combo de □ | □ ×6 | 6 golpes de 10; impactos cada 19 a 34 ticks | Igual | Cartel "Light Attack" del video (6 □, impactos cada 18 a 30 ticks) | Coincide. La forma del sexto es del usuario. |
+| Tajo doble | △ | Dos impactos de 10, ticks 12 y 26 | Igual | El video muestra dos hojas, una tras otra (ticks 44 y 52, dentro de △△□); sin toma de un △ suelto | Coincide en forma. El ritmo es del usuario (pasos 68 a 71): en la lista. |
+| Lanzador | △ mantenido, soltado tras el corte | Sube al enemigo en vertical; Kratos se queda | Igual | Neoseeker ("lanzar, luego saltar"); el clip *Harpoon* del video lo muestra sin salto | Coincide. |
+| *Ascension* | △ mantenido | Lanza en el tick 24 y salta en el 33; vuelo de 63 | Igual | Manual ("△ mantener: lanzar al enemigo y seguirlo"), StrategyWiki; video: 54, 78 y vuelo de 72 | Botón, efecto y vuelo coinciden. La carga corta es del usuario (pasos 63 a 65): en la lista. |
+| *Plume of Prometheus* | □ □ △ | Azote al suelo 19 ticks después de △ | **26 ticks**, con el mismo recorrido de las hojas; 20 de daño y fuego | StrategyWiki, Supercheats (□□△, nivel 1); video: 32 a 36 ticks | **Cambió.** |
+| *Plume* tras 3 o 4 □ | □ ×3-4 △ | Sale igual que tras 2 | Igual (con el ritmo nuevo) | Ninguna; decisión del usuario (pasos 74 y 76) | En la lista. |
+| *Spirit of Hercules* | □ ×5 △ | 64 de daño en dos impactos | Igual | Supercheats lo da como △△△ de nivel 3; la entrada es del usuario (D-41) | En la lista. |
+| □ aéreos | □ ×3 en el aire | Tres golpes de 10, impactos en 4, 10 y 22 | Igual | Cartel AIR □□□ y manual ("ataque horizontal"); video: 18, 30 y 54 | Botón y golpes coinciden; van al doble de rápido: en la lista. |
+| △ aéreo | △ en el aire | Lazo vertical y caída, impacto en el tick 14 | Igual | Cartel AIR △, manual ("ataque vertical"); video: 20 | Coincide. |
+| *Orion's Harpoon* | ○ con un enemigo en el aire | Desde el suelo o el aire; ○ otra vez lo repite | Igual | StrategyWiki, Supercheats (*Death Bounce*); el video lo muestra desde el suelo y repetido | Coincide. |
+| *Icarus Lift* | ✕ ✕ | Doble salto, 58 ticks en el aire | Igual | StrategyWiki, Supercheats; video: 66 | Coincide. Un golpe aéreo lo gasta (D-40): en la lista. |
+| Agarre y *whiff* | ○ | §6.1 | Igual | Manual, Supercheats | Coincide. |
+| *Pummel* | ○ ○ ○ | §6.1 | Igual | Supercheats, *Grab 1* del video | Coincide; tres puñetazos y puñaladas solas son del usuario. |
+| *Toss* | ○ □ | §6.1 | Igual | Supercheats, *Grab 3* del video | Coincide; el giro dirigido es del usuario. |
+| *Rip* | ○ △ | §6.1 | Igual | Supercheats, *Grab 2* del video | Coincide. |
+| Rodar | Stick derecho | Evasión con invulnerabilidad; □ o △ salen al terminar | Igual | Manual. La evasión ofensiva es de nivel superior | Coincide. |
+| Bloqueo | L1 | De frente no quita vida | Igual | Manual, Supercheats, Neoseeker | Coincide. |
+| Contraataque (*Hades Reverse*) | **R1**, o L1 tocado a tiempo | Solo L1 tocado (6 ticks) | **R1 desvía desde que se pulsa durante 8 ticks**; al fallar, 18 ticks vulnerable. L1 tocado sigue igual | R1: StrategyWiki y un foro de GameFAQs. L1: Supercheats, Neoseeker y el rótulo del video | **Cambió.** Contradicción en §6.2. |
+| Interactuar | **R2** | R1 | **R2** | StrategyWiki | **Cambió.** |
+| *Ira de Poseidón* | L2 | Magia activa | Igual | Manual; no es un golpe de las Espadas | Coincide; se recibe en el altar (D-63). |
+| Remate contextual | ○ sobre un enemigo débil | Inalcanzable con el legionario (C-O1) | Igual | Supercheats: solo enemigos grandes | En la lista. |
+
+△ dentro de la cadena de □ (salvo tras 2 a 5 □) arranca el △ normal. No existen, por ser de niveles superiores o no tener respaldo: *Apollo's Ascension*, *Hermes Rush*, *Tempest of the Fates*, *Cyclone of Chaos* (L1 + □), *Valor of Hercules* (△△□), *Rising Helios*, *Hermes Fury*, *Lance of the Furies*, *Might of Hercules* y los golpes tras un desvío (*Hades Revenge*, nivel 3).
 
 ### 6.1 El botón Círculo (○): especificación
 
@@ -170,21 +174,24 @@ Criterio: se implementa lo que respaldan el manual oficial, el cartel del juego 
 **Calidad y cómo se mide.** Pruebas de continuidad y de contacto con mutación comprobada; grabación del juego real tick a tick junto al fotograma del video (`scripts/verify/grab_rec.sh`, `grab_sheet.py`); y auditorías independientes de solo lectura (`docs/archivo/auditoria-circulo-*.md`) que dieron NO APROBADO a la primera versión (notas medias de 3) y 6 a la segunda, con las puñaladas aprobadas. Los cuadros siguen siendo borradores 3D con la cabeza sin terminar (F4).
 
 
-### 6.2 Bloqueo (L1)
+### 6.2 Bloqueo (L1) y contraataque (R1)
 
 **Qué dicen las fuentes del GoW 1 de PS2** ([guía por secciones de Supercheats](https://www.supercheats.com/playstation2/walkthroughs/godofwar-walkthrough33.txt), la misma que sirvió para ○):
-- L1 bloquea. "Púlsalo justo antes del ataque de un enemigo para desviarlo (*parry*)": en nivel 1 es el movimiento *Hades Reverse*, un toque de L1 antes de que el golpe conecte.
+- L1 bloquea. "Púlsalo justo antes del ataque de un enemigo para desviarlo (*parry*)": en nivel 1 es el movimiento *Hades Reverse*.
+- **Las fuentes se contradicen en el botón del desvío.** StrategyWiki y un foro de GameFAQs dicen R1 justo antes del golpe; Supercheats, Neoseeker y el rótulo del video ("Press L1 right before enemy's attack") dicen L1. El usuario eligió R1; L1 tocado a tiempo se conserva porque también tiene respaldo.
 - El contraataque tras el desvío (*Hades Revenge*) es de nivel 3: fuera de este juego.
 - Los ataques bloqueables no quitan vida al cubrirse. El usuario señala como excepción el mordisco de la hidra mayor contra el soporte alto del barco; no se debe identificar con un ataque actual sin contrastarlo.
 - Los enemigos también bloquean: los minotauros se guardan de muchos golpes y los soldados no-muertos llevan escudo (se rompen con *Plume of Prometheus*). **Nuestro legionario no lleva escudo (D-51), así que no bloquea.**
 - Rodar es con el stick derecho. No se describe un ataque que atraviese siempre el bloqueo ni una marca visual para él.
 
-**Cómo está en el juego (paso 125):**
+**Cómo está en el juego:**
 
 | Regla | Valor | Respaldo |
 | --- | --- | --- |
 | Bloquear con `Q` en suelo | Guardia frontal con ambas espadas alzadas (`guard-a` al subir, `guard-b` en guardia sostenida); la pose sostenida está aprobada (BL-28) | Fuente + decisión del usuario |
-| Desvío | Los primeros `parryWindowTicks` (6) de la guardia desvían ataques frontales sin daño y aturden al atacante | Fuente (*Hades Reverse*) |
+| Contraataque con R1 (`U`) | En el suelo y con las manos libres, o cortando un □ o △ básico, desvía desde el tick en que se pulsa y durante `counter.windowTicks` (8) los golpes y flechas de frente, sin daño, y aturde al atacante. La dirección pulsada a la vez gira a Kratos. Al desviar, el tiempo va lento medio segundo y Kratos queda libre | Orden del usuario (D-65); el video muestra el momento lento |
+| Precio de fallar R1 | Si no desvió nada, `counter.missTicks` (18) sin poder cubrirse, rodar, saltar, atacar ni lanzar magia, y los golpes entran completos: pulsarlo sin parar cubre menos de un tercio del tiempo | Decisión del equipo; sin fuente |
+| Desvío con L1 | Los primeros `parryWindowTicks` (6) de la guardia desvían igual | Fuente (*Hades Reverse*) |
 | Bloqueo sostenido | Los ataques bloqueables de frente no quitan vida; un ataque desde atrás alcanza a Kratos | Decisión del usuario |
 | Golpe que rompe la guardia | No pertenece a los ataques del legionario inicial; queda para otros enemigos. El mordisco de la hidra mayor contra el soporte alto es una excepción que falta identificar en el juego | Decisión del usuario |
 
@@ -401,7 +408,7 @@ Todos los elementos del entorno usan una paleta dedicada (`palette/environment.j
 | **1. Proa y escotilla** (§10, tramos 2 y 3) | Tormenta marina en parallax + cubierta de proa con barandillas rotas, mástil y puerta cerrada del camarote al fondo. | Suelo de tablones de madera con borde iluminado, escotilla de piso con cadenas (estados: `closed`, `shaking`, `open`), punto de guardado (haz dorado) y cofre rojo. |
 | **2. Bodega y primera Hidra** (§10, tramo 4) | Interior del casco con costillas de madera, faroles colgantes y abertura lateral derecha inundada por donde emerge el cuello de la Hidra. | Suelo de bodega, pilas de escombros destructibles que bloquean el paso (estados: `intact`, `damaged`, `broken`). |
 | **3. Vigas sobre agua baja** (§10, tramo 5) | Continuación alta de la bodega con entramado de madera al fondo y nivel inferior inundado. | Tres módulos de viga visualmente distinguibles con sutileza (madero firme, madero agrietado que cede/cae y tabla falsa con nudo/tono distinto), escalera vertical de retorno y superficie de agua baja con espuma. |
-| **4. El prisionero y salida** (§10, tramos 6 y 7) | Muro de bodega con celda enrejada (marinero detrás de los barrotes) y marco de la puerta hacia cubierta. | Reja interactiva (R2 / `E`), cofre de orbes rojos y puerta final al caos de cubierta. |
+| **4. El prisionero y salida** (§10, tramos 6 y 7) | Muro de bodega con celda enrejada (marinero detrás de los barrotes) y marco de la puerta hacia cubierta. | Reja interactiva (R2 / `O`), cofre de orbes rojos y puerta final al caos de cubierta. |
 
 ### Referencias de arte (D-59)
 

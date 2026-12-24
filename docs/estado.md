@@ -37,6 +37,7 @@ Cuadros commiteados sin tu aprobación (regla de `AGENTS.md`); ninguno sirve de 
 | Bloque 1 de las hordas | El ritmo de las dos oleadas, el sello en movimiento, la cámara, y si el contador de impactos debe dejar de tapar la cara del león. | `docs/tmp/mapa/bloque-1.gif`, o el juego. |
 | Legionarios que atacan más | Si la presión se siente justa y divertida. Se ajusta en `CONFIG.enemy.legionnaire`. | `docs/tmp/ia/pelea-antes.gif` y `pelea-despues.gif`, o el juego. |
 | Ascensión, △ aéreo y chispas | Que el combo aéreo y el golpe vertical se sientan firmes. | `docs/tmp/ataques/*.gif`, o el juego. |
+| Contraataque con R1 y ritmo de *Plume* | Que R1 a tiempo se sienta justo, que fallarlo cueste lo debido y que *Plume* pese sin volverse lenta. | `docs/tmp/set-inicial/*.gif`, o el juego. |
 | Altar de Poseidón y segundo bloque | Que el altar se lea como el lugar que da el poder y combine con la cubierta. | El juego, después del segundo bloque. |
 
 **Cuadro en revisión (BL-32):** `kratos-magic-tension` ya vive en `grids/kratos/`, genera su PNG con `pnpm art` y se carga en producción; se commiteó sin aprobación porque no pudiste verlo antes. Es el mismo cuadro en los 2 ticks de entrada, en el calambre y en los 2 de salida; solo el temblor distingue el tramo tenso. La cabeza es la de `idle-00` actual (blockout sin tatuaje), no la vieja de `0af23ae`, así que no aparece rojo solo durante la magia. Si lo rechazas se corrige en un commit nuevo. Anclajes: los calculó `build_anchors.py` desde el maniquí y ahora `build_anchors.py` conserva las entradas dibujadas a mano al regenerar el resto.
@@ -49,6 +50,22 @@ Cuadros commiteados sin tu aprobación (regla de `AGENTS.md`); ninguno sirve de 
 | **Harpoon** | Verificación con teclas reales | La ventana de ○ en el aire tras el lanzador es corta y no se pudo encadenar con teclas CDP en Chrome sin cabeza; solo hay pruebas unitarias. | Probarlo a mano; si resulta corta, ensanchar la ventana en `CONFIG`. |
 | **M1** | ~~Fuerza de la *Ira de Poseidón*~~ **Resuelto (BL-51):** se adoptó el punto medio. Un lanzamiento aplica **14 impactos de 4** (56 de daño) al enemigo que está en los pies de Kratos, 11 impactos (44) a 20 px y 2 (8) a 80 px, porque el frente de onda llega más tarde. Deja al legionario (60) con 4 de vida y mata al arquero (40); el aturdimiento se renueva en cada impacto. Las cifras de 13 / 25 / 37 impactos por enemigo en el original siguen sin confirmar. Estudio y fuentes en [`archivo/investigacion-magia-gow1.md`](archivo/investigacion-magia-gow1.md). | Queda como referencia de la decisión tomada; los niveles con orbes y *Wrath of Poseidon* siguen sin implementar. |
 
+**Fuera del set inicial: por decidir (D-65).** Nada de esto se tocó. La tabla completa de ataques está en `direccion.md` §6.
+
+| Qué | Qué dice la referencia | Recomendación |
+| --- | --- | --- |
+| *Spirit of Hercules* (5 □ + △) | △△△, de nivel 3 | **Bloquear hasta que haya mejoras.** Es el único golpe claramente de un nivel superior. |
+| Legionarios *furiosos* (la hoja no los interrumpe) | Sin equivalente | **Mantener** solo en la horda que presenta la *Ira* (D-63); quitarla si se siente injusta. |
+| *Plume* tras 3 o 4 □ | Solo tras 2 | **Mantener:** perdona un □ de más y no da un golpe nuevo. |
+| △ mantenido: lanza en el tick 24 y salta en el 33 | 43 y 62 a nuestra escala | **Mantener:** quitaste esa espera en los pasos 63 a 65. |
+| △ tocado: impactos en 12 y 26 | Hacia 35 y 42 a nuestra escala, medido dentro de otro combo | **Mantener:** el ritmo lo fijaste en los pasos 68 a 71. |
+| □ aéreos: impactos en 4, 10 y 22 | 14, 24 y 43 a nuestra escala | **Mantener.** Probado al ritmo del video: el combo empezado medio segundo después de *Ascension* pasa de 3 impactos a 0. |
+| Forma del sexto □ | El video muestra 6 □, sin claridad en el último | **Mantener.** |
+| *Pummel* con tres puñetazos y puñaladas solas; giro dirigido del *Toss* | El *Pummel* se alarga con ○; el *Toss* no se dirige | **Mantener:** los pediste así. |
+| Un golpe aéreo gasta el doble salto (D-40) | Sin fuente | **Mantener.** |
+| L1 tocado a tiempo también desvía | Las fuentes se dividen entre L1 y R1 | **Mantener los dos.** |
+| Remate contextual | Solo en enemigos grandes | **Mantener apagado** hasta tener uno (C-O1). |
+
 ### Decisiones de combate (referencia)
 
 Qué hace el juego frente a GoW 1, por mecánica; "a confirmar" marca lo que no se pudo verificar en una fuente (las wikis especializadas no fueron accesibles). El combate de ○ (agarre, *Toss*, *Rip*, remates) está especificado en `docs/direccion.md` §6.1.
@@ -59,7 +76,7 @@ Qué hace el juego frente a GoW 1, por mecánica; "a confirmar" marca lo que no 
 | C2 | Golpes pesados y finales | △ en tres niveles por tiempo: tajo doble secuencial (dos impactos de 10), lanzador y *Ascension* (D-37). *Spirit of Hercules* (5 □ + △, 64 de daño en total, salto corto con ralentización, D-41). Los tiempos de los niveles son del usuario. | Manual: "△ mantener: lanzar al enemigo y seguirlo"; Neoseeker: lanzar, luego saltar. **Sin respaldo** para el tajo doble ni para *Spirit* con esa entrada (en *Chains of Olympus* es △△△ de nivel 3; en el GoW 1 original no se confirmó): son decisión del usuario. |
 | C3 | Ataques aéreos | Tres □ aéreos (con caída frenada) y △ aéreo con impacto; un salto los corta con el doble salto. | Manual: "ataque horizontal" y "ataque vertical"; cartel del juego: AIR □□□ y AIR △. |
 | C6 | Embestida | No existe; no es de nivel 1 (*Hermes Rush* es de nivel 2). | Fuera del alcance de nivel 1. |
-| C7 | Guardia y desvío | Guardia con `O`; desvío (*parry*) en los primeros ticks, que aturde al legionario y refleja flechas. | A confirmar. |
+| C7 | Guardia y desvío | Guardia con L1 (`Q`); contraataque con R1 (`U`) justo antes del golpe, que aturde al legionario y refleja flechas; L1 tocado a tiempo también desvía. | R1 o L1 según la fuente (`direccion.md` §6.2). |
 | C8 | Magia | Solo *Ira de Poseidón* (costo 35, radio 90): rayo que cae sobre Kratos desde arriba, brillo local y onda que corre por el suelo hacia ambos lados; cada enemigo recibe un impacto de **4** al ser alcanzado y otro **cada 4 ticks** mientras siga dentro de la elipse (14 en los pies, 11 a 20 px, 2 a 80 px), con el aturdimiento renovado en cada uno (BL-51). Dura 84 ticks (40 % más), con elevación visual de Kratos y pose de tensión (BL-32). | Cuatro hechizos: *Furia de Zeus*, *Mirada de Medusa*, *Ira de Poseidón* y *Ejército de Hades*. El original muestra rayos claros desde arriba y una onda circular en el suelo (P-08 resuelto). La guía Prima describe una versión aérea; el nivel de desbloqueo presenta fuentes contradictorias. La duración completa, cadencia y cantidad de impactos por enemigo siguen pendientes de verificación. Detalle y fuentes en [`archivo/investigacion-magia-gow1.md`](archivo/investigacion-magia-gow1.md). |
 | C9 | Ira de los Dioses | No existe. | Sí: invulnerabilidad temporal y más daño; se recarga con orbes rojos. |
 | C10 | Hoja de Artemisa | No existe. | Arma secundaria, una espada grande con otras opciones de combate. |
@@ -221,6 +238,7 @@ Lista viva; el estado lo pone el usuario después de jugar. `—` = sin revisar;
 - **2026-12-24 · altar de la *Ira de Poseidón* (BL-60, unidad 6, D-63):** en `level1` Kratos empieza sin magia y la recibe en el altar después del segundo bloque; la conserva al morir y la pierde al reiniciar el nivel. En los demás escenarios la tiene desde el inicio. El dibujo del altar es nuevo y falta la aprobación del usuario.
 - **2026-12-24 · los legionarios presionan (D-43):** esperan más cerca, rodean a Kratos y atacan unas tres veces más seguido. Se quedaban congelados a 28,00000000000003 px, fuera de alcance por un error decimal, y anulaban el golpe si Kratos se acercaba. Un jugador medio simulado pierde 21 y 26 de vida en los bloques 1 y 2 (antes 6 y 5) y casi nunca muere. Un soldado que aparece bajo la caja ya no salta encima.
 - **2026-12-24 · ataques sin revisar:** Ascensión sube al soldado con Kratos y el combo aéreo conecta; el △ aéreo queda suspendido donde empieza; un golpe pulsado al cerrar otro, antes de caer o con la guardia alta se recuerda 12 ticks; la dirección pulsada con el botón orienta el golpe; la magia corta los golpes aéreos; las chispas salen de cada cuerpo golpeado. Daño, alcances y duraciones, iguales. `scripts/verify/attack-lab.mjs` lista qué botón pierde cada golpe.
+- **2026-12-24 · set inicial (D-65):** revisión golpe por golpe contra el primer juego de PS2. R1 (`U`) es el contraataque e interactuar pasa a R2 (`O`); *Plume* golpea al ritmo del video (26 ticks). El resto coincide o queda en «Fuera del set inicial: por decidir». Tabla en `direccion.md` §6.
 
 - **2026-11-27 · multitoque:** el usuario revisará más adelante las pulsaciones simultáneas en celular; ejemplos y estado registrados en BL-17.
 
