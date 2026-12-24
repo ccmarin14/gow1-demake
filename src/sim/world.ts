@@ -509,6 +509,8 @@ export class World {
 
   /** Moves every seal one tick; once those of the block are gone, the next block takes its place, or the level ends. */
   private stepBlocks(waveState: WaveState | null): void {
+    // An arrow still in the air can kill him after the last enemy falls: then the block is not won.
+    if (this.peekEntity(PLAYER_ID)?.isDead) this.endTicks = null;
     if (this.endTicks !== null) {
       this.endTicks -= 1;
       if (this.endTicks <= 0) this.triggerVictory();
@@ -963,7 +965,10 @@ export class World {
     if (dodgePressed) pressedNow.push(dodgePressed);
     if (magicEdge) pressedNow.push('magic');
 
-    if (this.holdAtAltar(pressedNow)) return;
+    if (this.holdAtAltar(pressedNow)) {
+      this.counterQueued = false;
+      return;
+    }
 
     const caster = this.peekEntity(PLAYER_ID);
     // R1 with nothing turned away yet: no jump, roll nor magic gets him out of it (a blow waits, see `rememberBlow`).
@@ -1145,7 +1150,7 @@ export class World {
           this.jumpQueuedTicks = jumpNow ? 0 : Math.max(0, this.jumpQueuedTicks - 1);
         }
         // The blow that was waiting comes out now that Kratos is free, as if it had just been pressed.
-        if (this.queuedBlow && inHitstun) this.queuedBlow = null;
+        if (inHitstun) this.queuedBlow = this.landingAttackBuffer = null;
         if (this.queuedBlow && this.strike === null && !isRolling(player) && !wantsGuard && player.grounded && !isCounterCommitted(player)) {
           const { button } = this.queuedBlow;
           this.queuedBlow = null;

@@ -155,6 +155,14 @@ describe('the altar', () => {
     assert.ok(kratos().grounded, 'the button that cut it does nothing else');
   });
 
+  it('does not keep an R1 pressed meanwhile for the fight that comes next', () => {
+    const { world, kratos } = touchAltar();
+    steps(world, skipFromTick + 5);
+    world.step(['counter']);
+    until(world, () => world.peekAltar()?.phase === 'spent');
+    steps(world, 5, [], () => assert.deepEqual([kratos().guardPhase, kratos().parryActive], ['none', false]));
+  });
+
   it('does not end by itself because the player was mashing when he got there', () => {
     const { world } = touchAltar();
     for (let i = 0; i < skipFromTick - 2; i += 1) world.step(i % 2 ? ['light-attack'] : []);

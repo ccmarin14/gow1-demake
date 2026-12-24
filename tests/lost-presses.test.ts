@@ -209,6 +209,19 @@ describe('a blow pressed with the guard up comes out as it drops', () => {
     assert.ok(enemy.hp < hp);
   });
 
+  it('a hit forgets the triangle that was waiting for the deck', () => {
+    for (let press = 15; press < 45; press += 1) {
+      const { world, kratos } = arena();
+      let hit = false;
+      for (let n = 0; n < 110; n += 1) {
+        if (n === press && !kratos.grounded) world.spawnArrow(kratos.x + 16, kratos.y - 24, -CONFIG.enemy.archer.arrowSpeed);
+        world.step(n < 4 ? ['jump'] : n === press ? [H] : []);
+        hit ||= kratos.hp < 100;
+        if (hit && kratos.hitstunTicks === 0) assert.equal(world.peekStrike(), null, `pressed on tick ${press}`);
+      }
+    }
+  });
+
   it('an old press is forgotten', () => {
     const { world } = arena(40);
     for (let n = 0; n < 12; n += 1) world.step([Q]);

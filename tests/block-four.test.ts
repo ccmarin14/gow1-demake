@@ -62,6 +62,19 @@ describe('block 4 of level1', () => {
     assert.equal(world.getFlowState(), 'playing');
   });
 
+  it('is not won by a Kratos whom the last arrow in the air kills', () => {
+    const { world, kratos } = enterBlockFour();
+    clearBlock(world);
+    until(world, () => !closed(world));
+    Object.assign(kratos(), { hp: 5, hurtInvulTicks: 0 });
+    world.spawnArrow(kratos().x + 30, kratos().y - 24, -arrowSpeed);
+    until(world, () => kratos().isDead);
+    steps(world, endDelayTicks * 2);
+    assert.notEqual(world.getFlowState(), 'victory');
+    world.step(['restart']);
+    assert.deepEqual([world.getFlowState(), kratos().isDead, world.getActiveCheckpoint()?.name], ['playing', false, blocks[3].name]);
+  });
+
   it('does not end the level that way where there are no blocks', () => {
     for (const scenario of ['deck', 'arena', 'legionnaire']) {
       const { world } = load(scenario);
