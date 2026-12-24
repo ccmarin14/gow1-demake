@@ -17,7 +17,7 @@ describe('block 1 of level1', () => {
     until(world, () => kratos().x >= 150, ['move-right']);
     steps(world, 60);
     assert.deepEqual(world.peekSeals().map(({ x, outward, phase }) => [x, outward, phase]), [
-      [400, 1, 'dormant'], [504, -1, 'open'], [872, 1, 'dormant'], [872, -1, 'open'], [1240, 1, 'dormant'],
+      [400, 1, 'dormant'], [504, -1, 'open'], [872, 1, 'dormant'], [872, -1, 'open'], [1240, 1, 'dormant'], [1072, -1, 'open'],
     ]);
     assert.equal(world.peekTargets().length, 0);
     assert.equal(world.peekWave(), null);
@@ -192,14 +192,14 @@ describe('the camera of the blocks', () => {
       const onScreen = kratos().x - last;
       assert.ok(onScreen >= CONFIG.player.bounds.marginX && onScreen <= CONFIG.internal.width - CONFIG.player.bounds.marginX, `Kratos at ${onScreen}`);
     };
-    for (const { scrollX } of CONFIG.map.level1.blocks) {
+    for (const { name, scrollX } of CONFIG.map.level1.blocks) {
+      // before the last one, which ends the level, the whole way back
+      if (name === 'Proa') until(world, () => kratos().x <= START, ['move-left', 'dodge-left'], watch);
       until(world, () => fighting(world), ['move-right'], watch);
       steps(world, 100, ['move-right', 'dodge-right'], watch);
       assert.equal(world.cameraScrollX, scrollX, 'the fight has its own frame');
       clearBlock(world, watch);
     }
-    until(world, () => kratos().x >= 1400, ['move-right'], watch);
-    until(world, () => kratos().x <= START, ['move-left', 'dodge-left'], watch);
     assert.equal(most, cap);
   });
 });

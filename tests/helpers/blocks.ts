@@ -76,6 +76,14 @@ export function enterBlockThree(scenario = 'level1') {
   return game;
 }
 
+/** Kratos has won the third block and has just closed the last one. */
+export function enterBlockFour() {
+  const game = enterBlockThree();
+  clearBlock(game.world);
+  until(game.world, () => fighting(game.world), ['move-right']);
+  return game;
+}
+
 /** Kratos has just closed the second block. */
 export function enterBlockTwo(scenario = 'level1') {
   const game = load(scenario);

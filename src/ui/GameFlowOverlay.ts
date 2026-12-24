@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { CONFIG } from '../config';
-import { endPrompts } from '../input/endScreen';
-import type { CombatStats, EntityState, GameFlowState } from '../sim/types';
+import { endPrompts, victoryWords } from '../input/endScreen';
+import type { CombatStats, GameFlowState } from '../sim/types';
 import type { MenuDevice } from './menu/menuScreens';
 
 /** The victory and defeat screens; the title and the pause are the menus of `src/ui/menu/` (D-64). */
@@ -149,11 +149,11 @@ export class GameFlowOverlay {
 
   update(
     flowState: GameFlowState,
-    player?: EntityState,
-    stats?: CombatStats,
+    stats: CombatStats,
     hasCheckpoint: boolean = false,
     dt: number = 0.016,
     device: MenuDevice = 'keyboard',
+    hordes = false,
   ): void {
     this.currentFlowState = flowState;
     this.pulseTimer += dt * 4;
@@ -164,19 +164,9 @@ export class GameFlowOverlay {
     this.gameOverContainer.setVisible(flowState === 'gameover');
 
     if (flowState === 'victory') {
-      const s = stats ?? {
-        totalKills: 0,
-        redOrbs: player?.redOrbs ?? 0,
-        chestsOpened: 0,
-        totalChests: 4,
-        rank: 'GUERRERO ESPARTANO',
-      };
-      this.victoryStatsText.setText(
-        `ENEMIGOS ABATIDOS: ${s.totalKills}\n` +
-        `ORBES ROJOS RECOLECTADOS: ${s.redOrbs}\n` +
-        `COFRES DESCUBIERTOS: ${s.chestsOpened} / ${s.totalChests}\n\n` +
-        `RANGO DE COMBATE: ★ ${s.rank} ★`,
-      );
+      const words = victoryWords(stats, hordes);
+      this.victorySubText.setText(words.title);
+      this.victoryStatsText.setText(words.count);
       this.victoryPromptText.setText(endPrompts(device, hasCheckpoint).victory).setAlpha(pulseAlpha);
     } else if (flowState === 'gameover') {
       this.gameOverPromptText

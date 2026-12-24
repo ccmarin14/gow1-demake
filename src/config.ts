@@ -723,7 +723,46 @@ export const CONFIG = {
             },
           ],
         },
+        {
+          name: 'Proa',
+          entryX: 1250,
+          minX: 1072,
+          maxX: 1440,
+          triggerX: 1300,
+          scrollX: 960,
+          // Ahead of him is the edge of the ship.
+          seals: { left: 'open' as const },
+          encounters: [
+            {
+              spawns: [
+                { kind: 'legionnaire' as const, offsetX: 60, delayTicks: 0, facing: 1 as const },
+                { kind: 'legionnaire' as const, offsetX: 340, delayTicks: 0, facing: -1 as const },
+                { kind: 'archer' as const, offsetX: 48, delayTicks: 40, facing: 1 as const, y: 224 },
+              ],
+            },
+            {
+              // an archer to each side
+              spawns: [
+                { kind: 'legionnaire' as const, offsetX: 40, delayTicks: 0, facing: 1 as const },
+                { kind: 'legionnaire' as const, offsetX: 330, delayTicks: 0, facing: -1 as const },
+                { kind: 'archer' as const, offsetX: 310, delayTicks: 60, facing: -1 as const, y: 218 },
+                { kind: 'legionnaire' as const, offsetX: 60, delayTicks: 90, facing: 1 as const },
+                { kind: 'archer' as const, offsetX: 48, delayTicks: 120, facing: 1 as const, y: 224 },
+              ],
+            },
+            {
+              spawns: [
+                { kind: 'legionnaire' as const, offsetX: 40, delayTicks: 0, facing: 1 as const },
+                { kind: 'legionnaire' as const, offsetX: 340, delayTicks: 0, facing: -1 as const },
+                { kind: 'legionnaire' as const, offsetX: 60, delayTicks: 90, facing: 1 as const },
+                { kind: 'legionnaire' as const, offsetX: 320, delayTicks: 90, facing: -1 as const },
+              ],
+            },
+          ],
+        },
       ],
+      /** From the moment the last seal is gone to the victory screen: time for the last orbs. */
+      endDelayTicks: 120,
       /** The altar where Kratos is given the *Ira de Poseidón* (D-63), lit once that many blocks are won. */
       altar: {
         x: 960,
@@ -808,7 +847,6 @@ export const CONFIG = {
      */
     enemyPlaceholder: {
       legionnaireColor: 0x8a9bb0,
-      archerColor: 0x7c8f6a,
       telegraphColor: 0xfacc15,
       deadAlpha: 0.35,
       arrow: { width: 10, height: 2, color: 0xd6d3d1 },

@@ -232,12 +232,12 @@ describe('the magic once taken', () => {
 });
 
 describe('after the altar', () => {
-  it('Kratos is not trapped: once block 3 is won he walks to the bow and back to the stern', () => {
+  it('Kratos is not trapped: once block 3 is won he walks back to the stern and on to the last block', () => {
     const { world, kratos } = takeMagic();
     until(world, () => fighting(world));
     clearBlock(world);
-    until(world, () => kratos().x >= 1420, ['move-right']);
     until(world, () => kratos().x <= 30, ['move-left']);
+    until(world, () => kratos().x >= 1290, ['move-right']);
     assert.equal(world.getFlowState(), 'playing');
   });
 });

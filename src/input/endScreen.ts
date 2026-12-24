@@ -1,3 +1,4 @@
+import type { CombatStats } from '../sim/types';
 import type { MenuDevice } from '../ui/menu/menuScreens';
 
 /** What the death and victory screens say, in the words of what the player holds. */
@@ -13,6 +14,15 @@ export function endPrompts(device: MenuDevice, hasCheckpoint: boolean): { respaw
     respawn: hasCheckpoint ? '[R] REAPARECER EN CHECKPOINT' : '[R] REINTENTAR',
     respawnNotice: hasCheckpoint ? 'HAS MUERTO - PULSA R PARA REAPARECER' : 'DERROTA - PULSA R PARA REINTENTAR',
     victory: '[R] VOLVER A JUGAR  ·  [ESC] MENÚ PRINCIPAL',
+  };
+}
+
+/** What the victory screen tells of the fight: `hordes` for the level of the horde blocks, else the Hydra's. */
+export function victoryWords(stats: Readonly<CombatStats>, hordes: boolean): { title: string; count: string } {
+  const chests = stats.totalChests > 0 ? `COFRES DESCUBIERTOS: ${stats.chestsOpened} / ${stats.totalChests}\n` : '';
+  return {
+    title: hordes ? 'TODAS LAS HORDAS HAN CAÍDO' : 'LA HIDRA DE LERNA HA SIDO DERROTADA EN LA PROA',
+    count: `ENEMIGOS ABATIDOS: ${stats.totalKills}\nORBES ROJOS RECOLECTADOS: ${stats.redOrbs}\n${chests}\nRANGO DE COMBATE: ★ ${stats.rank} ★`,
   };
 }
 

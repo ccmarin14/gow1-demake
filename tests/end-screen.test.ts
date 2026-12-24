@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { EndScreen, endPrompts } from '../src/input/endScreen';
+import { EndScreen, endPrompts, victoryWords } from '../src/input/endScreen';
 
 describe('the death and victory screens on a touch screen', () => {
   it('say what a finger does, and to the keyboard and the gamepad what they said', () => {
@@ -39,5 +39,21 @@ describe('the death and victory screens on a touch screen', () => {
     assert.equal(other.restarts(false, false), false);
     assert.equal(other.restarts(true, true), false);
     assert.equal(other.restarts(true, true), true);
+  });
+});
+
+describe('the victory screen', () => {
+  const stats = { totalKills: 33, redOrbs: 480, points: 0, chestsOpened: 0, totalChests: 0, rank: 'HÉROE DEL OLIMPO', impactCount: 0, orbMultiplier: 1 };
+
+  it('of the hordes tells what happened there: no Hydra, and no chests where there are none', () => {
+    const { title, count } = victoryWords(stats, true);
+    assert.equal(title, 'TODAS LAS HORDAS HAN CAÍDO');
+    assert.equal(count, 'ENEMIGOS ABATIDOS: 33\nORBES ROJOS RECOLECTADOS: 480\n\nRANGO DE COMBATE: ★ HÉROE DEL OLIMPO ★');
+  });
+
+  it('of the Hydra says what it said', () => {
+    const { title, count } = victoryWords({ ...stats, chestsOpened: 1, totalChests: 4 }, false);
+    assert.equal(title, 'LA HIDRA DE LERNA HA SIDO DERROTADA EN LA PROA');
+    assert.equal(count, 'ENEMIGOS ABATIDOS: 33\nORBES ROJOS RECOLECTADOS: 480\nCOFRES DESCUBIERTOS: 1 / 4\n\nRANGO DE COMBATE: ★ HÉROE DEL OLIMPO ★');
   });
 });

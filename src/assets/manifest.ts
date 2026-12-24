@@ -132,6 +132,9 @@ export const LEGIONNAIRE_FRAME_KEYS: readonly string[] = [
   'legionnaire-death-02',
 ];
 
+/** The archer: his only approved frame. */
+export const ARCHER_KEY = 'archer-idle-00';
+
 /** The altar of Poseidon, dark and with its light. */
 export const ALTAR_KEYS = { asleep: 'altar', lit: 'altar-lit' } as const;
 
@@ -150,6 +153,7 @@ export const ASSETS: Record<AssetDomain, readonly AssetEntry[]> = {
       path: `assets/characters/${key}.png`,
     })),
     { key: BLADE_KEY, path: `assets/characters/${BLADE_KEY}.png` },
+    { key: ARCHER_KEY, path: `assets/characters/${ARCHER_KEY}.png` },
     ...LEGIONNAIRE_FRAME_KEYS.map((key) => ({
       key,
       path: `assets/characters/${key}.png`,

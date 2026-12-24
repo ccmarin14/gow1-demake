@@ -25,7 +25,9 @@ export function stepArcher(
   player: EntityState | undefined,
   _platforms: readonly Platform[],
   _dt: number,
-  spawnArrow: (x: number, y: number, vx: number) => void,
+  spawnArrow: (x: number, y: number, vx: number, vy?: number) => void,
+  /** The room he has to retreat, and whether it is his turn to aim (only the ones on high ground wait for it). */
+  { minX, maxX, mayAim }: ArcherPlace = { minX: CONFIG.combat.target.minX, maxX: CONFIG.combat.target.maxX, mayAim: true },
 ): void {
   if (enemy.kind !== 'archer') {
     return;
@@ -87,8 +89,8 @@ export function stepArcher(
       enemy.aiTicks = 0;
       const arrowX = enemy.x + enemy.facing * 16;
       const arrowY = enemy.y - 24;
-      const arrowVx = enemy.facing * CONFIG.enemy.archer.arrowSpeed;
-      spawnArrow(arrowX, arrowY, arrowVx);
+      const { vx, vy } = shotAt(enemy, player);
+      spawnArrow(arrowX, arrowY, vx, vy);
     }
     return;
   }
@@ -144,14 +146,22 @@ export function stepArcher(
     }
 
     const canShoot = enemy.attackCooldownTicks <= 0;
+    if (isOnPost(enemy)) {
+      enemy.vx = 0;
+      if (canShoot && mayAim) {
+        enemy.aiState = 'aim';
+        enemy.aiTicks = 0;
+      }
+      return;
+    }
     const inPreferredRange =
       dist >= CONFIG.enemy.archer.preferredDistanceMin &&
       dist <= CONFIG.enemy.archer.preferredDistanceMax;
 
     // Si está acorralado contra los extremos del escenario mientras intenta retroceder
     const isCornered =
-      (enemy.facing === 1 && enemy.x <= CONFIG.combat.target.minX + 10) ||
-      (enemy.facing === -1 && enemy.x >= CONFIG.combat.target.maxX - 10);
+      (enemy.facing === 1 && enemy.x <= minX + 10) ||
+      (enemy.facing === -1 && enemy.x >= maxX - 10);
 
     if (canShoot && (inPreferredRange || (isCornered && dist < CONFIG.enemy.archer.preferredDistanceMin))) {
       enemy.aiState = 'aim';
@@ -178,6 +188,27 @@ export function stepArcher(
   }
 }
 
+export interface ArcherPlace {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly mayAim: boolean;
+}
+
+/** Up on the platform he was sent to: he stands there and shoots at whatever height Kratos is. */
+function isOnPost(enemy: Readonly<EntityState>): boolean {
+  return enemy.post !== undefined && enemy.grounded && enemy.y === enemy.post;
+}
+
+/** Velocity of the arrow he would let go now: level, or from his post towards Kratos' chest, never steeper than 45 degrees. */
+export function shotAt(enemy: Readonly<EntityState>, player: Readonly<EntityState>): { vx: number; vy: number } {
+  const { arrowSpeed } = CONFIG.enemy.archer;
+  if (!isOnPost(enemy)) return { vx: enemy.facing * arrowSpeed, vy: 0 };
+  const run = Math.max(1, Math.abs(player.x - (enemy.x + enemy.facing * 16)));
+  const slope = Math.max(-1, Math.min(1, (player.y - 26 - (enemy.y - 24)) / run));
+  const vx = arrowSpeed / Math.hypot(1, slope);
+  return { vx: enemy.facing * vx, vy: vx * slope };
+}
+
 /**
  * Simulación y resolución física y de combate de las flechas activas:
  * - Movimiento balístico horizontal a 280 px/s.
@@ -194,6 +225,8 @@ export function stepArrows(
   dt: number,
   /** Width of the place, where an arrow that hits nobody goes on for 20 px more. */
   width: number = CONFIG.internal.width,
+  /** The deck, where an arrow shot downwards ends. */
+  floorY = Infinity,
 ): void {
   for (let i = 0; i < arrows.length; i += 1) {
     const arrow = arrows[i];
@@ -210,7 +243,7 @@ export function stepArrows(
     }
 
     // Límites del escenario
-    if (arrow.x < -20 || arrow.x > width + 20) {
+    if (arrow.x < -20 || arrow.x > width + 20 || arrow.y > floorY) {
       arrow.active = false;
       continue;
     }
@@ -233,6 +266,7 @@ export function stepArrows(
           player.parryContacts = (player.parryContacts ?? 0) + 1;
           arrow.reflected = true;
           arrow.vx = -arrow.vx * CONFIG.enemy.archer.parryReflectSpeedMult;
+          if (arrow.vy !== 0) arrow.vy = -arrow.vy * CONFIG.enemy.archer.parryReflectSpeedMult;
           arrow.x += arrow.vx * dt; // Paso inmediato en la nueva dirección
           continue;
         }

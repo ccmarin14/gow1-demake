@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { ARCHER_KEY } from '../assets/manifest';
 import { CONFIG } from '../config';
+import { BOW_HAND, arrowPixels, drawnBow, sunkRows } from '../entities/archerArt';
 import { burns } from '../entities/furyArt';
 import type { EntityState } from '../sim/types';
 import { FuryLayer } from './FuryLayer';
@@ -95,5 +97,73 @@ export class EnemyView {
     this.fury?.destroy();
     this.shadow.destroy();
     this.sprite.destroy();
+  }
+}
+
+/** An arrow in whole pixels, with its middle on `x`, `y`. */
+export function drawArrow(g: Phaser.GameObjects.Graphics, x: number, y: number, vx: number, vy: number, color: number): void {
+  g.fillStyle(color);
+  for (const [px, py] of arrowPixels(vx, vy)) g.fillRect(Math.round(x) + px, Math.round(y) + py, 1, 1);
+}
+
+/**
+ * The archer with the only frame he has (`archer-idle-00`). What is missing to act his states: draw, let go, walk, hit, in
+ * the air and dead. Until then the arrow on his bow tells that he aims, he shakes when he is hit and sinks when he dies.
+ */
+export class ArcherView {
+  private readonly sprite: Phaser.GameObjects.Sprite;
+  private readonly shadow: Phaser.GameObjects.Ellipse;
+  private readonly bow: Phaser.GameObjects.Graphics;
+  private diedAt: number | null = null;
+
+  constructor(scene: Phaser.Scene) {
+    const { width, height, color, alpha } = CONFIG.presentation.playerShadow;
+    this.shadow = scene.add.ellipse(0, 0, width, height, color, alpha).setDepth(-0.1);
+    this.sprite = scene.add.sprite(0, 0, ARCHER_KEY).setOrigin(0.5, 1).setDepth(1);
+    this.bow = scene.add.graphics().setDepth(1.1);
+  }
+
+  update(archer: Readonly<EntityState>, player: Readonly<EntityState> | null, frame: number): void {
+    const held = player ? victimPose(player, archer) : null;
+    const x = held?.x ?? archer.x;
+    const y = held?.y ?? archer.y;
+    const dead = archer.aiState === 'death';
+    if (!dead) this.diedAt = null;
+    else this.diedAt ??= frame;
+    const { width, height } = this.sprite;
+    const sunk = this.diedAt === null ? 0 : sunkRows(frame - this.diedAt, height);
+
+    const shakeX = !held && archer.hitstunTicks > 0 && archer.hitstunTicks % 2 === 1 ? 1 : 0;
+    this.sprite
+      .setPosition(x + shakeX, y + sunk)
+      .setCrop(0, 0, width, height - sunk)
+      .setFlipX(held?.flipX ?? archer.facing === -1)
+      .setDepth(held?.depth ?? 1)
+      .setVisible(sunk < height && !victimTorn(player, archer));
+    this.shadow
+      .setPosition(x, archer.y - 1)
+      .setVisible(CONFIG.presentation.playerShadow.enabled && archer.grounded && !dead && this.sprite.visible);
+
+    this.bow.clear();
+    const shot = drawnBow(archer, player);
+    if (!shot) return;
+    const { arrow, telegraphColor } = CONFIG.presentation.enemyPlaceholder;
+    const speed = Math.hypot(shot.vx, shot.vy);
+    const at = (along: number): [number, number] => [
+      archer.x + archer.facing * BOW_HAND.x + (shot.vx / speed) * along,
+      archer.y + BOW_HAND.y + (shot.vy / speed) * along,
+    ];
+    drawArrow(this.bow, ...at(4 - shot.pull), shot.vx, shot.vy, arrow.color);
+    if (shot.glint) {
+      const [gx, gy] = at(9 - shot.pull).map(Math.round);
+      this.bow.fillStyle(telegraphColor).fillRect(gx - 2, gy, 5, 1).fillRect(gx, gy - 2, 1, 5);
+      this.bow.fillStyle(0xffffff).fillRect(gx, gy, 1, 1);
+    }
+  }
+
+  destroy(): void {
+    this.sprite.destroy();
+    this.shadow.destroy();
+    this.bow.destroy();
   }
 }

@@ -7,7 +7,7 @@ import type { CheckpointState, ChestState, CombatStats, EntityState, GameAction,
 import { PLAYER_ID, sortActions } from './types';
 import { stepVertical, type VerticalParams } from './vertical';
 import { burstOrbs, collectAllOrbs, stepOrbs, type OrbCounts } from './orbs';
-import { stepArcher, stepArrows } from './archer';
+import { type ArcherPlace, stepArcher, stepArrows } from './archer';
 import { stepChests, collectGorgonEye, collectPhoenixFeather } from './chests';
 import { capturePlayerData, respawnAtCheckpoint, stepCheckpoints } from './checkpoint';
 import { type SpawnTraits, WaveManager } from './waves';
@@ -148,6 +148,8 @@ export class World {
   private altarPlace: AltarPlace | null = null;
   private altar: AltarState | null = null;
   private magicDenied = false;
+  /** Ticks left until the victory screen once every block is won. */
+  private endTicks: number | null = null;
   /** The restart button already took him back: until it is let go it does not also restart the level. */
   private restartSpent = false;
   private hydraSlamImpactNotice = false;
@@ -433,6 +435,7 @@ export class World {
     this.targets = [];
     this.playerLastHp = kratos.hp;
     this.blockIndex = index;
+    this.endTicks = null;
     this.arenaManager = this.blockArenas[index];
     this.arenaManager.reset();
     this.waveManager = null;
@@ -504,12 +507,17 @@ export class World {
     this.enteredBlock = this.blockIndex;
   }
 
-  /** Moves every seal one tick; once those of the block are gone, the next block takes its place. */
+  /** Moves every seal one tick; once those of the block are gone, the next block takes its place, or the level ends. */
   private stepBlocks(waveState: WaveState | null): void {
+    if (this.endTicks !== null) {
+      this.endTicks -= 1;
+      if (this.endTicks <= 0) this.triggerVictory();
+    }
     const fighting = this.arenaManager?.isActive() ?? false;
     for (const arena of this.blockArenas) arena.step(arena === this.arenaManager ? waveState : null);
     if (fighting && !this.arenaManager?.isActive()) {
       this.blockIndex += 1;
+      if (this.blockIndex === this.blocks.length) this.endTicks = CONFIG.map.level1.endDelayTicks;
       this.arenaManager = this.blockArenas[this.blockIndex] ?? null;
       this.waveManager = null;
       const kratos = this.peekEntity(PLAYER_ID);
@@ -711,6 +719,13 @@ export class World {
     return -Math.sqrt(2 * airHeavyHangGravity * Math.max(0, minAirHeavyAltitudePx - this.altitudeAboveGround(player)));
   }
 
+  /** What an archer has to know of the others and of the block; `undefined` outside the blocks. */
+  private archerPlace(archer: EntityState): ArcherPlace | undefined {
+    if (this.blocks.length === 0 || !this.arenaManager?.isActive()) return undefined;
+    const mayAim = !this.targets.some((other) => other !== archer && other.kind === 'archer' && other.aiState === 'aim');
+    return { minX: this.arenaManager.getMinX(), maxX: this.arenaManager.getMaxX(), mayAim };
+  }
+
   private spawnWaveEnemy(kind: 'legionnaire' | 'archer', x: number, facing: -1 | 1, traits: SpawnTraits = {}): EntityState {
     const id = `wave-enemy-${this.waveEnemyIdCounter++}`;
     const groundY = traits.y ?? this.platforms[0]?.yTop ?? 236;
@@ -732,6 +747,7 @@ export class World {
       Object.assign(enemy, { aiState: 'get_up', aiTicks: getUpTicks - riseTicks, vy: 0, grounded: true });
     }
     if (traits.furious) enemy.furious = true;
+    if (traits.y !== undefined && kind === 'archer') enemy.post = traits.y;
     // nobody waits at the far end of a block that lets nobody out
     const block = this.arenaManager?.isActive() ? this.blocks[this.blockIndex] : undefined;
     if (block) enemy.alertRange = block.maxX - block.minX;
@@ -740,13 +756,13 @@ export class World {
     return enemy;
   }
 
-  spawnArrow(x: number, y: number, vx: number): ArrowState {
+  spawnArrow(x: number, y: number, vx: number, vy = 0): ArrowState {
     const arrow: ArrowState = {
       id: `arrow-${this.arrowIdCounter++}`,
       x,
       y,
       vx,
-      vy: 0,
+      vy,
       reflected: false,
       ageTicks: 0,
       active: true,
@@ -804,6 +820,7 @@ export class World {
     this.blockIndex = 0;
     this.enteredBlock = null;
     this.altarPlace = scenario.altar ?? null;
+    this.endTicks = null;
     this.altar = this.altarPlace && createAltar(this.altarPlace.x);
     if (name === 'waves') {
       this.waveManager = new WaveManager();
@@ -1632,7 +1649,7 @@ export class World {
             }
           }
         } else if (target.kind === 'archer') {
-          stepArcher(target, player, this.platforms, TICK_DT, this.spawnArrow.bind(this));
+          stepArcher(target, player, this.platforms, TICK_DT, this.spawnArrow.bind(this), this.archerPlace(target));
           if (target.aiState === 'death' && target.aiTicks === 0) {
             this.totalKills += 1;
             this.combatPoints += 250;
@@ -1801,7 +1818,7 @@ export class World {
       }
     }
 
-    stepArrows(this.arrows, player, this.targets, TICK_DT, this.mapData?.width);
+    stepArrows(this.arrows, player, this.targets, TICK_DT, this.mapData?.width, this.mapData?.groundY);
     if (this.arenaManager && this.arenaManager.isActive()) {
       const minX = this.arenaManager.getMinX();
       const maxX = this.arenaManager.getMaxX();
