@@ -238,3 +238,15 @@ function paintColumn(words: Uint32Array, field: Uint8Array, progress: number): v
           : distance < half + 5 ? COLUMN.smoke : 0;
   }
 }
+
+/** Half the width of the hit counter with its word, and of the face: neither covers the other. */
+const COUNTER_CLEARANCE = 32 + 34;
+
+/** Where the hit counter goes on the screen: `x`, or to the left of the seal whose face it would cover. */
+export function counterX(x: number, seals: readonly SealState[], cameraX: number): number {
+  for (const seal of seals) {
+    const face = seal.x + (seal.outward * SEAL_WIDTH) / 2 - cameraX;
+    if (seal.phase !== 'open' && face > CONFIG.internal.width / 2 && Math.abs(face - x) < COUNTER_CLEARANCE) return Math.round(face) - COUNTER_CLEARANCE;
+  }
+  return x;
+}

@@ -33,6 +33,8 @@ export interface HudMetrics {
   bossMaxHp?: number;
 }
 
+/** Middle of the hit counter on the screen. */
+export const HIT_COUNTER_X = CONFIG.internal.width - 60;
 const EMPTY_SLOT_KEY = 'hud-empty-magic-slot';
 /** Seconds the mana bar takes to fill when Kratos is given the magic. */
 const MANA_FILL_S = 0.7;
@@ -64,6 +66,7 @@ export class HudLayer {
   /** How far left of its place the blade is while the HUD comes in (0: in place). */
   private slide = 0;
   private lastImpactCount = 0;
+  private hitCounterX = HIT_COUNTER_X;
   // Selector del HUD: las flechas recorren los huecos del icono ya dibujado, sin añadir feedback visual.
   private magicSelector: MagicSelectorState = INITIAL_MAGIC_SELECTOR_STATE;
 
@@ -276,7 +279,7 @@ export class HudLayer {
       .setShadow(1, 1, '#000000', 1);
     this.elements.push(this.pointsText);
 
-    const chainX = CONFIG.internal.width - 60;
+    const chainX = HIT_COUNTER_X;
     this.impactCountText = scene.add
       .text(chainX, 158, '0', {
         fontFamily: 'Georgia, Times New Roman, serif',
@@ -502,6 +505,14 @@ export class HudLayer {
   /** Hides the whole HUD (title screen); applied at the end of every `update`. */
   setHidden(hidden: boolean): void {
     this.hidden = hidden;
+  }
+
+  /** Moves the hit counter; during a chain it only gives way to the left, so that it does not jump back and forth. */
+  setHitCounterX(x: number): void {
+    this.hitCounterX = this.lastImpactCount > 0 ? Math.min(this.hitCounterX, x) : x;
+    for (const text of [this.impactCountText, this.orbMultiplierText, this.impactThresholdText, this.impactEffectText]) {
+      text.setX(this.hitCounterX + this.slide);
+    }
   }
 
   /** The HUD comes in from the left when a new game starts: 0 is off the screen, 1 in place. */

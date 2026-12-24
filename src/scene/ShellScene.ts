@@ -11,7 +11,8 @@ import {
 } from '../dev/scaleOverlay';
 import { EndScreen, endPrompts } from '../input/endScreen';
 import { InputManager } from '../input/InputManager';
-import { HudLayer } from '../ui/HudLayer';
+import { counterX } from '../entities/sealArt';
+import { HIT_COUNTER_X, HudLayer } from '../ui/HudLayer';
 import { GameFlowOverlay } from '../ui/GameFlowOverlay';
 import { applied, loadSettings, saveSettings, type AppliedSettings } from '../settings';
 import { MenuFlow } from '../ui/menu/menuFlow';
@@ -329,7 +330,8 @@ export class ShellScene extends Phaser.Scene {
 
     if (this.waveBannerText) {
       const wave = this.simulation.world.peekWave ? this.simulation.world.peekWave() : null;
-      if (!wave || flowState === 'title') {
+      // where the seals close the fight they already tell when it is over
+      if (!wave || flowState === 'title' || this.simulation.world.peekSeals().length > 0) {
         this.waveBannerText.setVisible(false);
       } else {
         this.waveBannerText.setVisible(true);
@@ -355,6 +357,7 @@ export class ShellScene extends Phaser.Scene {
     const entrance = this.menuFlow.hudEntrance;
     this.hudLayer.setHidden(entrance === 0 || (this.menuFlow.open && !this.menuLayer.showsHud));
     this.hudLayer.setEntrance(this.calmMotion.matches ? 1 : entrance);
+    this.hudLayer.setHitCounterX(counterX(HIT_COUNTER_X, this.simulation.world.peekSeals(), this.simulation.world.cameraScrollX));
     const combatStats = this.simulation.world.getCombatStats();
     this.hudLayer.update(
       player ?? undefined,

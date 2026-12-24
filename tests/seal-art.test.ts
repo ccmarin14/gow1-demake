@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 
 import { ASSETS, SEAL_LION_KEYS } from '../src/assets/manifest';
 import { CONFIG } from '../src/config';
-import { paintVeil, SEAL_COLORS, SEAL_HEIGHT, sealLook, VEIL_LOOP_FRAMES } from '../src/entities/sealArt';
+import { counterX, paintVeil, SEAL_COLORS, SEAL_HEIGHT, sealLook, VEIL_LOOP_FRAMES } from '../src/entities/sealArt';
 import { SealLayer } from '../src/scene/SealLayer';
 import { breakSeal, createSeal, raiseSeal, SEAL_WIDTH, stepSeal, strikeSeal, type SealState } from '../src/sim/seal';
 
@@ -262,5 +262,30 @@ describe('the seal layer', () => {
     layer.destroy();
     assert.ok(images.every((image) => image.destroyed));
     assert.equal(textures.size, 0);
+  });
+});
+
+describe('the hit counter beside a seal', () => {
+  const base = CONFIG.internal.width - 60;
+  const faceOf = (seal: SealState, cameraX: number) => (seal.outward === 1 ? seal.x : seal.x - SEAL_WIDTH) + SEAL_WIDTH / 2 - cameraX;
+
+  it('stays clear of the face of every seal of the level, wherever the camera is', () => {
+    for (const { minX, maxX } of CONFIG.map.level1.blocks) {
+      for (const seal of [after(raiseSeal(createSeal(maxX, 1, 'dormant')), 50), after(raiseSeal(createSeal(minX, -1, 'open')), 50), createSeal(maxX, 1, 'dormant')]) {
+        for (let cameraX = 0; cameraX <= CONFIG.map.level1.width - CONFIG.internal.width; cameraX += 7) {
+          const face = faceOf(seal, cameraX);
+          if (face < 240 || face > CONFIG.internal.width + 32) continue;
+          const x = counterX(base, [seal], cameraX);
+          assert.ok(Math.abs(x - face) >= 64, `counter ${x}, face ${face}`);
+          assert.ok(x > 150 && x <= base);
+        }
+      }
+    }
+  });
+
+  it('keeps its place when no seal is near it or the seal is open', () => {
+    assert.equal(counterX(base, [], 0), base);
+    assert.equal(counterX(base, [createSeal(400, 1, 'open')], 0), base);
+    assert.equal(counterX(base, [awake(1)], 0), base);
   });
 });
