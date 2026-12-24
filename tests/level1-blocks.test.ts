@@ -5,9 +5,10 @@ import { CONFIG } from '../src/config';
 import { SEAL_TICKS, SEAL_WIDTH } from '../src/sim/seal';
 import type { EntityState, GameAction } from '../src/sim/types';
 import type { World } from '../src/sim/world';
-import { clearBlock, enterBlockTwo, fighting, killAll, living, load, steps, until } from './helpers/blocks';
+import { births, clearBlock, enterBlockTwo, fighting, killAll, living, load, steps, until } from './helpers/blocks';
 
-const phases = (world: World) => world.peekSeals().map((seal) => seal.phase);
+/** Of the three seals of blocks 1 and 2, in order. */
+const phases = (world: World) => world.peekSeals().slice(0, 3).map((seal) => seal.phase);
 const START = 100;
 
 describe('block 1 of level1', () => {
@@ -15,7 +16,9 @@ describe('block 1 of level1', () => {
     const { world, kratos } = load();
     until(world, () => kratos().x >= 150, ['move-right']);
     steps(world, 60);
-    assert.deepEqual(world.peekSeals().map(({ x, outward, phase }) => [x, outward, phase]), [[400, 1, 'dormant'], [504, -1, 'open'], [872, 1, 'dormant']]);
+    assert.deepEqual(world.peekSeals().map(({ x, outward, phase }) => [x, outward, phase]), [
+      [400, 1, 'dormant'], [504, -1, 'open'], [872, 1, 'dormant'], [872, -1, 'open'], [1240, 1, 'dormant'],
+    ]);
     assert.equal(world.peekTargets().length, 0);
     assert.equal(world.peekWave(), null);
     assert.equal(world.peekArena()?.active, false);
@@ -78,27 +81,6 @@ describe('block 1 of level1', () => {
   });
 });
 
-/** Who the block sends, killing each wave a while after it is out: wave and kind, x, life, and ticks since the wave began. */
-function births(world: World): [string, number, number, number][] {
-  const born: [string, number, number, number][] = [];
-  const known = new Set(world.peekTargets().filter((t) => t.isDead).map((t) => t.id)); // the fallen of the block before
-  let wave = -1;
-  let start = 0;
-  const watch = () => {
-    const now = world.peekWave()!;
-    for (const enemy of world.peekTargets()) {
-      if (known.has(enemy.id)) continue;
-      known.add(enemy.id);
-      if (now.waveIndex !== wave) [wave, start] = [now.waveIndex, world.frame];
-      born.push([`${wave} ${enemy.kind}`, Math.round(enemy.x), enemy.hp, world.frame - start]);
-    }
-    if (now.phase === 'combat' && now.phaseTicks > 30) killAll(world);
-  };
-  watch();
-  until(world, () => !fighting(world), [], watch);
-  return born;
-}
-
 describe('block 2 of level1', () => {
   it('closes on both sides when Kratos crosses x 560, leaving the first one open', () => {
     const { world, kratos } = enterBlockTwo();
@@ -118,16 +100,16 @@ describe('block 2 of level1', () => {
     ]);
   });
 
-  it('leaves the rest of the deck open and empty once it is won, back to the start of the ship', () => {
+  it('leaves the way back and the way to the altar open and empty once it is won', () => {
     const { world, kratos } = enterBlockTwo();
     clearBlock(world);
-    until(world, () => kratos().x >= 1420, ['move-right']);
+    until(world, () => kratos().x >= 900, ['move-right']);
     until(world, () => kratos().x <= 30, ['move-left']);
     steps(world, 120, ['move-right']);
     assert.deepEqual(phases(world), ['open', 'open', 'open']);
     assert.equal(living(world).length, 0);
     assert.equal(world.peekWave(), null);
-    assert.equal(world.peekArena(), null);
+    assert.equal(world.peekArena()?.active, false);
     assert.equal(world.getFlowState(), 'playing');
   });
 });
@@ -210,7 +192,7 @@ describe('the camera of the blocks', () => {
       const onScreen = kratos().x - last;
       assert.ok(onScreen >= CONFIG.player.bounds.marginX && onScreen <= CONFIG.internal.width - CONFIG.player.bounds.marginX, `Kratos at ${onScreen}`);
     };
-    for (const scrollX of [0, 448]) {
+    for (const { scrollX } of CONFIG.map.level1.blocks) {
       until(world, () => fighting(world), ['move-right'], watch);
       steps(world, 100, ['move-right', 'dodge-right'], watch);
       assert.equal(world.cameraScrollX, scrollX, 'the fight has its own frame');
@@ -366,7 +348,7 @@ describe('a level played twice', () => {
 
 describe('the seals in the snapshot', () => {
   it('are there only in a level with blocks', () => {
-    assert.equal(load('level1').world.snapshot().seals?.length, 3);
+    assert.equal(load('level1').world.snapshot().seals?.length, CONFIG.map.level1.blocks.flatMap(({ seals }) => Object.keys(seals)).length);
     for (const scenario of ['deck', 'arena', 'waves', 'checkpoint', 'hydra', 'legionnaire']) {
       assert.equal('seals' in load(scenario).world.snapshot(), false, scenario);
     }

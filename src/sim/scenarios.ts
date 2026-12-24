@@ -22,6 +22,8 @@ export interface HordeBlock {
   readonly maxX: number;
   /** Kratos closes the block when he gets this far. */
   readonly triggerX: number;
+  /** It does not close until he has been given the magic. */
+  readonly needsMagic?: boolean;
   /** Where the camera stays during the fight. */
   readonly scrollX: number;
   readonly seals: ArenaSeals;

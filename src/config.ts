@@ -380,6 +380,8 @@ export const CONFIG = {
       knockdownTicks: 30,
       /** Ticks spent getting up from the ground (~250 ms at 60 Hz, ESE-07). */
       getUpTicks: 15,
+      /** How long one who rises from the deck takes to be on his feet (the six of the altar). */
+      riseTicks: 45,
       /** Autonomous patrol pace when outside player aggro range (px/s). */
       patrolSpeed: 30,
       /** Duration of patrol walk in one direction before pausing (~1.16 s). */
@@ -686,6 +688,37 @@ export const CONFIG = {
                 { kind: 'legionnaire' as const, offsetX: 330, delayTicks: 0, facing: -1 as const },
                 { kind: 'legionnaire' as const, offsetX: 60, delayTicks: 120, facing: 1 as const },
                 { kind: 'legionnaire' as const, offsetX: 300, delayTicks: 120, facing: -1 as const },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'Mástil',
+          entryX: 900,
+          minX: 872,
+          maxX: 1240,
+          // he crosses it on his way to the altar, and the block waits until he has the magic
+          triggerX: 948,
+          needsMagic: true,
+          scrollX: 816,
+          seals: { left: 'open' as const, right: 'dormant' as const },
+          encounters: [
+            {
+              // around the altar: within reach of the Ira, and none where Kratos stands
+              spawns: [
+                { kind: 'legionnaire' as const, offsetX: 16, delayTicks: 0, facing: 1 as const, rising: true, furious: true },
+                { kind: 'legionnaire' as const, offsetX: 36, delayTicks: 0, facing: 1 as const, rising: true, furious: true },
+                { kind: 'legionnaire' as const, offsetX: 56, delayTicks: 0, facing: 1 as const, rising: true, furious: true },
+                { kind: 'legionnaire' as const, offsetX: 120, delayTicks: 0, facing: -1 as const, rising: true, furious: true },
+                { kind: 'legionnaire' as const, offsetX: 140, delayTicks: 0, facing: -1 as const, rising: true, furious: true },
+                { kind: 'legionnaire' as const, offsetX: 160, delayTicks: 0, facing: -1 as const, rising: true, furious: true },
+              ],
+            },
+            {
+              spawns: [
+                { kind: 'legionnaire' as const, offsetX: 40, delayTicks: 0, facing: 1 as const },
+                { kind: 'legionnaire' as const, offsetX: 330, delayTicks: 0, facing: -1 as const },
+                { kind: 'archer' as const, offsetX: 250, delayTicks: 30, facing: -1 as const, y: 224 },
               ],
             },
           ],

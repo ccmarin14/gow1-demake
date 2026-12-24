@@ -122,3 +122,14 @@ export function damageEnemy(target: EntityState, damage: number, stunTicks: numb
   target.isDead = true;
   return true;
 }
+
+/**
+ * A furious soldier on his feet takes the blade without stopping: it only takes life from him, and nothing pushes or lifts
+ * him. Returns `false`, having done nothing, when the blow is like on any other: he is not furious, he is in the air or in
+ * Kratos' hands, or it kills him.
+ */
+export function takesItStanding(target: EntityState, damage: number): boolean {
+  if (!target.furious || !target.grounded || target.aiState === 'grabbed' || target.hp <= damage) return false;
+  target.hp -= damage;
+  return true;
+}

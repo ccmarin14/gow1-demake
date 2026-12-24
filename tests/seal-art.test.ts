@@ -231,6 +231,20 @@ describe('the seal layer', () => {
     assert.equal(uploads.length, 2 * VEIL_LOOP_FRAMES, 'the fight finds every frame painted');
   });
 
+  it('keeps in memory only the seals near Kratos, the ones ahead painted before he sees them', () => {
+    const { scene, images } = fakeScene();
+    const layer = new SealLayer(scene);
+    const seals = CONFIG.map.level1.blocks.flatMap(({ minX, maxX }) => [createSeal(minX, -1, 'open'), createSeal(maxX, 1, 'open')]);
+    let most = 0;
+    for (let x = 240; x <= 1200; x += 1) {
+      layer.update(seals, x);
+      layer.prepare(seals, x);
+      const alive = images.filter((image) => !image.destroyed).length / 2;
+      most = Math.max(most, alive);
+    }
+    assert.ok(most < seals.length && most >= 3, `${most} of ${seals.length}`);
+  });
+
   it('paints a blow while it lasts and goes back to the kept frames', () => {
     const { scene, images, uploads } = fakeScene();
     const layer = new SealLayer(scene);

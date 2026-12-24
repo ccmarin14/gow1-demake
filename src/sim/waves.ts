@@ -8,14 +8,24 @@ export interface Encounter {
     readonly offsetX: number;
     readonly delayTicks: number;
     readonly facing: -1 | 1;
+    /** Height of the platform he comes out on; without it, the deck. */
+    readonly y?: number;
+    /** He gets up from the deck instead of jumping out of it. */
+    readonly rising?: boolean;
+    /** The blades hurt him but do not stop him; the *Ira* and Circle do. Without it he is an ordinary soldier. */
+    readonly furious?: boolean;
   }[];
 }
+
+/** What of a spawn changes the enemy himself. */
+export type SpawnTraits = Pick<Encounter['spawns'][number], 'y' | 'rising' | 'furious'>;
 
 interface QueuedSpawn {
   kind: 'legionnaire' | 'archer';
   x: number;
   delayTicks: number;
   facing: -1 | 1;
+  traits: SpawnTraits;
   spawned: boolean;
 }
 
@@ -66,6 +76,7 @@ export class WaveManager {
         x: this.originX + s.offsetX,
         delayTicks: s.delayTicks,
         facing: s.facing,
+        traits: s,
         spawned: false,
       }));
     } else {
@@ -85,14 +96,14 @@ export class WaveManager {
 
   step(
     activeTargets: readonly EntityState[],
-    spawnEnemy: (kind: 'legionnaire' | 'archer', x: number, facing: -1 | 1) => EntityState,
+    spawnEnemy: (kind: 'legionnaire' | 'archer', x: number, facing: -1 | 1, traits: SpawnTraits) => EntityState,
   ): void {
     // 1. Fase de generación de refuerzos
     if (this.phase === 'spawning') {
       for (let i = 0; i < this.spawnQueue.length; i += 1) {
         const item = this.spawnQueue[i];
         if (!item.spawned && this.waveTicks >= item.delayTicks) {
-          const entity = spawnEnemy(item.kind, item.x, item.facing);
+          const entity = spawnEnemy(item.kind, item.x, item.facing, item.traits);
           this.waveEnemyIds.add(entity.id);
           item.spawned = true;
         }

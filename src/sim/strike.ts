@@ -1,5 +1,5 @@
 import { CONFIG } from '../config';
-import { damageEnemy } from './damage';
+import { damageEnemy, takesItStanding } from './damage';
 import type { EntityState, GroundFireState, StrikeSnapshot } from './types';
 
 /**
@@ -2190,6 +2190,7 @@ export function stepGroundFires(
       if (!standing) continue;
       fire.hits.push(target.id);
       hits.push(target);
+      if (takesItStanding(target, fire.damage)) continue;
       const killed = damageEnemy(target, fire.damage, fire.hitstunTicks);
       if (!killed && lift && (target.kind === 'legionnaire' || target.kind === 'archer')) {
         target.vy = fire.liftVy;
@@ -2336,6 +2337,10 @@ export function stepStrike(
     }
     const contact = contactPoint(touching.a, touching.b, target);
     state.hits.push(key(touching.window));
+    if (takesItStanding(target, def.damage)) {
+      result.hits.push({ target, x: contact[0], y: contact[1], last: false });
+      continue;
+    }
     const killed = damageEnemy(target, def.damage, def.hitstunTicks);
     if (!killed && def.launch && (target.kind === 'legionnaire' || target.kind === 'archer')) {
       // A launch lifts the foot soldier into the air (juggle) instead of stunning it.
@@ -2407,6 +2412,10 @@ export function stepStrike(
         continue;
       }
       state.hits.push(key);
+      if (takesItStanding(target, def.damage)) {
+        result.hits.push({ target, x: target.x, y: player.y - 4, last: false });
+        continue;
+      }
       const killed = damageEnemy(target, def.damage, def.hitstunTicks);
       if (!killed && (target.kind === 'legionnaire' || target.kind === 'archer')) {
         target.aiState = 'hitstun';

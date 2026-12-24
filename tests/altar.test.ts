@@ -6,7 +6,7 @@ import { ownsMagic } from '../src/sim/magic';
 import type { GameAction } from '../src/sim/types';
 import type { World } from '../src/sim/world';
 import { MenuFlow } from '../src/ui/menu/menuFlow';
-import { clearBlock, enterBlockTwo, fighting, killAll, living, load, steps, until } from './helpers/blocks';
+import { clearBlock, closed, enterBlockTwo, fighting, killAll, living, load, steps, until } from './helpers/blocks';
 
 const { x: ALTAR_X, givingTicks, skipFromTick } = CONFIG.map.level1.altar;
 const COST = CONFIG.player.magic.poseidonsRage.cost;
@@ -15,7 +15,7 @@ const COST = CONFIG.player.magic.poseidonsRage.cost;
 function winBlockTwo() {
   const game = enterBlockTwo();
   clearBlock(game.world);
-  until(game.world, () => game.world.peekArena() === null);
+  until(game.world, () => !closed(game.world));
   return game;
 }
 
@@ -102,7 +102,7 @@ describe('the altar', () => {
     steps(world, 1);
     assert.equal(world.peekAltar()?.phase, 'asleep');
     clearBlock(world);
-    until(world, () => world.peekArena() === null);
+    until(world, () => !closed(world));
     assert.equal(world.peekAltar()?.phase, 'lit');
   });
 
@@ -194,7 +194,7 @@ describe('the magic once taken', () => {
       // block 2 again: the altar has nothing more to give
       until(world, () => fighting(world), ['move-right']);
       clearBlock(world);
-      until(world, () => world.peekArena() === null);
+      until(world, () => !closed(world));
       until(world, () => kratos().x > ALTAR_X + 60, ['move-right'], () => assert.equal(world.peekAltar()?.phase, 'asleep'));
     }
   });
@@ -223,18 +223,19 @@ describe('the magic once taken', () => {
 
   it('makes the dead leave blue orbs', () => {
     const { world } = takeMagic();
-    steps(world, 200);
-    world.spawnEnemy('legionnaire', 1200, -1);
+    until(world, () => living(world).length > 0);
+    const fallen = living(world).length;
     killAll(world);
     world.step([]);
-    assert.equal(living(world).length, 0);
-    assert.equal(world.peekOrbs().filter((orb) => orb.type === 'blue').length, CONFIG.economy.orbs.dropPerLegionnaire.blue);
+    assert.equal(world.peekOrbs().filter((orb) => orb.type === 'blue').length, CONFIG.economy.orbs.dropPerLegionnaire.blue * fallen);
   });
 });
 
 describe('after the altar', () => {
-  it('Kratos is not trapped: he walks to the bow and back to the stern', () => {
+  it('Kratos is not trapped: once block 3 is won he walks to the bow and back to the stern', () => {
     const { world, kratos } = takeMagic();
+    until(world, () => fighting(world));
+    clearBlock(world);
     until(world, () => kratos().x >= 1420, ['move-right']);
     until(world, () => kratos().x <= 30, ['move-left']);
     assert.equal(world.getFlowState(), 'playing');

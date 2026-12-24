@@ -235,6 +235,8 @@ export interface EntityState {
   thrownDead?: boolean;
   /** Enemy-only: how far he notices Kratos while the block that sent him is closed; without it, as his kind does. */
   alertRange?: number;
+  /** Foot soldiers: the blades hurt him without stopping, pushing or lifting him while he is on his feet. */
+  furious?: boolean;
   /** Torn in two by the Rip (○ then △): the presentation draws the two halves instead of the body. */
   ripped?: boolean;
   qteAction: GameAction | null;

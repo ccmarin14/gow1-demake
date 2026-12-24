@@ -746,7 +746,7 @@ export class ShellScene extends Phaser.Scene {
           view = new EnemyView(this, target.x, target.y);
           this.enemyViews.set(target.id, view);
         }
-        view.update(target, player);
+        view.update(target, player, this.simulation.world.frame);
         continue;
       }
 
@@ -1002,7 +1002,7 @@ export class ShellScene extends Phaser.Scene {
     const { world } = this.simulation;
     const seals = world.peekSeals();
     this.sealLayer.update(seals, world.frame);
-    this.sealLayer.prepare(seals);
+    this.sealLayer.prepare(seals, world.cameraScrollX + CONFIG.internal.width / 2);
     for (const { kind, x, y } of world.consumeSealStrikes()) {
       const body = kind === 'body';
       this.vfxLayer?.emitCombatSparks(x, y, body ? 16 : 8, true);

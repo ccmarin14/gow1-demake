@@ -10,7 +10,7 @@ import { burstOrbs, collectAllOrbs, stepOrbs, type OrbCounts } from './orbs';
 import { stepArcher, stepArrows } from './archer';
 import { stepChests, collectGorgonEye, collectPhoenixFeather } from './chests';
 import { capturePlayerData, respawnAtCheckpoint, stepCheckpoints } from './checkpoint';
-import { WaveManager } from './waves';
+import { type SpawnTraits, WaveManager } from './waves';
 import { createAltar, enterAltarPhase, stepAltar, touchesAltar, type AltarPlace, type AltarState } from './altar';
 import { ArenaManager, type ArenaSide } from './arena';
 import { blockBySeal, type SealState } from './seal';
@@ -498,6 +498,7 @@ export class World {
   private closeBlock(player: EntityState): void {
     const block = this.blocks[this.blockIndex];
     if (!block || !this.arenaManager || this.arenaManager.isActive() || player.x < block.triggerX) return;
+    if (block.needsMagic && !ownsMagic(player)) return;
     this.arenaManager.activate();
     this.waveManager = new WaveManager(block.minX, block.encounters);
     this.enteredBlock = this.blockIndex;
@@ -710,9 +711,9 @@ export class World {
     return -Math.sqrt(2 * airHeavyHangGravity * Math.max(0, minAirHeavyAltitudePx - this.altitudeAboveGround(player)));
   }
 
-  private spawnWaveEnemy(kind: 'legionnaire' | 'archer', x: number, facing: -1 | 1): EntityState {
+  private spawnWaveEnemy(kind: 'legionnaire' | 'archer', x: number, facing: -1 | 1, traits: SpawnTraits = {}): EntityState {
     const id = `wave-enemy-${this.waveEnemyIdCounter++}`;
-    const groundY = this.platforms[0]?.yTop ?? 236;
+    const groundY = traits.y ?? this.platforms[0]?.yTop ?? 236;
     let spawnX = x;
     if (this.arenaManager && this.arenaManager.isActive()) {
       const minX = this.arenaManager.getMinX() + CONFIG.combat.target.halfWidth;
@@ -726,6 +727,11 @@ export class World {
     enemy.aiTicks = 0;
     enemy.vy = -160;
     enemy.grounded = false;
+    if (traits.rising) {
+      const { getUpTicks, riseTicks } = CONFIG.enemy.legionnaire;
+      Object.assign(enemy, { aiState: 'get_up', aiTicks: getUpTicks - riseTicks, vy: 0, grounded: true });
+    }
+    if (traits.furious) enemy.furious = true;
     // nobody waits at the far end of a block that lets nobody out
     const block = this.arenaManager?.isActive() ? this.blocks[this.blockIndex] : undefined;
     if (block) enemy.alertRange = block.maxX - block.minX;

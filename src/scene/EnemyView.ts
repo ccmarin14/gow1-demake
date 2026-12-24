@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { CONFIG } from '../config';
+import { burns } from '../entities/furyArt';
 import type { EntityState } from '../sim/types';
+import { FuryLayer } from './FuryLayer';
 import { tumbleFrame, victimPose, victimTorn } from './grabPose';
 import { getLegionnaireFrameKey } from './legionnaireFrames';
 import { convulsionFrame } from './magicPose';
@@ -15,6 +17,7 @@ import { convulsionFrame } from './magicPose';
 export class EnemyView {
   private readonly sprite: Phaser.GameObjects.Sprite;
   private readonly shadow: Phaser.GameObjects.Ellipse;
+  private fury: FuryLayer | null = null;
   private shownBlockedRecovery: Readonly<EntityState> | null = null;
 
   constructor(
@@ -34,7 +37,7 @@ export class EnemyView {
       .setDepth(1);
   }
 
-  update(enemy: Readonly<EntityState>, player?: Readonly<EntityState> | null): void {
+  update(enemy: Readonly<EntityState>, player?: Readonly<EntityState> | null, frame = 0): void {
     const blockedRecovery = enemy.aiState === 'recover' && enemy.blockedSlash ? enemy : null;
     // A display update can advance past the early recovery ticks in one step.
     // Always present the contact pose on the first update that sees this block.
@@ -78,6 +81,8 @@ export class EnemyView {
     // Torn in two by the Rip: the two halves are drawn by RipHalves, the body is not
     const torn = victimTorn(player, enemy);
     this.sprite.setVisible(!torn);
+    if (enemy.furious) this.fury ??= new FuryLayer(this.sprite.scene);
+    this.fury?.update(this.sprite, burns(enemy), frame);
 
     // Sombra de contacto terrestre (se atenúa cuando está alzado en el aire o muere)
     this.shadow.setPosition(drawX, enemy.y - 1);
@@ -87,6 +92,7 @@ export class EnemyView {
   }
 
   destroy(): void {
+    this.fury?.destroy();
     this.shadow.destroy();
     this.sprite.destroy();
   }

@@ -122,10 +122,13 @@ function sheetCell(frame: number): [number, number] {
   return [(frame % SHEET_COLUMNS) * SEAL_WIDTH, Math.floor(frame / SHEET_COLUMNS) * SEAL_HEIGHT];
 }
 
+/** Half a picture beyond its edge: at a run it leaves two seconds to paint a seal. */
+const NEAR_PX = 480;
+
 /** Draws the magic seals of the horde blocks from their state. */
 export class SealLayer {
   private readonly scene: Phaser.Scene;
-  private readonly views: SealView[] = [];
+  private readonly views: (SealView | undefined)[] = [];
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
@@ -143,10 +146,16 @@ export class SealLayer {
 
   /**
    * Call it after `update`, every frame: it does one small step (a view or a frame of a veil) of what the seals will
-   * need, so that nothing has to be made when a fight begins.
+   * need, so that nothing has to be made when a fight begins. Each seal takes 3 MB, so the ones far from `x`, the middle of
+   * the picture, wait or are let go.
    */
-  prepare(seals: readonly SealState[]): void {
+  prepare(seals: readonly SealState[], x?: number): void {
     for (let i = 0; i < seals.length; i += 1) {
+      if (x !== undefined && Math.abs(seals[i].x - x) > NEAR_PX) {
+        this.views[i]?.destroy();
+        this.views[i] = undefined;
+        continue;
+      }
       const view = this.views[i];
       if (!view) {
         this.views[i] = this.createView(i);
