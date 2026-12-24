@@ -2,7 +2,9 @@ import { CONFIG } from '../config';
 import type { ContactNotice } from '../sim/types';
 import type { StrikeId } from '../sim/strike';
 import { STORM_LEVEL, startStorm } from './ambience';
-import { soundsOf, swingSound, type BlowSound, type BlowVoice, type SwingSound } from './blowSound';
+import type { AssetEntry } from '../assets/manifest';
+import { MAX_VOICES, RELEASE_LEAD_TICKS, RIP_LEAD_TICKS, playedBlows, swingSound, type BlowVoice, type Sound } from './blowSound';
+import { SampleBank, panAt, type Cue } from './samples';
 
 export interface SoundStats {
   playCounts: Record<string, number>;
@@ -11,18 +13,29 @@ export interface SoundStats {
   muted: boolean;
   isReady: boolean;
   /** How many times each blow on each material, and each attack cutting the air, has sounded. */
-  sounds: Partial<Record<BlowSound | SwingSound, number>>;
-  lastSound: BlowSound | SwingSound | null;
+  sounds: Partial<Record<Sound, number>>;
+  lastSound: Sound | null;
+  /** Of those, how many came from their recording; the rest were synthesised. */
+  recorded: Partial<Record<Sound, number>>;
 }
 
 export type StrikeSoundProfile = 'light' | 'heavy' | 'air';
 
-/** The synthesised cues of a blow; one on stone rings like a clash, except a body. */
+/** The synthesised cues of a blow, for when its recording is not there; one on stone rings like a clash, except a body. */
 type Synth = 'light' | 'heavy' | 'air' | 'slam' | 'clash' | 'parry' | 'stab' | 'rip';
 const SYNTH: Readonly<Record<BlowVoice, Synth>> = {
   light: 'light', sixth: 'heavy', heavy: 'heavy', launcher: 'light', air: 'air', airHeavy: 'heavy', plume: 'heavy',
   harpoonBite: 'air', harpoonSlam: 'heavy', slam: 'slam', stab: 'stab', rip: 'rip', punch: 'light', counter: 'parry', block: 'clash',
 };
+
+/** Calls closer than this (s) are the same moment: one screen frame can ask for blows several times. */
+const MOMENT_SECONDS = 0.01;
+/** The same attack landing again within this time (s) goes a little under, as one long blow. */
+const REPEAT_SECONDS = 0.12;
+const REPEAT_DB = -3;
+/** The blades cut the air just after the attack starts. */
+const SWING_DELAY = 0.02;
+const RELEASE_DB = 5;
 
 export class SoundManager {
   private ctx: AudioContext | null = null;
@@ -59,6 +72,12 @@ export class SoundManager {
   private totalPlayed = 0;
   private readonly sounds: SoundStats['sounds'] = {};
   private lastSound: SoundStats['lastSound'] = null;
+  private readonly recorded: SoundStats['recorded'] = {};
+  private samples: SampleBank | null = null;
+  private moment = { at: -1, sounds: new Set<Sound>() };
+  private readonly lastBlow = new Map<string, number>();
+  /** Left edge of the camera, to place each blow on its side. */
+  private viewX = 0;
 
   constructor() {
     this.initAudioContext();
@@ -85,6 +104,7 @@ export class SoundManager {
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.setValueAtTime(CONFIG.audio.sfxVolume, this.ctx.currentTime);
       this.sfxGain.connect(this.masterGain);
+      this.samples = new SampleBank(this.ctx, this.sfxGain);
 
       this.isReady = true;
       this.ambienceGain = this.ctx.createGain();
@@ -114,6 +134,15 @@ export class SoundManager {
     }
   }
 
+  /** Loads the recorded blows behind the game; until one is ready its synthesised sound plays. */
+  async loadRecordings(entries: readonly AssetEntry[]): Promise<void> {
+    await this.samples?.load(entries);
+  }
+
+  setView(scrollX: number): void {
+    this.viewX = scrollX;
+  }
+
   private recordSound(name: string): void {
     this.playCounts[name] = (this.playCounts[name] || 0) + 1;
     this.lastPlayed = name;
@@ -123,6 +152,7 @@ export class SoundManager {
   /** Volumes over the designed mix: 0 is silence, 1 the mix. */
   setVolumes({ effects, ambience }: { effects: number; ambience: number }): void {
     if (!this.ctx) return;
+    if (this.samples) this.samples.volume = effects;
     this.sfxGain?.gain.setValueAtTime(CONFIG.audio.sfxVolume * effects, this.ctx.currentTime);
     this.ambienceGain?.gain.setValueAtTime(ambience, this.ctx.currentTime);
   }
@@ -149,29 +179,70 @@ export class SoundManager {
       isReady: this.isReady && Boolean(this.ctx && this.ctx.state !== 'closed'),
       sounds: { ...this.sounds },
       lastSound: this.lastSound,
+      recorded: { ...this.recorded },
     };
   }
 
-  private tell(sound: BlowSound | SwingSound): void {
+  private tell(sound: Sound): void {
     this.sounds[sound] = (this.sounds[sound] ?? 0) + 1;
     this.lastSound = sound;
   }
 
-  /** A strike starts: the blades cut the air, or the chain of the Harpoon runs out. */
-  playSwing(id: StrikeId, profile: StrikeSoundProfile = 'light'): void {
-    this.tell(swingSound(id));
-    this.playStrikeWhoosh(profile);
+  /** Plays the recording of `sound`; false if it is not there and the synthesised one has to play. */
+  private playRecording(sound: Sound, cue: Cue): boolean {
+    if (!this.samples?.has(sound)) return false;
+    if (this.muted) return true;
+    try {
+      if (!this.samples.play(sound, cue)) return false;
+    } catch {
+      return false;
+    }
+    this.recorded[sound] = (this.recorded[sound] ?? 0) + 1;
+    return true;
   }
 
-  /** The blows that land on this frame, each by its attack and by what it meets. */
+  /** Whether there is room for one more blow at this moment: each pair once, and no more than `MAX_VOICES`. */
+  private admit(sound: Sound): boolean {
+    if (!this.ctx) return true;
+    const now = this.ctx.currentTime;
+    if (this.moment.at < 0 || now - this.moment.at > MOMENT_SECONDS) this.moment = { at: now, sounds: new Set() };
+    const { sounds } = this.moment;
+    if (sounds.has(sound) || sounds.size >= MAX_VOICES) return false;
+    sounds.add(sound);
+    return true;
+  }
+
+  /** A strike starts at `x`: the blades cut the air, or the chain of the Harpoon runs out. */
+  playSwing(id: StrikeId, profile: StrikeSoundProfile = 'light', x?: number): void {
+    const sound = swingSound(id);
+    this.tell(sound);
+    const pan = x === undefined ? 0 : panAt(x, this.viewX);
+    if (!this.playRecording(sound, { pan, delay: id === 'harpoon' ? 0 : SWING_DELAY })) this.playStrikeWhoosh(profile);
+  }
+
+  /** The blows that land on this frame, each by its attack and by what it meets. A rip is asked for `RIP_LEAD_TICKS` early. */
   playBlows(contacts: readonly ContactNotice[]): void {
     const cues = new Set<Synth>();
-    for (const sound of soundsOf(contacts)) {
+    const now = this.ctx?.currentTime ?? 0;
+    for (const { sound, db, x, leads } of playedBlows(contacts)) {
+      if (!this.admit(sound)) continue;
       this.tell(sound);
       const [voice, material] = sound.split('-') as [BlowVoice, string];
+      const before = this.lastBlow.get(voice);
+      const again = before !== undefined && before < now && now - before < REPEAT_SECONDS;
+      this.lastBlow.set(voice, now);
+      if (this.playRecording(sound, { db: db + (again ? REPEAT_DB : 0), pan: panAt(x, this.viewX), ducks: leads })) continue;
       cues.add(material === 'stone' && voice !== 'slam' && voice !== 'harpoonSlam' ? 'clash' : SYNTH[voice]);
     }
     for (const cue of cues) this.playSynth(cue);
+  }
+
+  /** The soldier leaves the chains of the Toss at `x`. Asked for `RELEASE_LEAD_TICKS` early. */
+  playTossRelease(x: number): void {
+    this.tell('swing-plume');
+    if (this.playRecording('swing-plume', { db: RELEASE_DB, pan: panAt(x, this.viewX) })) return;
+    this.playThrowRelease(RELEASE_LEAD_TICKS / 60);
+    this.playStrikeHit('heavy', RELEASE_LEAD_TICKS / 60);
   }
 
   private playSynth(cue: Synth): void {
@@ -180,7 +251,7 @@ export class SoundManager {
       case 'clash': this.playGuardClash(); return;
       case 'parry': this.playParry(); return;
       case 'stab': this.playStab(); return;
-      case 'rip': this.playBoneBreak(); return;
+      case 'rip': this.playBoneBreak(RIP_LEAD_TICKS / 60); return;
       default: this.playStrikeHit(cue);
     }
   }
@@ -213,13 +284,13 @@ export class SoundManager {
   }
 
   /** Blade impact, with a distinct weight for light, heavy and aerial attacks. */
-  playStrikeHit(profile: StrikeSoundProfile): void {
+  playStrikeHit(profile: StrikeSoundProfile, delay = 0): void {
     this.recordSound('strikeHit');
     this.recordSound(`strikeHit${profile[0].toUpperCase()}${profile.slice(1)}`);
     if (!this.ctx || !this.sfxGain || this.muted) return;
 
     try {
-      const now = this.ctx.currentTime;
+      const now = this.ctx.currentTime + delay;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
 
@@ -326,12 +397,12 @@ export class SoundManager {
   }
 
   /** Brutal overhead bone crack / spine snap during Grab 2 (△ Break). */
-  playBoneBreak(): void {
+  playBoneBreak(delay = 0): void {
     this.recordSound('boneBreak');
     if (!this.ctx || !this.sfxGain || this.muted) return;
 
     try {
-      const now = this.ctx.currentTime;
+      const now = this.ctx.currentTime + delay;
 
       const snapOsc = this.ctx.createOscillator();
       const snapGain = this.ctx.createGain();
@@ -348,12 +419,12 @@ export class SoundManager {
   }
 
   /** Heavy projectile whoosh on throwing victim (Grab 3 □ Throw). */
-  playThrowRelease(): void {
+  playThrowRelease(delay = 0): void {
     this.recordSound('throwRelease');
     if (!this.ctx || !this.sfxGain || this.muted) return;
 
     try {
-      const now = this.ctx.currentTime;
+      const now = this.ctx.currentTime + delay;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = 'sawtooth';

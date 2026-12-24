@@ -13,7 +13,6 @@ pnpm build        # typecheck (tsc -b) + build de producción
 pnpm test         # pruebas de la simulación y de la presentación (runner nativo de Node 22)
 pnpm art          # valida los grids ASCII y regenera sus PNG
 pnpm art:check    # solo valida (los PNG deben coincidir con los grids)
-pnpm audio:check  # renderiza los sonidos fuera de línea y comprueba su peso (graves, chasquido, cola, altavoz pequeño)
 pnpm preview      # vista previa del build
 ```
 
@@ -38,9 +37,10 @@ En el celular hay botones táctiles equivalentes (□, △, ○, ✕, L1, L2, R1
 
 ## Estructura
 
-- `src/` — simulación determinista a 60 Hz (`sim/`), escena y vistas de Phaser (`scene/`, `entities/`, `ui/`), audio procedural (`audio/`) y configuración (`config.ts`). Detalle en [`docs/arquitectura.md`](docs/arquitectura.md).
+- `src/` — simulación determinista a 60 Hz (`sim/`), escena y vistas de Phaser (`scene/`, `entities/`, `ui/`), audio (`audio/`: golpes grabados y el resto sintetizado) y configuración (`config.ts`). Detalle en [`docs/arquitectura.md`](docs/arquitectura.md).
 - `grids/` y `palette/` — la fuente de verdad del arte en texto ASCII y sus paletas; los PNG de `public/assets/` se generan de ahí.
-- `scripts/` — rasterizado y validación del arte, el borrador 3D (`pose_render/`, necesita Blender) y la verificación (`verify/`: navegador, rendimiento, grabación del juego tick a tick, audio).
+- `public/assets/audio/` — los golpes grabados (CC0); sus fuentes y licencias están en [`FUENTES.txt`](public/assets/audio/FUENTES.txt) y los arma `node scripts/audio/build.mjs` (necesita `ffmpeg`).
+- `scripts/` — rasterizado y validación del arte, el borrador 3D (`pose_render/`, necesita Blender) y la verificación (`verify/`: navegador, rendimiento, grabación del juego tick a tick).
 - `tests/` — pruebas con el runner de Node.
 - `docs/` — [`estado.md`](docs/estado.md) (estado y pendientes), [`direccion.md`](docs/direccion.md) (dirección y especificación de las mecánicas), [`decisiones.md`](docs/decisiones.md), [`arquitectura.md`](docs/arquitectura.md), [`ideas.md`](docs/ideas.md) (ideas futuras, no activas), [`archivo/`](docs/archivo/README.md) (historial en texto) y `referencias/` (estudio visual de *Betrayal*).
 

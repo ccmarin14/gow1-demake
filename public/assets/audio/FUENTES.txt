@@ -1,0 +1,70 @@
+FUENTES Y LICENCIAS DE LOS GOLPES GRABADOS (blows/*.mp3)
+
+Los golpes salen de grabaciones reales, recortadas, afinadas y mezcladas por scripts/audio/build.mjs. No hay osciladores, ruido
+generado ni audio de ningún juego.
+
+Las 30 grabaciones usadas son CC0 1.0 (dominio público): https://creativecommons.org/publicdomain/zero/1.0/
+Permite usarlas, modificarlas y publicarlas, también en un juego comercial, sin obligación de dar crédito.
+La licencia es la que declara la ficha de cada colección en Internet Archive. Las de USC Cinema / Sunset Editorial las subió una
+cuenta de Internet Archive; no se comprobó por otra vía la cesión de derechos.
+
+- GOREBlood_Water Bottle Spilling Hard, Bloody, Splash, Splat_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Gore
+- GOREBone-Blue Snowball Microphone, MCU_Breaking Bones, Simulated Using Celery Sticks_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Gore
+- GOREBone-Samsung Galaxy Smartphone, CU_Breaking Bones, Flesh Crunching_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Gore
+- ROCKCrsh-Samsung Galaxy Smartphone, CU_Small Stones, Kicked, X4_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Rocks
+- R15-14-Soft Punches.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Fights
+- R19-27-Big Fight Punches.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Fights
+- R26-19-Foley Chains.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Foley_Props_4
+- R26-23-Smashing Wood on Wall.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Foley_Props_4
+- R27-09-Sticks or Bones Break.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Foley_Props_4
+- R27-18-Axe Hits Wood Door.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Impacts
+- R16-33-Chains Dragging.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Metal
+- R27-37-Metal Clanks and Hits.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Metal
+- R26-21-Metal Hand Tools on Stone.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Tools
+- R26-27-Sword Whooshes.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Weapons_Swords
+- R26-30-Sword Stabs or Scrapes.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Weapons_Swords
+- R26-31-Large Sword Whooshes.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Weapons_Swords
+- R26-33-Single Large Sword Hits.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Weapons_Swords
+- R27-02-Swords Taps and Hits Metal.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Weapons_Swords
+- R27-07-Sword Plunges and Retracts.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Weapons_Swords
+- R28-04-Sword Hits ans Slides.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Weapons_Swords
+- DIRTMvmt_Falling rock & dirt debris_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_DIRT_SAND
+- FGHTBf_Two body falls on wood_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_FIGHT
+- FGHTImpt_Body hits; boxing punches; very noisy_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_FIGHT
+- METLImpt_Metal hits against metal; foley_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_METAL
+- METLImpt_Shooting gallery or anvil_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_METAL
+- ROCKCrsh_Heavy stone falling onto stone_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_ROCKS
+- WEAPSwrd_Hitting large object with sword_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_WEAPONS
+- WOODImpt_Battering ram bangs against heavy door_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_WOOD
+- WOODImpt_Battering ram hits castle door; big wooden_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_WOOD
+- WOODImpt_Cutting or chopping with large knife or machete_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_WOOD

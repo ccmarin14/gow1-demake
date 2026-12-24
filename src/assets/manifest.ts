@@ -1,3 +1,4 @@
+import { RECORDINGS } from '../audio/recordings';
 import { PLAYER_SPRITE_HEIGHT, PLAYER_SPRITE_WIDTH } from '../config';
 import { STRIKES } from '../sim/strike';
 import { SHEET_KEYS } from '../ui/menu/menuArt';
@@ -13,7 +14,8 @@ export type AssetDomain =
 export interface AssetEntry {
   key: string;
   path: string;
-  type?: 'image' | 'spritesheet';
+  /** `audio` does not go through Phaser: `SoundManager` loads it behind the game. */
+  type?: 'image' | 'spritesheet' | 'audio';
   frameWidth?: number;
   frameHeight?: number;
 }
@@ -168,7 +170,8 @@ export const ASSETS: Record<AssetDomain, readonly AssetEntry[]> = {
     ...SHEET_KEYS.map((key) => ({ key, path: `assets/ui/${key}.png` })),
   ],
   fx: [...Object.values(SEAL_LION_KEYS), ...Object.values(ALTAR_KEYS)].map((key) => ({ key, path: `assets/fx/${key}.png` })),
-  audio: [],
+  // The recorded blows (`scripts/audio/build.mjs`), by the names of `src/audio/blowSound.ts`
+  audio: Object.keys(RECORDINGS).map((key) => ({ key, path: `assets/audio/blows/${key}.mp3`, type: 'audio' as const })),
   data: [],
 };
 

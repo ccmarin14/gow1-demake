@@ -438,19 +438,37 @@ Qué se busca llevar al Egeo, sea cual sea la fuente: capas de profundidad con p
 1. **Separación simulación / arte:** las pruebas de cámara (BL-23), agua baja (BL-25) y vigas (BL-34) verifican primero la física sobre la geometría de `src/sim/`; `EnvironmentLayer` viste cada elemento sin alterar cajas de colisión.
 2. **Aprobación visual por tramo:** igual que con los personajes (`AGENTS.md` §3), cada fondo y lote de piezas modulares se previsualiza ampliado en `docs/tmp/entorno/` junto a los fotogramas de referencia del video (`docs/tmp/egeo-video/`), y solo se da por cerrado tras la aprobación del usuario.
 
-## 13. Sonido (D-55)
+## 13. Sonido (D-66)
 
-**Por qué importa.** Sin peso sonoro un golpe se siente de juguete aunque la animación sea buena. La versión original eran pitidos de un oscilador: sin ruido, sin graves reales, sin cola de sala y con silencio entre golpes. La referencia es la contundencia y la seriedad de *God of War* sobre la cubierta de un barco en una tormenta.
+**Por qué importa.** Sin peso sonoro un golpe se siente de juguete aunque la animación sea buena. La referencia es la contundencia y la seriedad de *God of War* sobre la cubierta de un barco en una tormenta. Un golpe tiene que sonar a una espada real que choca contra algo, y ese algo se tiene que reconocer.
 
-**Gramática de un impacto** (`src/audio/recipes.ts`): un **golpe de bajo** (el peso; no se oye en un altavoz de portátil), un **cuerpo medio** de 150 a 300 Hz (lo que sí se oye allí), **ruido filtrado** (carne húmeda, hueso seco, madera), un **chasquido brillante** de unos milisegundos, **metal** con parciales inarmónicos en las hojas y las cadenas, y una **cola de sala** de la reverberación. El peso sube en la misma escala que el impacto visual (§6.1): golpe ligero < puñetazo < puñalada < latigazo < desgarro < azote; el desgarro suena a huesos y carne rotos, el latigazo del *Toss* a chasquido con cadenas que corren, el azote a madera y retumbo profundo.
+**Un golpe es ataque y material** (`src/audio/blowSound.ts`). El ataque pone el peso, la velocidad y la forma; el material, lo que se oye al llegar:
 
-**Ambiente** (`src/audio/ambience.ts`): viento con ráfagas, lluvia, mar con oleaje lento y un trueno lejano cada 14 a 32 s, unos 17 dB por debajo de un impacto fuerte; es ánimo, no contenido.
+| Material | Qué se oye | Dónde |
+|---|---|---|
+| Carne | golpe sordo al cuerpo, crujido y carne húmeda, corte corto | cuerpos sin armadura, puñaladas y desgarro |
+| Acero | yunque y filos que resuenan entre 1 y 4 kHz, con poco grave que los tape | casco y armadura, contraataque, bloqueo |
+| Piedra | choque corto y seco, y cascajo que cae después | el sello |
+| Madera | tablas y caída de un cuerpo | la cubierta: *Plume*, azote y caída del *Harpoon* |
 
-**Sonidos de apoyo:** Kratos herido, tajo y caída del no muerto, y los que muestran el mundo (pasos sobre madera mojada, aterrizajes, rodada, guardia).
+El peso sube del golpe aéreo y el ligero al sexto □, el △, el △ aéreo y la *Plume of Prometheus*. El *Harpoon* son tres sonidos: la cadena que sale, el mordisco y la caída.
 
-**Cómo se verifica sin oído** (`pnpm audio:check`): cada sonido se renderiza fuera de línea en Chrome, se guarda en WAV y se mide: pico bajo -1 dBFS pero audible, chasquido en el inicio, graves reales, cola de sala en los golpes pesados, que se oiga en un altavoz pequeño y que se respete la escala de intensidad. El timbre y el volumen relativo los decide el oído del usuario: se ajustan en `recipes.ts` y `ambience.ts`.
+**Todo sale de grabaciones** con licencia CC0. No hay osciladores ni ruido generado en un golpe, y nunca se usa audio de un juego. Las fuentes están en `scripts/audio/sources.mjs`; las recetas, en `recipes.mjs`; y `node scripts/audio/build.mjs` arma los MP3, la tabla `src/audio/recordings.ts` y `public/assets/audio/FUENTES.txt`. Esos tres resultados no se editan a mano.
 
-**Estado (D-58, 2026-11-23).** Lo descrito arriba como gramática de un impacto y banco de medidas es el **diseño objetivo**, no lo que hay hoy: en esta rama los golpes suenan con un oscilador y solo existe la tormenta de fondo, **a volumen suave** (`STORM_LEVEL` 0,11) porque sin música tapaba todo. El audio en capas y las muestras de la rama `decepcion` no se integraron porque al usuario no le gustaron tanto.
+**Mezcla** (`src/audio/samples.ts`, `SoundManager.ts`):
+
+- Las tomas de un sonido se turnan: nunca suena la misma dos veces seguidas.
+- Un golpe nuevo baja a la mitad lo que venía sonando, para que se lea sobre la cola del anterior.
+- El segundo material de un mismo ataque va 4 dB por debajo; el mismo ataque repetido en menos de 0,12 s, 3 dB; el sello, 1 dB; y una flecha contra el sello, 9 dB.
+- Cada golpe suena del lado de la pantalla en que cae, sin irse del todo a un oído.
+- No arrancan más de tres golpes en el mismo momento, y su suma deja sitio a la tormenta.
+- El desgarro y el latigazo del *Toss* empiezan antes que su golpe (10 y 3 ticks), para que el pico caiga en él.
+
+**Ambiente** (`src/audio/ambience.ts`): viento con ráfagas, lluvia y mar con oleaje lento, **a volumen suave** (`STORM_LEVEL` 0,11); es ánimo, no contenido.
+
+**Lo que sigue sintetizado:** la embestida y el cierre del agarre, la magia, los orbes, el cofre, la hidra y la fanfarria. Los golpes conservan su versión sintetizada solo como respaldo, para cuando una grabación falta o todavía no cargó.
+
+**Cómo se verifica sin oído:** se graba la salida del juego en Chrome y se compara con la mezcla aprobada (nivel, pico y espectro), y se comprueba que varios golpes con la tormenta no saturen. Las medidas protegen lo aprobado; el timbre y el volumen relativo los decide el oído del usuario.
 
 **Música (BL-47).** Hoy no hay banda sonora. La referencia es el primer *God of War*: según Wikipedia (`en.wikipedia.org/wiki/God_of_War_(2005_video_game)`) lo compusieron Gerard Marino, Mike Reagan, Ron Fish, Winifred Phillips, Winnie Waldron, Cris Velasco y Marcello De Francisci, la crítica la describe como música orquestal clásica contemporánea y ganó el premio DICE a la mejor composición original; la página no dice quién es el compositor principal ni habla de coros o percusión (dato por confirmar en una fuente primaria). Dirección propuesta, por decidir con el usuario: una pista grave y sobria de **ambiente** para el Egeo y otra de **combate** que sube de tensión, que no compitan con los golpes; mientras no exista, la tormenta se queda suave. Si se usan piezas de licencia libre, su fuente y su licencia se anotan.
 

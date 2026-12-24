@@ -32,6 +32,7 @@ import { grabImpactPoint, kratosGrabFrameKey, ripHalvesOrigin, tossHookWorld } f
 import { RipHalves } from './RipHalves';
 import { VfxLayer } from './VfxLayer';
 import { parryFeedbackCount } from './parryFeedback';
+import { RELEASE_LEAD_TICKS, RIP_LEAD_TICKS } from '../audio/blowSound';
 import { SoundManager } from '../audio/SoundManager';
 import { isLastStab } from '../sim/grab';
 import { isCastingMagic } from '../sim/magic';
@@ -120,6 +121,7 @@ export class ShellScene extends Phaser.Scene {
   preload(): void {
     for (const domain of ASSET_DOMAINS) {
       for (const asset of ASSETS[domain]) {
+        if (asset.type === 'audio') continue; // the sound manager loads it once the game has started
         if (asset.type === 'spritesheet') {
           this.load.spritesheet(asset.key, asset.path, {
             frameWidth: asset.frameWidth!,
@@ -172,6 +174,7 @@ export class ShellScene extends Phaser.Scene {
       (x, y) => this.vfxLayer.emitBloodBurst(x, y, 2),
     );
     this.soundManager = new SoundManager();
+    void this.soundManager.loadRecordings(ASSETS.audio);
     this.applySettings();
 
     this.input.keyboard?.on('keydown-M', () => {
@@ -390,6 +393,7 @@ export class ShellScene extends Phaser.Scene {
       }
     }
 
+    this.soundManager?.setView(this.cameras.main.scrollX);
     const activeStrike = this.simulation.world.peekStrike();
     // By the blow itself and not by its tick 0: a screen frame can cover several ticks, and triangle can follow triangle.
     if (activeStrike && activeStrike !== this.prevStrike) {
@@ -399,7 +403,7 @@ export class ShellScene extends Phaser.Scene {
         : (def.heavy || def.damage >= CONFIG.combat.feel.heavyDamage)
           ? 'heavy'
           : 'light';
-      this.soundManager?.playSwing(activeStrike.id, profile);
+      this.soundManager?.playSwing(activeStrike.id, profile, this.simulation.world.peekEntity(PLAYER_ID)?.x);
     }
     this.prevStrike = activeStrike;
 
@@ -511,6 +515,11 @@ export class ShellScene extends Phaser.Scene {
         // One impact grammar for every circle blow (CONFIG.player.grab.shake / hitstop): the shake is forced so a
         // weaker one still running never swallows it, and it fires on the tick of the contact with its sound.
         const grab = CONFIG.player.grab;
+        // These two swell before the blow, so their sound starts before it
+        if (crosses(['break'], grab.ripTick - RIP_LEAD_TICKS)) {
+          this.soundManager?.playBlows([{ blow: 'rip', material: 'flesh', x: player.x + player.facing * 18, y: player.y - 22 }]);
+        }
+        if (crosses(['throw'], grab.toss.releaseTick - RELEASE_LEAD_TICKS)) this.soundManager?.playTossRelease(player.x);
         const shake = (kind: keyof typeof grab.shake): void => {
           const { ms, px } = grab.shake[kind];
           this.shakeCamera(ms, px / CONFIG.internal.width, true);
@@ -565,7 +574,6 @@ export class ShellScene extends Phaser.Scene {
           this.vfxLayer.emitBloodSpurt(mx, my, player.facing, 28);
           this.vfxLayer.emitBloodSpurt(mx, my, player.facing === 1 ? -1 : 1, 28);
           this.vfxLayer.emitDust(player.x + player.facing * 8, player.y);
-          this.soundManager?.playBlows([{ blow: 'rip', material: 'flesh', x: mx, y: my }]);
         } else if (crosses(['throw'], grab.toss.stabTick) && player.grabTicks < grab.toss.releaseTick) {
           // Espada hundida en el soldado sujeto de lado (Toss)
           shake('toss');
@@ -584,8 +592,6 @@ export class ShellScene extends Phaser.Scene {
           this.vfxLayer.emitCombatSparks(nx, ny, 12, true);
           this.vfxLayer.emitDust(player.x - player.facing * 6, player.y);
           this.vfxLayer.emitDust(player.x + player.facing * 10, player.y);
-          this.soundManager?.playThrowRelease();
-          this.soundManager?.playStrikeHit('heavy');
         } else if (crosses(['slam', 'finisher_slam'], grab.slamImpactTick)) {
           // Azote brutal contra las tablas de cubierta (○ Slam): el golpe más pesado de la escala
           shake('slam');
