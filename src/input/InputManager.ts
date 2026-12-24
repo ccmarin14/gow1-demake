@@ -3,6 +3,7 @@ import type { GameAction } from '../sim/types';
 import { DOMAIN_ACTIONS } from '../sim/types';
 import { MENU_KEYBOARD, menuKeysFrom } from '../ui/menu/menuInput';
 import type { MenuKey } from '../ui/menu/menuNav';
+import type { MenuDevice } from '../ui/menu/menuScreens';
 import { consumeTouchTaps, touchActions } from './touchControls';
 
 const { KeyCodes } = Phaser.Input.Keyboard;
@@ -38,9 +39,19 @@ export class InputManager {
   private readonly bindings: ActionBinding[] = [];
   private readonly keyboard: Phaser.Input.Keyboard.KeyboardPlugin | null;
   private menuKeys: Map<string, Phaser.Input.Keyboard.Key> | null = null;
+  /** What the player used last: the menus name its buttons. */
+  private lastDevice: MenuDevice = document.body.classList.contains('has-touch-controls') ? 'touch' : 'keyboard';
+  private woken = false;
 
   constructor(scene: Phaser.Scene) {
     this.keyboard = scene.input.keyboard;
+    this.keyboard?.on('keydown', () => {
+      this.lastDevice = 'keyboard';
+      this.woken = true;
+    });
+    scene.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (pointer.wasTouch) this.lastDevice = 'touch';
+    });
     const keyboard = scene.input.keyboard;
     if (!keyboard) {
       return;
@@ -67,9 +78,25 @@ export class InputManager {
     );
   }
 
+  get device(): MenuDevice {
+    return this.lastDevice;
+  }
+
+  /** Whether any key or pad button was pressed since the last call (the first gesture of the title takes any). */
+  consumeWake(): boolean {
+    const woken = this.woken;
+    this.woken = false;
+    return woken;
+  }
+
   private standardPad(): Gamepad | null | undefined {
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
-    return Array.from(pads).find((candidate) => candidate?.connected && candidate.mapping === 'standard');
+    const pad = Array.from(pads).find((candidate) => candidate?.connected && candidate.mapping === 'standard');
+    if (pad?.buttons.some((button) => button.pressed)) {
+      this.lastDevice = 'pad';
+      this.woken = true;
+    }
+    return pad;
   }
 
   poll(): GameAction[] {

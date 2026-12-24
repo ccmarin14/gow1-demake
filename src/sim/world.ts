@@ -334,6 +334,15 @@ export class World {
     }
 
     respawnAtCheckpoint(player, checkpoint, this.savedPlayerData);
+    // he may come back from the middle of a blow (from the pause): nothing of it follows him
+    this.strike = null;
+    this.comboGrace = null;
+    this.rollAttackBuffer = null;
+    this.landingAttackBuffer = null;
+    this.jumpQueuedTicks = 0;
+    this.escapeQueued = null;
+    this.grabQueuedTicks = 0;
+    this.hitstopTicks = 0;
 
     // Restore opened chests state
     for (const chest of this.chests) {
@@ -616,26 +625,8 @@ export class World {
       }
     }
 
-    if (this.flowState === 'paused') {
-      if (this.input.includes('restart')) {
-        const p = this.entities.find((entity) => entity.id === PLAYER_ID);
-        if (p && p.isDead && this.activeCheckpointId) {
-          this.respawnAtCheckpoint();
-        } else {
-          this.reset();
-        }
-        this.flowState = 'playing';
-      }
-      return;
-    }
-
-    if (this.flowState === 'title') {
-      const startActions: GameAction[] = ['jump', 'context-action', 'restart'];
-      if (this.input.some((a) => startActions.includes(a))) {
-        this.flowState = 'playing';
-      }
-      return;
-    }
+    // both belong to the menus (`src/ui/menu/menuFlow.ts`): no button of the game starts, restarts or respawns here
+    if (this.flowState === 'paused' || this.flowState === 'title') return;
 
     if (this.flowState === 'victory') {
       if (this.input.includes('restart')) {

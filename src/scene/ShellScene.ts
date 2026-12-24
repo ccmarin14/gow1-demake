@@ -12,6 +12,9 @@ import {
 import { InputManager } from '../input/InputManager';
 import { HudLayer } from '../ui/HudLayer';
 import { GameFlowOverlay } from '../ui/GameFlowOverlay';
+import { MenuFlow } from '../ui/menu/menuFlow';
+import { MenuLayer } from '../ui/menu/MenuLayer';
+import type { MenuEvent, MenuTarget } from '../ui/menu/menuNav';
 import { PlayerView } from './PlayerView';
 import { TossChainLayer } from './TossChainLayer';
 import { EnemyView } from './EnemyView';
@@ -65,6 +68,13 @@ export class ShellScene extends Phaser.Scene {
   private checkpointGraphics: Phaser.GameObjects.Graphics | null = null;
   hudLayer!: HudLayer;
   flowOverlay!: GameFlowOverlay;
+  /** The title and the pause (D-64): what they do in the game, and how they are drawn. */
+  private menuFlow!: MenuFlow;
+  private menuLayer!: MenuLayer;
+  private menuTap: MenuTarget | undefined;
+  private readonly calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  /** The menu took the screen or left it (`main.ts` hides the touch buttons and resizes the game). */
+  onMenuToggle: (open: boolean) => void = () => {};
   vfxLayer!: VfxLayer;
   /** The chains and blades that tether the thrown soldier to Kratos for a moment after the Toss. */
   private tossChain!: TossChainLayer;
@@ -127,6 +137,11 @@ export class ShellScene extends Phaser.Scene {
     this.playerView = new PlayerView(this, this.simulation.world.peekEntity(PLAYER_ID));
     this.hudLayer = new HudLayer(this);
     this.flowOverlay = new GameFlowOverlay(this);
+    this.menuLayer = new MenuLayer(this, { veil: CONFIG.presentation.hud.depth - 1, menu: 160 });
+    this.menuFlow = new MenuFlow(this.simulation.world, { onToggle: (open) => this.onMenuToggle(open) });
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      this.menuTap = this.menuLayer.targetAt(pointer.x, pointer.y);
+    });
     this.vfxLayer = new VfxLayer(this);
     this.tossChain = new TossChainLayer(this);
     this.orbLayer = new OrbLayer(this);
@@ -219,10 +234,10 @@ export class ShellScene extends Phaser.Scene {
 
       // Atajos de teclado para pruebas rápidas
       this.input.keyboard?.on('keydown-R', () => {
-        this.restartScene();
+        if (!this.menuFlow.open) this.restartScene();
       });
       this.input.keyboard?.on('keydown-P', () => {
-        this.spawnDebugEnemy('legionnaire');
+        if (!this.menuFlow.open) this.spawnDebugEnemy('legionnaire');
       });
     }
   }
@@ -244,9 +259,15 @@ export class ShellScene extends Phaser.Scene {
     if (this.simulation.world.scenarioName !== this.renderedScenario || this.simulation.world.consumeResetNotice()) {
       this.redrawPlatforms();
     }
-    const actions = this.inputManager.poll();
+    this.updateMenus(delta);
+    const actions = this.menuFlow.open ? [] : this.menuFlow.filterActions(this.inputManager.poll());
     this.simulation.advance(delta, actions);
+    this.menuFlow.sync(); // the pause opens on the frame it is pressed
     const flowState = this.simulation.world.getFlowState();
+    const menuView = this.menuFlow.view();
+    this.menuLayer.render(
+      menuView && { ...menuView, device: this.inputManager.device, reducedMotion: this.calmMotion.matches },
+    );
 
     this.playerView?.setPaused(flowState === 'paused');
     const player = this.simulation.world.peekEntity(PLAYER_ID) ?? null;
@@ -302,7 +323,9 @@ export class ShellScene extends Phaser.Scene {
     const bossInRange = Boolean(
       hydra && player && Math.abs(hydra.x - player.x) <= CONFIG.internal.width,
     );
-    this.hudLayer.setHidden(flowState === 'title');
+    const entrance = this.menuFlow.hudEntrance;
+    this.hudLayer.setHidden(entrance === 0 || (this.menuFlow.open && !this.menuLayer.showsHud));
+    this.hudLayer.setEntrance(this.calmMotion.matches ? 1 : entrance);
     const combatStats = this.simulation.world.getCombatStats();
     this.hudLayer.update(
       player ?? undefined,
@@ -606,7 +629,7 @@ export class ShellScene extends Phaser.Scene {
     if (import.meta.env.DEV && player) {
       updateScaleReference(player.x, player.y, player.facing);
     }
-    this.debugText?.setVisible(flowState !== 'title');
+    this.debugText?.setVisible(menuView === null);
     if (this.debugText) {
       const grd = player && player.guardPhase !== 'none' ? ` grd=${player.guardPhase}:${player.guardTicks}${player.parryActive ? '(P)' : ''}` : '';
       const hpInfo = player ? ` hp=${player.hp}` : '';
@@ -617,6 +640,22 @@ export class ShellScene extends Phaser.Scene {
         this.lastDebugText = nextText;
         this.debugText.setText(nextText);
       }
+    }
+  }
+
+  /** Moves the menu, if there is one, with the controls it takes from the game. */
+  private updateMenus(delta: number): void {
+    const open = this.menuFlow.open;
+    const events: MenuEvent[] = this.menuFlow.update(delta, {
+      held: open ? this.inputManager.pollMenu() : new Set(),
+      tap: open ? this.menuTap : undefined,
+      touch: this.inputManager.device === 'touch',
+      wake: this.inputManager.consumeWake(),
+    });
+    this.menuTap = undefined;
+    for (const event of events) {
+      // the storm wakes with the first gesture; the other cues wait for their sounds
+      if (event.type === 'sound' && event.cue === 'thunder') this.soundManager.unlock();
     }
   }
 

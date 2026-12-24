@@ -84,6 +84,18 @@ function makeGroup(className: string, buttons: readonly TouchButton[]): HTMLDivE
   return group;
 }
 
+/** Takes the buttons off the page while a menu is open, letting go of whatever was held. */
+export function setTouchControlsHidden(hidden: boolean): void {
+  document.body.classList.toggle('menu-open', hidden);
+  if (hidden) releaseAll();
+}
+
+function releaseAll(): void {
+  held.clear();
+  tapped.clear();
+  for (const element of document.body.querySelectorAll('.touch-button.is-held')) element.classList.remove('is-held');
+}
+
 /** Adds the controls to the page on touch screens; does nothing elsewhere. */
 export function installTouchControls(): void {
   if (!isTouchScreen()) {
@@ -97,9 +109,5 @@ export function installTouchControls(): void {
   pad.appendChild(makeGroup('touch-system', SYSTEM_BUTTONS));
   document.body.appendChild(pad);
   // A finger leaving the page (app switch, notification) must not leave keys stuck.
-  window.addEventListener('blur', () => {
-    held.clear();
-    tapped.clear();
-    for (const element of pad.querySelectorAll('.is-held')) element.classList.remove('is-held');
-  });
+  window.addEventListener('blur', releaseAll);
 }

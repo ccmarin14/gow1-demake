@@ -31,6 +31,13 @@ export const MENU_TIMING = {
   pauseIn: 8,
   titleIn: 20,
   out: 6,
+  /** Lightning that answers the first gesture. */
+  thunder: 21,
+  /** A new game: the chosen item glows, the menu fades over the same deck, and then the HUD slides in. */
+  titleOutFrom: 7,
+  titleOutTo: 43,
+  hudFrom: 45,
+  hudTo: 66,
 } as const;
 
 export type MenuKey = 'up' | 'down' | 'left' | 'right' | 'confirm' | 'back' | 'tab-prev' | 'tab-next' | 'start';
@@ -295,8 +302,10 @@ export function stepMenu(previous: MenuState, input: MenuInput, ctx: MenuContext
   };
 
   if (input.tap) tap(input.tap);
-  // the keys of the first tick were pressed before the menu opened: they count only once released
-  if (previous.held) {
+  // the keys of the first tick were pressed before the menu opened, and the first gesture only wakes the title:
+  // neither counts until it is released
+  const woke = previous.screen === 'gate' && input.tap !== undefined;
+  if (previous.held && !woke) {
     const repeating = REPEATING.find((key) => input.held.has(key) && previous.held!.has(key));
     state.repeatTicks = repeating ? previous.repeatTicks + 1 : 0;
     for (const key of input.held) if (!previous.held.has(key)) press(key, false);

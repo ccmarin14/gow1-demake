@@ -30,7 +30,8 @@ La simulación no sabe nada de Phaser ni del audio: dice **dónde está cada ent
 | `src/scene/RipHalves.ts` | Las dos mitades del desgarro (*Rip*): física simple, borde rojo y desvanecimiento. |
 | `src/entities/WeaponLayer.ts` y `pixelBuffer.ts`, `pixelLayer.ts`, `strikeArt.ts`, `strikeWindow.ts` | Las Espadas del Caos: a la espalda, en la mano (puñaladas, *Toss*) y en los golpes (hoja, cadena, estela de fuego, destello), dibujadas en un búfer de píxeles por capa de profundidad. |
 | `src/scene/VfxLayer.ts` | Lluvia, relámpagos, chispas, sangre y polvo. |
-| `src/ui/` | `HudLayer.ts` (salud, maná, orbes, jefe) y `GameFlowOverlay.ts` (título, pausa, victoria, derrota). |
+| `src/ui/` | `HudLayer.ts` (salud, maná, orbes, jefe), `GameFlowOverlay.ts` (victoria, derrota) y `fitGame.ts` (tamaño del juego en la página). |
+| `src/ui/menu/` | Título y pausa. `menuFlow.ts` (sin Phaser) abre y cierra los menús según `flowState`, da un paso por tick y ejecuta lo elegido en `World`; `ShellScene` solo le pasa los controles y dibuja. `World` no arranca, reinicia ni reaparece con botones desde el título o la pausa; `loadScenario` cierra cualquier menú (D-30). |
 | `src/audio/` | `synth.ts` (kit: ruido filtrado, tonos, metal, cadena maestra con compresor, saturación y reverberación por convolución), `recipes.ts` (cada sonido como receta en capas), `ambience.ts` (tormenta de fondo), `SoundManager.ts` (reproducción y contadores). Mismo código en vivo y fuera de línea. |
 | `src/dev/harness.ts` | `window.__GOW8B` en desarrollo (`snapshot`, `loadScenario`, `reset`, `step`, `advance`, `metrics`). |
 

@@ -31,6 +31,9 @@ export interface HudMetrics {
   bossMaxHp?: number;
 }
 
+/** Width of the blade and its medallion. */
+const HUD_ENTRANCE_PX = 184;
+
 /**
  * Capa de interfaz de usuario en pantalla (HUD) del lienzo de 480×270:
  *
@@ -52,6 +55,8 @@ export class HudLayer {
   private readonly barsOff = typeof window !== 'undefined' && /(?:^|[?&])hudbars=0(?:&|$)/.test(window.location.search);
   private readonly scene: Phaser.Scene;
   private hidden = false;
+  /** How far left of its place the blade is while the HUD comes in (0: in place). */
+  private slide = 0;
   private lastImpactCount = 0;
   // Selector del HUD: las flechas recorren los huecos del icono ya dibujado, sin añadir feedback visual.
   private magicSelector: MagicSelectorState = INITIAL_MAGIC_SELECTOR_STATE;
@@ -472,6 +477,16 @@ export class HudLayer {
     this.hidden = hidden;
   }
 
+  /** The HUD comes in from the left when a new game starts: 0 is off the screen, 1 in place. */
+  setEntrance(progress: number): void {
+    const slide = Math.round(-HUD_ENTRANCE_PX * (1 - Math.min(1, Math.max(0, progress))) ** 2);
+    if (slide === this.slide) return;
+    for (const element of this.elements) {
+      (element as Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform).x += slide - this.slide;
+    }
+    this.slide = slide;
+  }
+
   update(
     player: EntityState | undefined,
     dt: number,
@@ -509,7 +524,7 @@ export class HudLayer {
       this.orbCounterPulse = ORB_COUNTER_PULSE_FRAMES;
     }
     this.lastRedOrbs = redOrbs;
-    const shown = this.hidden || this.barsOff || redOrbs === null ? '' : `${redOrbs}/${this.orbCounterPulse}`;
+    const shown = this.hidden || this.barsOff || redOrbs === null ? '' : `${redOrbs}/${this.orbCounterPulse}/${this.slide}`;
     if (shown === this.orbCounterShown) return;
     this.orbCounterShown = shown;
     this.orbCounter.clear();
@@ -517,7 +532,7 @@ export class HudLayer {
       // el dibujo trabaja en coordenadas de la caja: la ventana se coloca al volcarla
       this.orbCounter.setWindow(0, 0);
       drawOrbCounter(this.orbCounter, redOrbs, this.orbCounterPulse);
-      this.orbCounter.setWindow(ORB_COUNTER_BOX.x, ORB_COUNTER_BOX.y);
+      this.orbCounter.setWindow(ORB_COUNTER_BOX.x + this.slide, ORB_COUNTER_BOX.y);
     }
     this.orbCounter.flush();
   }

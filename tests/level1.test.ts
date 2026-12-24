@@ -16,7 +16,7 @@ function doubleJump(world: World, secondPress: number, direction?: GameAction): 
 describe('level1', () => {
   it('starts with Kratos and the legionnaire on the deck: no chests, checkpoints, waves or arena', () => {
     const world = new World();
-    world.step(['jump']);
+    world.setFlowState('playing');
     for (let i = 0; i < 60; i += 1) world.step([]);
     const snapshot = world.snapshot();
     assert.deepEqual(snapshot.entities.map((e) => e.kind), ['player', 'legionnaire']);
@@ -28,7 +28,7 @@ describe('level1', () => {
 
   it('legionnaire moves autonomously towards Kratos on the deck', () => {
     const world = new World();
-    world.step(['jump']);
+    world.setFlowState('playing');
     // Kratos approaches the legionnaire to enter aggro range (160 px)
     for (let i = 0; i < 65; i += 1) world.step(['move-right']);
     const startX = world.snapshot().entities.find((e) => e.kind === 'legionnaire')?.x;
@@ -61,7 +61,7 @@ describe('level1', () => {
 
   it('resets the scene and notifies view without page reload', () => {
     const world = new World();
-    world.step(['jump']);
+    world.setFlowState('playing');
     world.step(['move-right']);
     assert.equal(world.consumeResetNotice(), false);
 
@@ -72,7 +72,7 @@ describe('level1', () => {
 
   it('spawns additional enemies dynamically on demand for testing', () => {
     const world = new World();
-    world.step(['jump']);
+    world.setFlowState('playing');
     const initialCount = world.snapshot().entities.length;
 
     const leg = world.spawnEnemy('legionnaire', 250, -1);

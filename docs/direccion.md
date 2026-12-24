@@ -375,6 +375,7 @@ Diseño del usuario; en el original las vigas están justo después de la primer
   - **Disponibilidad:** en el slice está activa desde el inicio; en `level1` se recibe en el altar, después del segundo bloque de hordas (D-63).
 - **Menú principal (BL-31, D-59):** debe **hacer honor al juego** aunque falten cosas. Lleva Nuevo juego, Continuar, Opciones, Extras y Créditos; lo que aún no tiene contenido se muestra **deshabilitado** (atenuado, sin acción y con una marca de «próximamente») y se activa cuando se implementa. Estilo propio de pixel art: marco, tipografía, fondo animado con la tormenta o las espadas, sonido de selección. El diseño se prueba primero sin lógica, y el usuario lo aprueba a ojo antes de conectar nada.
 - **Menú de pausa (por pestañas, como el original [21]):** **Pausa** (reanudar, opciones, volver al punto de control, salir al título), **Ataques** y **Armas y magia** (D-64); en el slice, una sola mejora real de las Espadas del Caos con orbes rojos; lo no implementado, deshabilitado.
+- **Paso del título al juego:** Nuevo juego no corta: el ítem elegido se enciende, el menú se desvanece sobre la misma cubierta y el HUD entra por la izquierda; Kratos responde desde el primer instante. El primer gesto solo despierta el título, con un relámpago: nunca elige. Con los valores de fábrica, Opciones deja la mezcla y las sacudidas como están diseñadas.
 
 ## 12. Construcción del entorno y arquitectura de capas (D-52)
 

@@ -74,14 +74,17 @@ export class SoundManager {
       // the storm shares the master gain, so the mute key silences it too
       startStorm(this.ctx, this.masterGain, STORM_LEVEL);
 
-      // Autoplay policy unlock listener
+      // Autoplay policy: a phone does not accept the finger going down, only its release, so it listens until one
+      // gesture works
+      const gestures = ['keydown', 'pointerdown', 'pointerup', 'touchend'] as const;
       const unlock = () => {
-        if (this.ctx && this.ctx.state === 'suspended') {
-          this.ctx.resume().catch(() => {});
+        if (this.ctx?.state === 'suspended') {
+          this.unlock();
+          return;
         }
+        for (const gesture of gestures) window.removeEventListener(gesture, unlock);
       };
-      window.addEventListener('keydown', unlock, { once: true, passive: true });
-      window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+      for (const gesture of gestures) window.addEventListener(gesture, unlock, { passive: true });
     } catch {
       this.ctx = null;
       this.isReady = false;

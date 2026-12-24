@@ -8,6 +8,7 @@ export const COLORS = {
   ember: '#f2a33a',
   red: '#c2361b',
   dim: '#a39c8f',
+  flash: '#e0f2fe',
   dimFocused: '#c9c0b0',
   ink: '#0d0e10',
   steelLight: '#bebebe',

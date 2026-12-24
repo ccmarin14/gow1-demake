@@ -206,6 +206,7 @@ Lista viva; el estado lo pone el usuario después de jugar. `—` = sin revisar;
 - **2026-12-23 · *Ira de Poseidón* (BL-32):** rayo, onda y descargas en píxeles enteros; chispas desde la pulsación, destello de contacto y enemigos que se sacuden electrocutados. Una pulsación corta la recuperación (antes, bloqueado hasta el tick 84; ahora, 71). Daño, costo, alcance y duración, iguales; BL-57 sigue pospuesta.
 - **2026-12-23 · verificación independiente de orbes, magia y menús:** sin orbes perdidos en 1,4 millones de ticks y sin otras diferencias de combate. Una falla corregida: con un soldado agarrado y la *Ira* en curso, un toque de ○ podía dar dos puñetazos.
 - **2026-12-23 · sello del león (BL-60, unidad 1):** la simulación del sello (dormido, aparece, activo, golpeado, se rompe, abierto) y su dibujo carmesí quedan listos según la maqueta aprobada (D-63), con pruebas. Todavía no aparece en el juego: se conecta con los bloques de hordas (unidad 2).
+- **2026-12-23 · título y pausa conectados (BL-31, unidad 5, D-64):** el título es la cubierta aprobada y Nuevo juego sigue sin corte; la pausa tiene sus tres pestañas. Volver al punto de control ya no reinicia el nivel con Kratos vivo. En el celular, al abrir un menú los botones se ocultan y el juego crece, y el audio despierta con el primer gesto que el navegador acepta.
 
 - **2026-11-27 · multitoque:** el usuario revisará más adelante las pulsaciones simultáneas en celular; ejemplos y estado registrados en BL-17.
 

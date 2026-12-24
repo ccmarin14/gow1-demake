@@ -29,7 +29,7 @@ await send('Emulation.setDeviceMetricsOverride', { width: 960, height: 540, devi
 await send('Page.navigate', { url });
 for (let i = 0; i < 100 && !(await evalJs('!!window.__GOW8B')); i += 1) await sleep(100);
 await sleep(1500);
-// The title screen starts the adventure with Enter (or Space).
+// A key wakes the title; loadScenario below closes the menu (D-30).
 await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
 await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
 await sleep(800);

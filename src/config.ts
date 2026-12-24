@@ -737,8 +737,6 @@ export const CONFIG = {
     },
   },
   ui: {
-    title: 'GOD OF WAR',
-    subtitle: 'MAR EGEO - PROCESO 8-BIT',
     fontFamily: 'monospace',
     colors: {
       gold: '#facc15',

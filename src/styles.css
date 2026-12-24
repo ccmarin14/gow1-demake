@@ -120,6 +120,13 @@ body.has-touch-controls .test-controls {
   max-width: 100%;
   gap: 4px;
   margin: 4px auto 0;
+  max-height: 32px;
+  /* gives up its room as slowly as the game takes it (RESIZE_MS in src/ui/fitGame.ts) */
+  transition: max-height 0.26s ease-out, margin-top 0.26s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.has-touch-controls .test-controls { transition: none; }
 }
 
 body.has-touch-controls .test-controls button {
@@ -200,6 +207,15 @@ body.has-touch-controls .test-controls button {
   width: 5px;
   height: 18px;
   background: currentColor;
+}
+
+/* A menu is open: the whole screen is for it (src/ui/fitGame.ts gives the game the room). */
+body.menu-open .touch-pad { display: none; }
+
+body.menu-open.has-touch-controls .test-controls {
+  visibility: hidden;
+  max-height: 0;
+  margin-top: 0;
 }
 
 @media (orientation: landscape) {

@@ -107,7 +107,7 @@ describe('locks and bounds', () => {
 describe('world', () => {
   function playingWorld(): World {
     const world = new World();
-    world.step(['jump']);
+    world.setFlowState('playing');
     for (let i = 0; i < 120; i += 1) world.step([]);
     return world;
   }

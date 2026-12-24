@@ -6,9 +6,10 @@ import {
   isScaleReferenceVisible,
   toggleScaleReference,
 } from './dev/scaleOverlay';
-import { installTouchControls } from './input/touchControls';
+import { installTouchControls, setTouchControlsHidden } from './input/touchControls';
 import { FrameMetrics } from './metrics';
 import { ShellScene } from './scene/ShellScene';
+import { RESIZE_MS, gameSize, sizeBetween, type GameSize } from './ui/fitGame';
 import { Simulation } from './sim/engine';
 import type { PresentationMetrics } from './sim/types';
 
@@ -45,30 +46,51 @@ document.getElementById('btn-spawn-archer')?.addEventListener('click', () => {
   shellScene.spawnDebugEnemy('archer');
 });
 
-/**
- * Pixel art must scale by whole numbers: a fractional factor makes source
- * pixels uneven. Size the parent to the largest integer multiple of the
- * logical canvas that fits the window (minimum x1); Phaser FIT fills it.
- */
-function fitIntegerScale(): void {
+/** While a menu is open the touch buttons leave the page and the game takes their room. */
+let menuOpen = false;
+let shownSize: GameSize = { width: CONFIG.internal.width, height: CONFIG.internal.height };
+let resizing = 0;
+
+shellScene.onMenuToggle = (open) => {
+  menuOpen = open;
+  setTouchControlsHidden(open);
+  cancelAnimationFrame(resizing);
+  const from = shownSize;
+  const to = targetSize();
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    showSize(to);
+    return;
+  }
+  const start = performance.now();
+  const step = (now: number): void => {
+    showSize(sizeBetween(from, to, now - start));
+    if (now - start < RESIZE_MS) resizing = requestAnimationFrame(step);
+  };
+  step(start);
+};
+
+function targetSize(): GameSize {
+  return gameSize({
+    width: window.innerWidth,
+    height: window.innerHeight,
+    touch: document.body.classList.contains('has-touch-controls'),
+    menuOpen,
+  });
+}
+
+/** Gives the game its size on the page; Phaser FIT fills it. */
+function showSize(size: GameSize): void {
   const root = document.getElementById('game-root');
-  if (!root) return;
-  const touch = document.body.classList.contains('has-touch-controls');
-  const landscape = window.innerWidth > window.innerHeight;
-  const availableWidth = Math.max(1, window.innerWidth - (touch && landscape ? 300 : touch ? 8 : 32));
-  const availableHeight = Math.max(1, window.innerHeight - (touch ? landscape ? 48 : 260 : 96));
-  const fit = Math.min(
-    availableWidth / CONFIG.internal.width,
-    availableHeight / CONFIG.internal.height,
-  );
-  // On a phone the screen can be narrower than 480 px: fill it rather than
-  // overflow, even if the scale is not a whole number.
-  const factor = touch ? fit : Math.max(1, Math.floor(fit));
-  const width = CONFIG.internal.width * factor;
-  const height = CONFIG.internal.height * factor;
-  root.style.width = `${width}px`;
-  root.style.height = `${height}px`;
-  game.scale.setParentSize(width, height);
+  if (!root || (size.width === shownSize.width && size.height === shownSize.height && root.style.width)) return;
+  shownSize = size;
+  root.style.width = `${size.width}px`;
+  root.style.height = `${size.height}px`;
+  game.scale.setParentSize(size.width, size.height);
+}
+
+function fitIntegerScale(): void {
+  cancelAnimationFrame(resizing);
+  showSize(targetSize());
 }
 
 installTouchControls();

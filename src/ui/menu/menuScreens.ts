@@ -60,6 +60,8 @@ export interface MenuView {
   ticks: number;
   /** The system asks for less motion: nothing shakes, slides, blinks or drifts. */
   reducedMotion: boolean;
+  /** Lightning over the deck, from 1 when it strikes to 0. */
+  flash?: number;
 }
 
 const TITLE_LIST = { x: 232, y: 62, w: 236, row: 31 } as const;
@@ -258,6 +260,7 @@ function glow(g: MenuCanvas, x: number, y: number, radius: number): void {
 // ---------------------------------------------------------------- title
 
 function drawTitle(g: MenuCanvas, v: MenuView): void {
+  if (v.flash && !v.reducedMotion) g.rect(0, 0, MENU_WIDTH, MENU_HEIGHT, C.flash, 0.3 * v.flash);
   // the deck stays in sight on the left; the list needs the dark
   g.cached('title-veil', 170, 0, MENU_WIDTH - 170, MENU_HEIGHT, (s) => {
     for (let i = 0; i < 92; i += 1) s.rect(i, 0, 1, MENU_HEIGHT, C.night, (0.816 * i) / 92);
@@ -273,7 +276,8 @@ function drawTitle(g: MenuCanvas, v: MenuView): void {
   }
   const items = currentItems(v.state, v.ctx);
   const focus = currentFocus(v.state);
-  g.fade(Math.min(1, v.state.screenTicks / MENU_TIMING.titleIn), () => {
+  g.fade(v.state.closed ? 1 : Math.min(1, v.state.screenTicks / MENU_TIMING.titleIn), () => {
+    if (v.state.closed) g.rect(x, y + focus * height + 1, w, height - 2, C.ember, 0.24);
     items.forEach((item, i) => itemRow(g, v, x, y + i * height, w, height, item, i === focus));
     write(g, x + 28, y + items.length * height + 11, items[focus].description);
     hints(g, 468, 248, 'right', v.device, [['cross', 'Elegir']]);
@@ -480,6 +484,13 @@ function drawDialog(g: MenuCanvas, v: MenuView): void {
 
 // ---------------------------------------------------------------- entry points
 
+/** What is left of a menu that closes: the pause goes at once, the title lets the chosen item glow and then fades. */
+function leaving({ screen, screenTicks }: MenuState): number {
+  const { out, titleOutFrom, titleOutTo } = MENU_TIMING;
+  const gone = screen === 'pause' ? screenTicks / out : (screenTicks - titleOutFrom) / (titleOutTo - titleOutFrom);
+  return 1 - Math.min(1, Math.max(0, gone));
+}
+
 export function drawMenu(g: MenuCanvas, v: MenuView): void {
   const { state } = v;
   const body = (): void => {
@@ -488,7 +499,7 @@ export function drawMenu(g: MenuCanvas, v: MenuView): void {
     else drawTitle(g, v);
     if (state.dialog) drawDialog(g, v);
   };
-  if (state.closed) g.fade(Math.max(0, 1 - state.screenTicks / MENU_TIMING.out), body);
+  if (state.closed) g.fade(leaving(state), body);
   else if (state.screen === 'pause') g.fade(Math.min(1, state.screenTicks / MENU_TIMING.pauseIn), body);
   else body();
 }
@@ -497,7 +508,7 @@ export function drawMenu(g: MenuCanvas, v: MenuView): void {
 export function menuBackdrop({ state }: MenuView): { alpha: number; hud: boolean } {
   if (state.screen === 'gate' || state.screen === 'title') return { alpha: 0, hud: false };
   const shown = state.closed
-    ? Math.max(0, 1 - state.screenTicks / MENU_TIMING.out)
+    ? leaving(state)
     : state.screen === 'pause' ? Math.min(1, state.screenTicks / MENU_TIMING.pauseIn) : 1;
   return { alpha: 0.59 * shown, hud: state.screen === 'pause' };
 }

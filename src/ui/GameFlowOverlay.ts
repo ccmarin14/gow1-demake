@@ -2,29 +2,10 @@ import Phaser from 'phaser';
 import { CONFIG } from '../config';
 import type { CombatStats, EntityState, GameFlowState } from '../sim/types';
 
+/** The victory and defeat screens; the title and the pause are the menus of `src/ui/menu/` (D-64). */
 export class GameFlowOverlay {
   private readonly depth: number;
   private pulseTimer = 0;
-
-  // Title Screen Elements
-  private titleContainer: Phaser.GameObjects.Container;
-  private titleVeil: Phaser.GameObjects.Rectangle;
-  private titleOmegaText: Phaser.GameObjects.Text;
-  private titleMainText: Phaser.GameObjects.Text;
-  private titleSubText: Phaser.GameObjects.Text;
-  private titlePromptText: Phaser.GameObjects.Text;
-  private titleControlsBox: Phaser.GameObjects.Container;
-
-  // Pause Menu Elements
-  private pauseContainer: Phaser.GameObjects.Container;
-  private pauseVeil: Phaser.GameObjects.Rectangle;
-  private pauseBoxBg: Phaser.GameObjects.Rectangle;
-  private pauseBoxBevel: Phaser.GameObjects.Rectangle;
-  private pauseBoxShadow: Phaser.GameObjects.Rectangle;
-  private pauseTitleText: Phaser.GameObjects.Text;
-  private pauseHeroSummaryText: Phaser.GameObjects.Text;
-  private pauseCombosText: Phaser.GameObjects.Text;
-  private pausePromptText: Phaser.GameObjects.Text;
 
   // Victory Screen Elements
   private victoryContainer: Phaser.GameObjects.Container;
@@ -53,173 +34,7 @@ export class GameFlowOverlay {
     const colors = CONFIG.ui.colors;
 
     // ========================================================
-    // 1. TITLE SCREEN CONTAINER
-    // ========================================================
-    this.titleContainer = scene.add.container(0, 0).setDepth(this.depth).setScrollFactor(0);
-    this.titleVeil = scene.add
-      .rectangle(0, 0, width, height, 0x070a12, 0.88)
-      .setOrigin(0, 0)
-      .setScrollFactor(0);
-    this.titleContainer.add(this.titleVeil);
-
-    this.titleOmegaText = scene.add
-      .text(width / 2, height / 2 - 40, 'Ω', {
-        color: '#ca8a04',
-        fontFamily: 'serif',
-        fontSize: '72px',
-        fontStyle: 'bold',
-      })
-      .setOrigin(0.5)
-      .setAlpha(0.25)
-      .setScrollFactor(0);
-    this.titleContainer.add(this.titleOmegaText);
-
-    this.titleMainText = scene.add
-      .text(width / 2, height / 2 - 50, CONFIG.ui.title, {
-        color: colors.goldBright,
-        fontFamily: CONFIG.ui.fontFamily,
-        fontSize: '22px',
-        fontStyle: 'bold',
-        stroke: '#7f1d1d',
-        strokeThickness: 3,
-        shadow: { offsetX: 0, offsetY: 2, color: '#000000', blur: 4, fill: true },
-      })
-      .setOrigin(0.5)
-      .setScrollFactor(0);
-    this.titleContainer.add(this.titleMainText);
-
-    this.titleSubText = scene.add
-      .text(width / 2, height / 2 - 28, CONFIG.ui.subtitle, {
-        color: colors.bronze,
-        fontFamily: CONFIG.ui.fontFamily,
-        fontSize: '9px',
-        fontStyle: 'bold',
-      })
-      .setOrigin(0.5)
-      .setScrollFactor(0);
-    this.titleContainer.add(this.titleSubText);
-
-    this.titlePromptText = scene.add
-      .text(width / 2, height / 2 + 8, '[K / ✕] INICIAR AVENTURA', {
-        color: colors.gold,
-        fontFamily: CONFIG.ui.fontFamily,
-        fontSize: '11px',
-        fontStyle: 'bold',
-        backgroundColor: '#000000cc',
-        padding: { x: 10, y: 4 },
-      })
-      .setOrigin(0.5)
-      .setScrollFactor(0);
-    this.titleContainer.add(this.titlePromptText);
-
-    // Controls guide card in Title
-    this.titleControlsBox = scene.add.container(width / 2, height / 2 + 68);
-    const ctrlBg = scene.add
-      .rectangle(0, 0, 380, 52, 0x14100c, 0.9)
-      .setStrokeStyle(1, 0x92662c)
-      .setOrigin(0.5);
-    const ctrlText = scene.add
-      .text(
-        0,
-        0,
-        'A/D: Moverse · K: Salto / Doble · SHIFT/Ñ: Rodada\n' +
-        'J: Golpe □ · I: Golpe △ · L: Agarre · Q: Guardia\n' +
-        'E: Magia · U: Cofre · ESC: Pausa',
-        {
-          color: '#cbd5e1',
-          fontFamily: CONFIG.ui.fontFamily,
-          fontSize: '8px',
-          align: 'center',
-          lineSpacing: 3,
-        },
-      )
-      .setOrigin(0.5);
-    this.titleControlsBox.add([ctrlBg, ctrlText]);
-    this.titleContainer.add(this.titleControlsBox);
-    this.titleContainer.setVisible(false);
-
-    // ========================================================
-    // 2. PAUSE MENU CONTAINER
-    // ========================================================
-    this.pauseContainer = scene.add.container(0, 0).setDepth(this.depth).setScrollFactor(0);
-    this.pauseVeil = scene.add
-      .rectangle(0, 0, width, height, 0x000000, 0.72)
-      .setOrigin(0, 0)
-      .setScrollFactor(0);
-    this.pauseContainer.add(this.pauseVeil);
-
-    const pauseW = 340;
-    const pauseH = 180;
-    const pauseX = width / 2;
-    const pauseY = height / 2;
-
-    this.pauseBoxBg = scene.add
-      .rectangle(pauseX, pauseY, pauseW, pauseH, colors.panelBg, 0.95)
-      .setOrigin(0.5);
-    this.pauseBoxBevel = scene.add
-      .rectangle(pauseX, pauseY - pauseH / 2, pauseW, 2, colors.panelBevel)
-      .setOrigin(0.5, 0);
-    this.pauseBoxShadow = scene.add
-      .rectangle(pauseX, pauseY + pauseH / 2 - 2, pauseW, 2, colors.panelShadow)
-      .setOrigin(0.5, 0);
-    this.pauseContainer.add([this.pauseBoxBg, this.pauseBoxBevel, this.pauseBoxShadow]);
-
-    this.pauseTitleText = scene.add
-      .text(pauseX, pauseY - 72, 'PAUSA', {
-        color: colors.goldBright,
-        fontFamily: CONFIG.ui.fontFamily,
-        fontSize: '15px',
-        fontStyle: 'bold',
-        stroke: '#000000',
-        strokeThickness: 2,
-      })
-      .setOrigin(0.5);
-    this.pauseContainer.add(this.pauseTitleText);
-
-    this.pauseHeroSummaryText = scene.add
-      .text(pauseX - 150, pauseY - 45, '', {
-        color: '#e2e8f0',
-        fontFamily: CONFIG.ui.fontFamily,
-        fontSize: '9px',
-        lineSpacing: 4,
-      })
-      .setOrigin(0, 0);
-    this.pauseContainer.add(this.pauseHeroSummaryText);
-
-    this.pauseCombosText = scene.add
-      .text(
-        pauseX + 10,
-        pauseY - 45,
-        'COMBOS CANÓNICOS:\n' +
-        '• J ×6     : Combo de cuadro\n' +
-        '• J-J-I    : Pluma de Prometeo\n' +
-        '• Mant. I  : Ascensión Espartana\n' +
-        '• Q impacto: Bloqueo / Parry\n' +
-        '• SHIFT    : Rodada Evasiva\n' +
-        '• E        : Ira de Poseidón',
-        {
-          color: '#cbd5e1',
-          fontFamily: CONFIG.ui.fontFamily,
-          fontSize: '8px',
-          lineSpacing: 3,
-        },
-      )
-      .setOrigin(0, 0);
-    this.pauseContainer.add(this.pauseCombosText);
-
-    this.pausePromptText = scene.add
-      .text(pauseX, pauseY + 68, '[ESC] REANUDAR  ·  [R] REAPARECER EN CHECKPOINT', {
-        color: colors.gold,
-        fontFamily: CONFIG.ui.fontFamily,
-        fontSize: '9px',
-        fontStyle: 'bold',
-      })
-      .setOrigin(0.5);
-    this.pauseContainer.add(this.pausePromptText);
-    this.pauseContainer.setVisible(false);
-
-    // ========================================================
-    // 3. VICTORY SCREEN CONTAINER
+    // 1. VICTORY SCREEN CONTAINER
     // ========================================================
     this.victoryContainer = scene.add.container(0, 0).setDepth(this.depth).setScrollFactor(0);
     this.victoryVeil = scene.add
@@ -289,7 +104,7 @@ export class GameFlowOverlay {
     this.victoryContainer.setVisible(false);
 
     // ========================================================
-    // 4. GAME OVER CONTAINER
+    // 2. GAME OVER CONTAINER
     // ========================================================
     this.gameOverContainer = scene.add.container(0, 0).setDepth(this.depth).setScrollFactor(0);
     this.gameOverVeil = scene.add
@@ -342,32 +157,10 @@ export class GameFlowOverlay {
     const pulseAlpha = 0.7 + 0.3 * Math.abs(Math.sin(this.pulseTimer));
 
     // Visibility toggles
-    this.titleContainer.setVisible(flowState === 'title');
-    this.pauseContainer.setVisible(flowState === 'paused');
     this.victoryContainer.setVisible(flowState === 'victory');
     this.gameOverContainer.setVisible(flowState === 'gameover');
 
-    if (flowState === 'title') {
-      this.titlePromptText.setAlpha(pulseAlpha);
-    } else if (flowState === 'paused') {
-      const hp = player ? player.hp : 100;
-      const maxHp = player ? player.maxHp : 100;
-      const mp = player && player.mp !== undefined ? player.mp : 100;
-      const maxMp = player && player.maxMp !== undefined ? player.maxMp : 100;
-      const redOrbs = player && player.redOrbs ? player.redOrbs : 0;
-      const eyes = player && player.gorgonEyes ? player.gorgonEyes : 0;
-      const feathers = player && player.phoenixFeathers ? player.phoenixFeathers : 0;
-
-      this.pauseHeroSummaryText.setText(
-        'RESUMEN DEL HÉROE:\n' +
-        `• SALUD: ${hp}/${maxHp}\n` +
-        `• MANÁ:  ${mp}/${maxMp}\n` +
-        `• ORBES ROJOS: ${redOrbs}\n` +
-        `• OJOS DE GÓRGONA: ${eyes}/6\n` +
-        `• PLUMAS DE FÉNIX: ${feathers}/6`,
-      );
-      this.pausePromptText.setAlpha(pulseAlpha);
-    } else if (flowState === 'victory') {
+    if (flowState === 'victory') {
       const s = stats ?? {
         totalKills: 0,
         redOrbs: player?.redOrbs ?? 0,
@@ -389,14 +182,6 @@ export class GameFlowOverlay {
     }
   }
 
-  isTitleVisible(): boolean {
-    return this.titleContainer.visible;
-  }
-
-  isPauseVisible(): boolean {
-    return this.pauseContainer.visible;
-  }
-
   isVictoryVisible(): boolean {
     return this.victoryContainer.visible;
   }
@@ -410,8 +195,6 @@ export class GameFlowOverlay {
   }
 
   destroy(): void {
-    this.titleContainer.destroy();
-    this.pauseContainer.destroy();
     this.victoryContainer.destroy();
     this.gameOverContainer.destroy();
   }

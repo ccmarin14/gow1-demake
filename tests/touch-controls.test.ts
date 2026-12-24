@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { installTouchControls, touchActions, consumeTouchTaps } from '../src/input/touchControls';
+import { installTouchControls, setTouchControlsHidden, touchActions, consumeTouchTaps } from '../src/input/touchControls';
 import { World } from '../src/sim/world';
 
 class Element {
@@ -10,7 +10,12 @@ class Element {
   children: Element[] = [];
   attributes: Record<string, string> = {};
   listeners: Record<string, (event: any) => void> = {};
-  classList = { add() {}, remove() {} };
+  classes = new Set<string>();
+  classList = {
+    add: (name: string) => { this.classes.add(name); },
+    remove: (name: string) => { this.classes.delete(name); },
+    toggle: (name: string, on: boolean) => { if (on) this.classes.add(name); else this.classes.delete(name); },
+  };
   appendChild(child: Element) { this.children.push(child); }
   setAttribute(name: string, value: string) { this.attributes[name] = value; }
   addEventListener(name: string, listener: (event: any) => void) { this.listeners[name] = listener; }
@@ -19,7 +24,7 @@ class Element {
 }
 
 /** Installs the controls on a stand-in touch page and hands its buttons to the check. */
-function withTouchPage(check: (buttons: Element[], groups: Element[]) => void): void {
+function withTouchPage(check: (buttons: Element[], groups: Element[], body: Element) => void): void {
   const body = new Element();
   const oldWindow = globalThis.window;
   const oldDocument = globalThis.document;
@@ -30,7 +35,7 @@ function withTouchPage(check: (buttons: Element[], groups: Element[]) => void): 
   try {
     installTouchControls();
     const groups = body.children[0].children;
-    check(groups.flatMap(group => group.children), groups);
+    check(groups.flatMap(group => group.children), groups, body);
   } finally {
     Object.assign(globalThis, { window: oldWindow, document: oldDocument });
   }
@@ -80,5 +85,17 @@ it('pauses and resumes the game with one press of the pause button each', () => 
     pause.listeners.pointerdown(press);
     pause.listeners.pointerup({});
     assert.equal(tick(), 'playing', 'a tap shorter than a frame counts');
+  });
+});
+
+it('leaves the screen while a menu is open, without a button stuck down', () => {
+  withTouchPage((buttons, _groups, body) => {
+    named(buttons, 'pause').listeners.pointerdown(press);
+    setTouchControlsHidden(true);
+    assert.ok(body.classes.has('menu-open'));
+    assert.equal(touchActions().size, 0);
+    assert.equal(consumeTouchTaps().size, 0);
+    setTouchControlsHidden(false);
+    assert.ok(!body.classes.has('menu-open'));
   });
 });
