@@ -224,6 +224,8 @@ export interface EntityState {
   heldLying?: boolean;
   /** Killed by the throw of the Toss: the body keeps flying until it lands. */
   thrownDead?: boolean;
+  /** Enemy-only: how far he notices Kratos while the block that sent him is closed; without it, as his kind does. */
+  alertRange?: number;
   /** Torn in two by the Rip (○ then △): the presentation draws the two halves instead of the body. */
   ripped?: boolean;
   qteAction: GameAction | null;

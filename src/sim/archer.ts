@@ -117,9 +117,11 @@ export function stepArcher(
     return;
   }
 
+  const aggroRange = enemy.alertRange ?? CONFIG.enemy.archer.aggroRange;
+
   // Estado de reposo (idle)
   if (enemy.aiState === 'idle') {
-    if (dist <= CONFIG.enemy.archer.aggroRange) {
+    if (dist <= aggroRange) {
       enemy.aiState = 'reposition';
       enemy.aiTicks = 0;
       enemy.facing = dirToPlayer;
@@ -134,7 +136,7 @@ export function stepArcher(
     enemy.facing = dirToPlayer;
     enemy.aiTicks += 1;
 
-    if (dist > CONFIG.enemy.archer.aggroRange) {
+    if (dist > aggroRange) {
       enemy.aiState = 'idle';
       enemy.aiTicks = 0;
       enemy.vx = 0;

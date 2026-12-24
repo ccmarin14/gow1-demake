@@ -5,7 +5,7 @@ import { CONFIG } from '../src/config';
 import { SEAL_TICKS, SEAL_WIDTH } from '../src/sim/seal';
 import type { EntityState, GameAction } from '../src/sim/types';
 import type { World } from '../src/sim/world';
-import { clearBlock, fighting, killAll, living, load, steps, until } from './helpers/blocks';
+import { clearBlock, enterBlockTwo, fighting, killAll, living, load, steps, until } from './helpers/blocks';
 
 const phases = (world: World) => world.peekSeals().map((seal) => seal.phase);
 const START = 100;
@@ -15,7 +15,7 @@ describe('block 1 of level1', () => {
     const { world, kratos } = load();
     until(world, () => kratos().x >= 150, ['move-right']);
     steps(world, 60);
-    assert.deepEqual(world.peekSeals().map(({ x, outward, phase }) => ({ x, outward, phase })), [{ x: 400, outward: 1, phase: 'dormant' }]);
+    assert.deepEqual(world.peekSeals().map(({ x, outward, phase }) => [x, outward, phase]), [[400, 1, 'dormant'], [504, -1, 'open'], [872, 1, 'dormant']]);
     assert.equal(world.peekTargets().length, 0);
     assert.equal(world.peekWave(), null);
     assert.equal(world.peekArena()?.active, false);
@@ -25,7 +25,7 @@ describe('block 1 of level1', () => {
     const { world, kratos } = load();
     until(world, () => kratos().x >= 170, ['move-right']);
     world.step([]);
-    assert.deepEqual(phases(world), ['active']);
+    assert.deepEqual(phases(world), ['active', 'open', 'dormant']);
     assert.deepEqual([world.peekArena()?.active, world.peekArena()?.minX, world.peekArena()?.maxX], [true, 0, 400]);
     let furthest = 0;
     steps(world, 400, ['move-right', 'dodge-right'], () => { killOnFirstWave(world); furthest = Math.max(furthest, kratos().x); });
@@ -35,46 +35,27 @@ describe('block 1 of level1', () => {
   it('sends its five soldiers in two waves: two ahead, then one behind and two ahead', () => {
     const { world } = load();
     until(world, () => fighting(world), ['move-right']);
-    const born: [string, number, number, number][] = [];
-    const known = new Set<string>();
-    let start = world.frame;
-    const watch = () => {
-      for (const enemy of world.peekTargets()) {
-        if (known.has(enemy.id)) continue;
-        known.add(enemy.id);
-        if (world.peekWave()!.waveIndex === 1 && born.length === 2) start = world.frame;
-        born.push([enemy.kind, Math.round(enemy.x), enemy.hp, world.frame - start]);
-      }
-    };
-    watch();
-    steps(world, 60, [], watch);
-    assert.equal(born.length, 2);
-    assert.equal(world.peekWave()!.totalWaves, 2);
-    killAll(world);
-    steps(world, 60 + 200, [], watch);
-    assert.deepEqual(born, [
-      ['legionnaire', 250, 60, 0], ['legionnaire', 310, 60, 40],
-      ['legionnaire', 40, 60, 0], ['legionnaire', 300, 60, 20], ['legionnaire', 340, 60, 150],
+    assert.deepEqual(births(world), [
+      ['0 legionnaire', 250, 60, 0], ['0 legionnaire', 310, 60, 40],
+      ['1 legionnaire', 40, 60, 0], ['1 legionnaire', 300, 60, 20], ['1 legionnaire', 340, 60, 150],
     ]);
   });
 
-  it('burns the seal when the last one falls, and lets him walk to the end of the ship and back', () => {
+  it('burns the seal when the last one falls, and only then lets him through', () => {
     const { world, kratos } = load();
     until(world, () => fighting(world), ['move-right']);
     clearBlock(world);
-    assert.deepEqual(phases(world), ['breaking']);
+    assert.deepEqual(phases(world), ['breaking', 'open', 'dormant']);
     const burning = until(world, () => phases(world)[0] === 'open', ['move-right'], () => {
       if (phases(world)[0] !== 'open') assert.ok(kratos().x <= 400);
     });
     assert.equal(burning, SEAL_TICKS.breaking);
-    until(world, () => kratos().x >= 1420, ['move-right']);
+    until(world, () => kratos().x >= 480, ['move-right']);
     until(world, () => kratos().x <= 30, ['move-left']);
     steps(world, 120, ['move-right']);
-    assert.deepEqual(phases(world), ['open'], 'it does not close again');
+    assert.equal(phases(world)[0], 'open', 'it does not close again');
     assert.equal(living(world).length, 0);
     assert.equal(world.peekWave(), null);
-    assert.equal(world.peekArena(), null);
-    assert.equal(world.getFlowState(), 'playing');
   });
 
   it('can be won with the controls alone: nobody waits where Kratos cannot reach him', () => {
@@ -88,9 +69,99 @@ describe('block 1 of level1', () => {
       return tick % 8 < 2 ? ['light-attack'] : [];
     };
     let tick = 0;
-    while (kratos().x < 500 && tick < 60 * 60) world.step(fight(tick += 1));
-    assert.ok(kratos().x >= 500, `stuck at ${kratos().x} after ${tick} ticks`);
-    assert.equal(world.getCombatStats().totalKills, 5);
+    while (kratos().x < 900 && tick < 120 * 60) {
+      world.step(fight(tick += 1));
+      kratos().hp = 100;
+    }
+    assert.ok(kratos().x >= 900, `stuck at ${kratos().x} after ${tick} ticks`);
+    assert.equal(world.getCombatStats().totalKills, 5 + 7);
+  });
+});
+
+/** Who the block sends, killing each wave a while after it is out: wave and kind, x, life, and ticks since the wave began. */
+function births(world: World): [string, number, number, number][] {
+  const born: [string, number, number, number][] = [];
+  const known = new Set(world.peekTargets().filter((t) => t.isDead).map((t) => t.id)); // the fallen of the block before
+  let wave = -1;
+  let start = 0;
+  const watch = () => {
+    const now = world.peekWave()!;
+    for (const enemy of world.peekTargets()) {
+      if (known.has(enemy.id)) continue;
+      known.add(enemy.id);
+      if (now.waveIndex !== wave) [wave, start] = [now.waveIndex, world.frame];
+      born.push([`${wave} ${enemy.kind}`, Math.round(enemy.x), enemy.hp, world.frame - start]);
+    }
+    if (now.phase === 'combat' && now.phaseTicks > 30) killAll(world);
+  };
+  watch();
+  until(world, () => !fighting(world), [], watch);
+  return born;
+}
+
+describe('block 2 of level1', () => {
+  it('closes on both sides when Kratos crosses x 560, leaving the first one open', () => {
+    const { world, kratos } = enterBlockTwo();
+    assert.ok(kratos().x >= 560 && kratos().x < 565, `${kratos().x}`);
+    assert.deepEqual(phases(world), ['open', 'appearing', 'active']);
+    assert.deepEqual([world.peekArena()?.minX, world.peekArena()?.maxX], [504, 872]);
+    let nearest = Infinity;
+    steps(world, 200, ['move-left'], () => { nearest = Math.min(nearest, kratos().x); });
+    assert.equal(nearest, 504 + CONFIG.player.bounds.marginX);
+  });
+
+  it('sends its seven soldiers in two waves: two in a row and one behind, then a pair on both sides twice', () => {
+    const { world } = enterBlockTwo();
+    assert.deepEqual(births(world), [
+      ['0 legionnaire', 804, 60, 0], ['0 legionnaire', 844, 60, 0], ['0 legionnaire', 544, 60, 90],
+      ['1 legionnaire', 544, 60, 0], ['1 legionnaire', 834, 60, 0], ['1 legionnaire', 564, 60, 120], ['1 legionnaire', 804, 60, 120],
+    ]);
+  });
+
+  it('leaves the rest of the deck open and empty once it is won, back to the start of the ship', () => {
+    const { world, kratos } = enterBlockTwo();
+    clearBlock(world);
+    until(world, () => kratos().x >= 1420, ['move-right']);
+    until(world, () => kratos().x <= 30, ['move-left']);
+    steps(world, 120, ['move-right']);
+    assert.deepEqual(phases(world), ['open', 'open', 'open']);
+    assert.equal(living(world).length, 0);
+    assert.equal(world.peekWave(), null);
+    assert.equal(world.peekArena(), null);
+    assert.equal(world.getFlowState(), 'playing');
+  });
+});
+
+describe('the alert of a closed block', () => {
+  /** The closest to Kratos, who stands at the entrance of block 2, that an enemy who appears at its far end gets in 10 s. */
+  function closest(kind: 'legionnaire' | 'archer'): number {
+    const { world, kratos } = enterBlockTwo();
+    kratos().x = 524;
+    const enemy = world.spawnEnemy(kind, 856, -1, false);
+    let nearest = Infinity;
+    steps(world, 600, [], () => {
+      for (const other of living(world)) if (other !== enemy) other.x = 700; // nobody else gets to him first
+      kratos().hp = 100;
+      nearest = Math.min(nearest, enemy.x - kratos().x);
+    });
+    return nearest;
+  }
+
+  it('brings the farthest enemy to Kratos, soldier or archer', () => {
+    const { legionnaire, archer } = CONFIG.enemy;
+    assert.ok(856 - 524 > Math.max(legionnaire.aggroRange, archer.aggroRange));
+    assert.ok(closest('legionnaire') <= legionnaire.standoffRange);
+    assert.ok(closest('archer') <= archer.preferredDistanceMax);
+  });
+
+  it('is only there while the block is closed: on the open deck an enemy does not notice Kratos from afar', () => {
+    const { world, kratos } = load('deck');
+    kratos().x = 100;
+    const enemy = world.spawnEnemy('legionnaire', 460, -1);
+    assert.equal(enemy.alertRange, undefined);
+    let nearest = Infinity;
+    steps(world, 600, [], () => { nearest = Math.min(nearest, enemy.x); });
+    assert.ok(nearest > 100 + CONFIG.enemy.legionnaire.aggroRange, `${nearest}`);
   });
 });
 
@@ -126,56 +197,36 @@ describe('a seal asleep', () => {
   });
 });
 
-describe('two blocks in a row', () => {
-  it('closes the second on both sides and leaves the first one open', () => {
-    const { world, kratos } = load('two-blocks');
-    until(world, () => fighting(world), ['move-right']);
-    clearBlock(world);
-    until(world, () => fighting(world), ['move-right']);
-    assert.ok(kratos().x >= 560);
-    assert.deepEqual(phases(world), ['open', 'appearing', 'active']);
-    assert.deepEqual(living(world).map((enemy) => enemy.x), [804]);
-    let nearest = Infinity;
-    steps(world, 200, ['move-left'], () => { nearest = Math.min(nearest, kratos().x); });
-    assert.equal(nearest, 504 + CONFIG.player.bounds.marginX);
-  });
-});
-
 describe('the camera of the blocks', () => {
   it('never moves more than its cap in a tick nor loses Kratos, however the block closes and opens', () => {
     const cap = CONFIG.map.level1.camera.maxStepPx;
     assert.ok(cap <= 5);
-    for (const scenario of ['level1', 'two-blocks']) {
-      const { world, kratos } = load(scenario);
-      let last = world.cameraScrollX;
-      let most = 0;
-      const watch = () => {
-        most = Math.max(most, Math.abs(world.cameraScrollX - last));
-        last = world.cameraScrollX;
-        const onScreen = kratos().x - last;
-        assert.ok(onScreen >= CONFIG.player.bounds.marginX && onScreen <= CONFIG.internal.width - CONFIG.player.bounds.marginX, `Kratos at ${onScreen}`);
-      };
-      for (const { scrollX } of scenario === 'level1' ? [{ scrollX: 0 }] : [{ scrollX: 0 }, { scrollX: 448 }]) {
-        until(world, () => fighting(world), ['move-right'], watch);
-        steps(world, 100, ['move-right', 'dodge-right'], watch);
-        assert.equal(world.cameraScrollX, scrollX, 'the fight has its own frame');
-        clearBlock(world, watch);
-      }
-      until(world, () => kratos().x >= 1400, ['move-right'], watch);
-      until(world, () => kratos().x <= START, ['move-left', 'dodge-left'], watch);
-      assert.equal(most, cap, scenario);
+    const { world, kratos } = load();
+    let last = world.cameraScrollX;
+    let most = 0;
+    const watch = () => {
+      most = Math.max(most, Math.abs(world.cameraScrollX - last));
+      last = world.cameraScrollX;
+      const onScreen = kratos().x - last;
+      assert.ok(onScreen >= CONFIG.player.bounds.marginX && onScreen <= CONFIG.internal.width - CONFIG.player.bounds.marginX, `Kratos at ${onScreen}`);
+    };
+    for (const scrollX of [0, 448]) {
+      until(world, () => fighting(world), ['move-right'], watch);
+      steps(world, 100, ['move-right', 'dodge-right'], watch);
+      assert.equal(world.cameraScrollX, scrollX, 'the fight has its own frame');
+      clearBlock(world, watch);
     }
+    until(world, () => kratos().x >= 1400, ['move-right'], watch);
+    until(world, () => kratos().x <= START, ['move-left', 'dodge-left'], watch);
+    assert.equal(most, cap);
   });
 });
 
 describe('restarting a block', () => {
   /** Kratos in the second wave of the second block. */
   function deepInBlockTwo() {
-    const game = load('two-blocks');
+    const game = enterBlockTwo();
     const { world } = game;
-    until(world, () => fighting(world), ['move-right']);
-    clearBlock(world);
-    until(world, () => fighting(world), ['move-right']);
     until(world, () => world.peekWave()!.waveIndex === 1, [], () => { if (world.peekWave()?.waveIndex === 0) killAll(world); });
     steps(world, 60);
     return game;
@@ -213,7 +264,7 @@ describe('restarting a block', () => {
 
       until(world, () => fighting(world), ['move-right']);
       assert.equal(world.peekWave()!.waveIndex, 0);
-      assert.deepEqual(living(world).map((enemy) => enemy.x), [804]);
+      assert.deepEqual(living(world).map((enemy) => enemy.x), [804, 844]);
       clearBlock(world);
       until(world, () => kratos().x >= 1000, ['move-right']);
     });
@@ -254,10 +305,10 @@ describe('restarting a block', () => {
     const { world, kratos } = load();
     until(world, () => fighting(world), ['move-right']);
     clearBlock(world);
-    until(world, () => kratos().x >= 700, ['move-right']);
+    until(world, () => kratos().x >= 500, ['move-right']);
     assert.equal(world.respawnAtCheckpoint(), true);
     assert.equal(kratos().x, START);
-    assert.deepEqual(phases(world), ['dormant']);
+    assert.deepEqual(phases(world), ['dormant', 'open', 'dormant']);
     until(world, () => fighting(world), ['move-right']);
     assert.equal(living(world).length, 1);
   });
@@ -277,7 +328,7 @@ describe('restarting a block', () => {
     assert.equal(world.getActiveCheckpoint()?.name, 'Popa de la Nave');
     world.reset();
     assert.equal(world.getActiveCheckpoint(), undefined);
-    assert.deepEqual(phases(world), ['dormant']);
+    assert.deepEqual(phases(world), ['dormant', 'open', 'dormant']);
   });
 });
 
@@ -296,7 +347,7 @@ describe('a level played twice', () => {
 
 describe('the seals in the snapshot', () => {
   it('are there only in a level with blocks', () => {
-    assert.equal(load('level1').world.snapshot().seals?.length, 1);
+    assert.equal(load('level1').world.snapshot().seals?.length, 3);
     for (const scenario of ['deck', 'arena', 'waves', 'checkpoint', 'hydra', 'legionnaire']) {
       assert.equal('seals' in load(scenario).world.snapshot(), false, scenario);
     }

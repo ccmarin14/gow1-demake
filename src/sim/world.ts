@@ -574,6 +574,9 @@ export class World {
     enemy.aiTicks = 0;
     enemy.vy = -160;
     enemy.grounded = false;
+    // nobody waits at the far end of a block that lets nobody out
+    const block = this.arenaManager?.isActive() ? this.blocks[this.blockIndex] : undefined;
+    if (block) enemy.alertRange = block.maxX - block.minX;
     this.entities.push(enemy);
     this.targets.push(enemy);
     return enemy;

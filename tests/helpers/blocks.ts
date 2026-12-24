@@ -1,18 +1,8 @@
 import { CONFIG } from '../../src/config';
-import { getScenario, registerScenario, type HordeBlock } from '../../src/sim/scenarios';
+import { getScenario, registerScenario } from '../../src/sim/scenarios';
 import { PLAYER_ID, type EntityState, type GameAction } from '../../src/sim/types';
 import { World } from '../../src/sim/world';
 
-const legionnaire = (offsetX: number) => ({ kind: 'legionnaire' as const, offsetX, delayTicks: 0, facing: -1 as const });
-
-/** The ship with the two first blocks of D-63 where they go, and a horde of one enemy per wave in the second. */
-const SECOND_BLOCK: HordeBlock = {
-  name: 'Cubierta Central', entryX: 520,
-  minX: 504, maxX: 872, triggerX: 560, scrollX: 448,
-  seals: { left: 'open', right: 'dormant' },
-  encounters: [{ spawns: [legionnaire(300)] }, { spawns: [legionnaire(320)] }],
-};
-registerScenario({ ...getScenario('level1'), name: 'two-blocks', blocks: [...CONFIG.map.level1.blocks, SECOND_BLOCK] });
 /** A block that nothing closes: what a sleeping seal does by itself. */
 registerScenario({ ...getScenario('level1'), name: 'asleep', blocks: [{ ...CONFIG.map.level1.blocks[0], triggerX: Infinity }] });
 
@@ -52,4 +42,13 @@ export const fighting = (world: World): boolean => (world.peekWave()?.phase ?? '
 /** Kills whatever comes out until the fight of the block is over. */
 export function clearBlock(world: World, seen: () => void = () => {}): void {
   until(world, () => world.peekWave()?.phase === 'complete', [], () => { killAll(world); seen(); });
+}
+
+/** Kratos has just closed the second block. */
+export function enterBlockTwo() {
+  const game = load();
+  until(game.world, () => fighting(game.world), ['move-right']);
+  clearBlock(game.world);
+  until(game.world, () => fighting(game.world), ['move-right']);
+  return game;
 }

@@ -251,9 +251,11 @@ export function stepLegionnaire(
     return;
   }
 
+  const aggroRange = enemy.alertRange ?? CONFIG.enemy.legionnaire.aggroRange;
+
   // Estado de reposo o patrulla
   if (enemy.aiState === 'idle' || enemy.aiState === 'patrol') {
-    if (dist <= CONFIG.enemy.legionnaire.aggroRange) {
+    if (dist <= aggroRange) {
       enemy.aiState = 'approach';
       enemy.aiTicks = 0;
       enemy.facing = dirToPlayer;
@@ -283,7 +285,7 @@ export function stepLegionnaire(
   if (enemy.aiState === 'approach') {
     enemy.facing = dirToPlayer;
 
-    if (dist > CONFIG.enemy.legionnaire.aggroRange) {
+    if (dist > aggroRange) {
       enemy.aiState = 'idle';
       enemy.aiTicks = 0;
       enemy.vx = 0;

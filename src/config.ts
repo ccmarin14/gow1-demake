@@ -601,7 +601,7 @@ export const CONFIG = {
       },
       /**
        * Blocks of hordes (D-63) in the order they are played, with x in level pixels: where Kratos comes back to when it
-       * restarts, its limits, where he closes it, and the camera while he fights in it. Only the first exists: after it the deck is open and empty.
+       * restarts, its limits, where he closes it, and the camera while he fights in it. After the last one the deck is open and empty.
        */
       blocks: [
         {
@@ -625,6 +625,33 @@ export const CONFIG = {
                 { kind: 'legionnaire' as const, offsetX: 40, delayTicks: 0, facing: 1 as const },
                 { kind: 'legionnaire' as const, offsetX: 300, delayTicks: 20, facing: -1 as const },
                 { kind: 'legionnaire' as const, offsetX: 340, delayTicks: 150, facing: -1 as const },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'Cubierta Central',
+          entryX: 520,
+          minX: 504,
+          maxX: 872,
+          triggerX: 560,
+          scrollX: 448,
+          seals: { left: 'open' as const, right: 'dormant' as const },
+          encounters: [
+            {
+              // two in a row, for the Toss, and one behind
+              spawns: [
+                { kind: 'legionnaire' as const, offsetX: 300, delayTicks: 0, facing: -1 as const },
+                { kind: 'legionnaire' as const, offsetX: 340, delayTicks: 0, facing: -1 as const },
+                { kind: 'legionnaire' as const, offsetX: 40, delayTicks: 90, facing: 1 as const },
+              ],
+            },
+            {
+              spawns: [
+                { kind: 'legionnaire' as const, offsetX: 40, delayTicks: 0, facing: 1 as const },
+                { kind: 'legionnaire' as const, offsetX: 330, delayTicks: 0, facing: -1 as const },
+                { kind: 'legionnaire' as const, offsetX: 60, delayTicks: 120, facing: 1 as const },
+                { kind: 'legionnaire' as const, offsetX: 300, delayTicks: 120, facing: -1 as const },
               ],
             },
           ],
