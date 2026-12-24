@@ -15,7 +15,7 @@ import { createAltar, enterAltarPhase, stepAltar, touchesAltar, type AltarPlace,
 import { ArenaManager, type ArenaSide } from './arena';
 import { blockBySeal, type SealState } from './seal';
 import { isRolling, startRoll, stepRoll } from './roll';
-import { isGuarding, startGuard, stepGuard } from './guard';
+import { isCounterCommitted, isGuarding, startCounter, startGuard, stepGuard } from './guard';
 import { stepLegionnaire } from './legionnaire';
 import { stepHydra } from './hydra';
 import { bufferMagicExit, canStartMagic, isCastingMagic, leaveMagic, ownsMagic, stepMagic } from './magic';
@@ -74,6 +74,9 @@ export class World {
   private platforms: readonly Platform[] = [];
   private input: GameAction[] = [];
   private jumpHeld = false;
+  private counterHeld = false;
+  /** R1 pressed while a blow froze the world: it comes out as it thaws. */
+  private counterQueued = false;
   private dodgeHeld = new Set<GameAction>();
   private magicHeld = false;
   private grabHeld = false;
@@ -441,6 +444,8 @@ export class World {
   private clearFight(): void {
     this.input = [];
     this.jumpHeld = false;
+    this.counterHeld = false;
+    this.counterQueued = false;
     this.dodgeHeld.clear();
     this.magicHeld = false;
     this.grabHeld = false;
@@ -897,6 +902,9 @@ export class World {
     this.dodgeHeld = new Set(dodgeActions);
 
     const wantsGuard = this.input.includes('guard');
+    const wantsCounter = this.input.includes('counter');
+    if (wantsCounter && !this.counterHeld) this.counterQueued = true;
+    this.counterHeld = wantsCounter;
     const wantsGrab = this.input.includes('grab');
     let grabEdge = wantsGrab && !this.grabHeld;
     this.grabHeld = wantsGrab;
@@ -932,8 +940,14 @@ export class World {
 
     if (this.holdAtAltar(pressedNow)) return;
 
-    // Without the magic its button does nothing at all, not even wait for the end of a blow.
     const caster = this.peekEntity(PLAYER_ID);
+    // R1 with nothing turned away yet: no jump, roll nor magic gets him out of it (a blow waits, see `rememberBlow`).
+    if (caster && isCounterCommitted(caster)) {
+      jumpEdge = dodgeEdge = magicEdge = false;
+      dodgePressed = undefined;
+      pressedNow.length = 0;
+    }
+    // Without the magic its button does nothing at all, not even wait for the end of a blow.
     if (magicEdge && caster && !ownsMagic(caster)) {
       this.magicDenied = !caster.isDead;
       magicEdge = false;
@@ -989,6 +1003,8 @@ export class World {
       return;
     }
 
+    const counterEdge = this.counterQueued;
+    this.counterQueued = false;
     const newFires: GroundFireState[] = [];
     const player = this.entities.find((entity) => entity.id === PLAYER_ID);
     const playerFromX = player?.x ?? 0;
@@ -1079,7 +1095,7 @@ export class World {
             dodgePressed = escape;
             dodgeEdge = true;
           }
-          if (casts || dodgeEdge || wantsGuard || jumpEdge || this.jumpQueuedTicks > 0) {
+          if (casts || dodgeEdge || wantsGuard || counterEdge || jumpEdge || this.jumpQueuedTicks > 0) {
             this.strike = null;
           }
         } else if (this.strike && airBlow && !player.grounded && this.strike.id !== 'harpoon' && escape === 'magic' && canStartMagic(player)) {
@@ -1105,7 +1121,7 @@ export class World {
         }
         // The blow that was waiting comes out now that Kratos is free, as if it had just been pressed.
         if (this.queuedBlow && inHitstun) this.queuedBlow = null;
-        if (this.queuedBlow && this.strike === null && !isRolling(player) && !wantsGuard && player.grounded) {
+        if (this.queuedBlow && this.strike === null && !isRolling(player) && !wantsGuard && player.grounded && !isCounterCommitted(player)) {
           const { button } = this.queuedBlow;
           this.queuedBlow = null;
           player.guardPhase = 'none';
@@ -1417,6 +1433,11 @@ export class World {
           player.parryActive = false;
         }
 
+        // R1: on the ground with nothing else in hand, or out of the guard.
+        if (counterEdge && !nowRolling && !nowCastingMagic && !nowGrabbing && !isOpeningChest && !nowStriking && player.grounded && !inHitstun && player.counterFrom === undefined) {
+          if (direction !== 0) player.facing = direction;
+          startCounter(player);
+        }
         // Guard: only on ground, not rolling, not casting, not in hitstun, not opening chest
         if (!nowRolling && !nowCastingMagic && !nowGrabbing && !isOpeningChest && !nowStriking && wantsGuard && player.grounded && player.guardPhase === 'none' && !inHitstun) {
           startGuard(player);

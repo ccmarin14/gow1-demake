@@ -179,7 +179,7 @@ export function armsItems(ctx: MenuContext): readonly MenuItem[] {
 /** A button of the pad, whatever the device calls it. */
 export type MenuButton =
   | 'square' | 'triangle' | 'circle' | 'cross'
-  | 'l1' | 'l2' | 'r1'
+  | 'l1' | 'l2' | 'r1' | 'r2'
   | 'down' | 'roll' | 'menu-back';
 
 export interface Move {
@@ -277,8 +277,8 @@ const MOVE_GROUPS: readonly MoveGroup[] = [
     label: 'DEFENSA',
     pose: 'kratos-guard-b',
     moves: [
-      { name: 'Guardia', description: 'Cruza las dos espadas.', combo: [{ button: 'l1', note: 'mantén' }] },
-      { name: 'Desvío', description: 'Toca justo antes del golpe.', combo: [{ button: 'l1' }] },
+      { name: 'Guardia', description: 'Tocada a tiempo, también desvía.', combo: [{ button: 'l1', note: 'mantén' }] },
+      { name: 'Desvío', description: 'Justo antes del golpe.', combo: [{ button: 'r1' }] },
       { name: 'Rodar', description: 'También hacia atrás.', combo: [{ button: 'roll' }] },
       { name: MAGIC_MOVE, description: 'Gasta magia.', combo: [{ button: 'l2' }] },
       {

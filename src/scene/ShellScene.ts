@@ -17,6 +17,7 @@ import { MenuFlow } from '../ui/menu/menuFlow';
 import { MenuLayer } from '../ui/menu/MenuLayer';
 import { DEFAULT_SETTINGS } from '../ui/menu/menuModel';
 import type { MenuEvent, MenuTarget } from '../ui/menu/menuNav';
+import { buttonLabel } from '../ui/menu/menuScreens';
 import { posedByAltar } from '../entities/altarArt';
 import { AltarLayer } from './AltarLayer';
 import { PlayerView } from './PlayerView';
@@ -1128,7 +1129,7 @@ export class ShellScene extends Phaser.Scene {
       if (!gfx) {
         const body = this.add.graphics().setDepth(depth);
         const prompt = this.add
-          .text(chest.x, chest.y - height - 8, '[E] ABRIR', {
+          .text(chest.x, chest.y - height - 8, '', {
             fontFamily: 'monospace',
             fontSize: '7px',
             color: '#fef08a',
@@ -1142,14 +1143,14 @@ export class ShellScene extends Phaser.Scene {
         this.chestGfx.set(chest.id, gfx);
       }
 
-      // Comprobar proximidad para mostrar prompt contextual [E] ABRIR
+      // Comprobar proximidad para mostrar el aviso con el botón de interactuar (R2)
       const inRange = Boolean(
         player &&
           !player.isDead &&
           Math.abs(player.x - chest.x) <= interactionRadius &&
           Math.abs(player.y - chest.y) <= verticalTolerance,
       );
-      gfx.prompt.setVisible(chest.state === 'closed' && inRange);
+      gfx.prompt.setVisible(chest.state === 'closed' && inRange).setText(`[${buttonLabel('r2', this.inputManager.device)}] ABRIR`);
 
       const g = gfx.body;
       g.clear();

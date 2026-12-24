@@ -58,7 +58,7 @@ export function collectPhoenixFeather(player: EntityState): boolean {
 
 /**
  * Deterministic simulation step for chests.
- * - If chest is closed: pressing context-action ('E') while in proximity begins opening.
+ * - If chest is closed: pressing context-action (R2) while in proximity begins opening.
  * - If chest is opening: anchors Kratos (vx = 0) while openProgressTicks advances 1..24.
  * - At tick 25 (after 24 opening ticks completed): chest transitions to 'open', releases item,
  *   and absorbs it into Kratos.

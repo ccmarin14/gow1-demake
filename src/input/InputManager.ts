@@ -4,31 +4,10 @@ import { DOMAIN_ACTIONS } from '../sim/types';
 import { MENU_KEYBOARD, menuKeysFrom } from '../ui/menu/menuInput';
 import type { MenuKey } from '../ui/menu/menuNav';
 import type { MenuDevice } from '../ui/menu/menuScreens';
+import { KEY_NAMES, PAD_ACTIONS } from './buttonMap';
 import { consumeTouchTaps, touchActions } from './touchControls';
 
 const { KeyCodes } = Phaser.Input.Keyboard;
-
-const KEY_BINDINGS: Record<GameAction, number[]> = {
-  'move-left': [KeyCodes.A],
-  'move-right': [KeyCodes.D],
-  'move-down': [KeyCodes.S],
-  jump: [KeyCodes.K],
-  'light-attack': [KeyCodes.J],
-  // Triangle (user: "triangulo mapealo con la letra i del teclado").
-  'heavy-attack': [KeyCodes.I],
-  // Circle (grab, D-42: teclas K y L).
-  grab: [KeyCodes.L],
-  magic: [KeyCodes.E],
-  dodge: [],
-  'dodge-forward': [KeyCodes.SHIFT],
-  'dodge-back': [186],
-  'dodge-left': [],
-  'dodge-right': [],
-  guard: [KeyCodes.Q],
-  'context-action': [KeyCodes.U],
-  pause: [KeyCodes.ESC],
-  restart: [KeyCodes.R],
-};
 
 interface ActionBinding {
   action: GameAction;
@@ -57,7 +36,7 @@ export class InputManager {
       return;
     }
     for (const action of DOMAIN_ACTIONS) {
-      const keys = KEY_BINDINGS[action].map((code) => keyboard.addKey(code));
+      const keys = KEY_NAMES[action].map((key) => keyboard.addKey(typeof key === 'number' ? key : KeyCodes[key as keyof typeof KeyCodes]));
       this.bindings.push({ action, keys });
     }
   }
@@ -110,9 +89,7 @@ export class InputManager {
       if (pad.axes[1] > 0.35) gamepadActions.add('move-down');
       if (pad.axes[2] < -0.35) gamepadActions.add('dodge-left');
       if (pad.axes[2] > 0.35) gamepadActions.add('dodge-right');
-      const buttons: [number, GameAction][] = [[0, 'jump'], [1, 'grab'], [2, 'light-attack'],
-        [3, 'heavy-attack'], [4, 'guard'], [5, 'context-action'], [6, 'magic'], [9, 'pause']];
-      for (const [index, action] of buttons) if (pad.buttons[index]?.pressed) gamepadActions.add(action);
+      for (const [index, action] of PAD_ACTIONS) if (pad.buttons[index]?.pressed) gamepadActions.add(action);
     }
     for (let i = 0; i < this.bindings.length; i += 1) {
       const { action, keys } = this.bindings[i];

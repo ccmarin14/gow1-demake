@@ -24,7 +24,8 @@ const MOVE_BUTTONS: readonly TouchButton[] = [
 const ACTION_BUTTONS: readonly TouchButton[] = [
   { label: 'L1', action: 'guard' },
   { label: 'L2', action: 'magic' },
-  { label: 'R1', action: 'context-action' },
+  { label: 'R1', action: 'counter' },
+  { label: 'R2', action: 'context-action' },
   { label: '□', action: 'light-attack' },
   { label: '△', action: 'heavy-attack' },
   { label: '○', action: 'grab' },

@@ -171,7 +171,8 @@ body.large-buttons .touch-pad {
 
 .touch-actions .action-guard { grid-area: 1 / 1; }
 .touch-actions .action-magic { grid-area: 1 / 2; }
-.touch-actions .action-context-action { grid-area: 1 / 3; }
+.touch-actions .action-counter { grid-area: 1 / 3; }
+.touch-actions .action-context-action { grid-area: 2 / 3; }
 .touch-actions .action-heavy-attack { grid-area: 2 / 2; }
 .touch-actions .action-light-attack { grid-area: 3 / 1; }
 .touch-actions .action-grab { grid-area: 3 / 3; }

@@ -17,6 +17,7 @@ export type GameAction =
   | 'dodge-left'
   | 'dodge-right'
   | 'guard'
+  | 'counter'
   | 'context-action'
   | 'pause'
   | 'restart';
@@ -36,6 +37,7 @@ export const DOMAIN_ACTIONS: readonly GameAction[] = [
   'dodge-left',
   'dodge-right',
   'guard',
+  'counter',
   'context-action',
   'pause',
   'restart',
@@ -158,6 +160,8 @@ export interface EntityState {
   parryActive: boolean;
   /** Successful contacts, independent of the parry input window. */
   parryContacts?: number;
+  /** While R1 (the counter) is out: `parryContacts` as it was pressed. Missing the rest of the time. */
+  counterFrom?: number;
   /** Signed guard recoil distance still to travel, in logical pixels. */
   guardRecoilPx?: number;
   /** Successful normal blocks against legionnaires, for presentation. */

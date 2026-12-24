@@ -98,6 +98,11 @@ guard: {
   startupTicks: 2,
   parryWindowTicks: 6,
   recoveryTicks: 4,
+  /**
+   * R1, the counter (D-65). It turns blows away from the press on, for a little longer than the guard tapped in time,
+   * but it does not block after that: with no blow to turn away, Kratos stays open and stuck for `missTicks`.
+   */
+  counter: { windowTicks: 8, missTicks: 18 },
 },
 grab: {
   /** Maximum forward reach to latch onto an enemy (px). */

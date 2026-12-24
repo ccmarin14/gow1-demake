@@ -185,12 +185,12 @@ function panel(g: MenuCanvas, { x0, y0, x1, y1 }: { x0: number; y0: number; x1: 
 const SYMBOLS: Readonly<Partial<Record<MenuButton, IconId>>> = {
   square: 'square', triangle: 'triangle', circle: 'circle', cross: 'cross', down: 'down', 'menu-back': 'circle',
 };
-const PAD_NAMES: Readonly<Partial<Record<MenuButton, string>>> = { l1: 'L1', l2: 'L2', r1: 'R1' };
+const PAD_NAMES: Readonly<Partial<Record<MenuButton, string>>> = { l1: 'L1', l2: 'L2', r1: 'R1', r2: 'R2' };
 const KEY_NAMES: Readonly<Record<MenuButton, string>> = {
-  square: 'J', triangle: 'I', circle: 'L', cross: 'K', l1: 'Q', l2: 'E', r1: 'U', down: 'S', roll: 'Shift', 'menu-back': 'Esc',
+  square: 'J', triangle: 'I', circle: 'L', cross: 'K', l1: 'Q', l2: 'E', r1: 'U', r2: 'O', down: 'S', roll: 'Shift', 'menu-back': 'Esc',
 };
 
-function buttonLabel(button: MenuButton, device: MenuDevice): string | undefined {
+export function buttonLabel(button: MenuButton, device: MenuDevice): string | undefined {
   if (device === 'keyboard') return KEY_NAMES[button];
   // a gamepad rolls with the right stick, the touch screen with the button of that name
   if (button === 'roll') return device === 'touch' ? 'Adelante' : 'Stick der.';

@@ -47,13 +47,20 @@ const named = (buttons: Element[], action: string) => buttons.find(button => but
 it('provides magic alongside existing touch actions and releases them', () => {
   withTouchPage((buttons) => {
     const actions = buttons.map(button => button.attributes['aria-label']);
-    assert.deepEqual(actions, ['move-left', 'move-down', 'move-right', 'guard', 'magic', 'context-action', 'light-attack', 'heavy-attack', 'grab', 'jump', 'dodge-back', 'dodge-forward', 'pause']);
+    assert.deepEqual(actions, ['move-left', 'move-down', 'move-right', 'guard', 'magic', 'counter', 'context-action', 'light-attack', 'heavy-attack', 'grab', 'jump', 'dodge-back', 'dodge-forward', 'pause']);
     const magic = named(buttons, 'magic');
     magic.listeners.pointerdown(press);
     assert.ok(touchActions().has('magic'));
     magic.listeners.pointerup({});
     assert.ok(!touchActions().has('magic'));
     assert.ok(consumeTouchTaps().has('magic'));
+  });
+});
+
+it('puts the counter on R1 and the interaction on R2', () => {
+  withTouchPage((buttons) => {
+    assert.equal(named(buttons, 'counter').textContent, 'R1');
+    assert.equal(named(buttons, 'context-action').textContent, 'R2');
   });
 });
 

@@ -321,9 +321,9 @@ describe('menu input', () => {
   });
 
   it('reads the touch buttons: the thumb that fights also moves through the menu', () => {
-    const table: [GameAction, MenuKey][] = [['move-down', 'down'], ['move-left', 'left'], ['move-right', 'right'], ['jump', 'confirm'], ['grab', 'back'], ['guard', 'tab-prev'], ['context-action', 'tab-next'], ['pause', 'start']];
+    const table: [GameAction, MenuKey][] = [['move-down', 'down'], ['move-left', 'left'], ['move-right', 'right'], ['jump', 'confirm'], ['grab', 'back'], ['guard', 'tab-prev'], ['counter', 'tab-next'], ['pause', 'start']];
     for (const [action, expected] of table) assert.deepEqual([...menuKeysFrom(() => false, null, new Set([action]))], [expected], action);
-    assert.deepEqual([...menuKeysFrom(() => false, null, new Set<GameAction>(['light-attack', 'magic', 'restart']))], []);
+    assert.deepEqual([...menuKeysFrom(() => false, null, new Set<GameAction>(['light-attack', 'magic', 'context-action', 'restart']))], []);
   });
 
   it('takes one direction from a diagonal stick', () => {

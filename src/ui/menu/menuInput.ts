@@ -28,7 +28,7 @@ const TOUCH_KEYS: Readonly<Partial<Record<GameAction, MenuKey>>> = {
   jump: 'confirm',
   grab: 'back',
   guard: 'tab-prev',
-  'context-action': 'tab-next',
+  counter: 'tab-next',
   pause: 'start',
 };
 
