@@ -15,7 +15,7 @@ export interface GrabStepResult {
 const FOLLOW_UPS: readonly GameAction[] = ['light-attack', 'heavy-attack', 'grab'];
 
 /** What cuts the follow-through of the Toss or the Rip short. When several are pressed on one tick, the first of the list wins. */
-const GRAB_EXITS: readonly GameAction[] = [
+export const GRAB_EXITS: readonly GameAction[] = [
   'dodge',
   'dodge-forward',
   'dodge-back',

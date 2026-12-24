@@ -16,7 +16,7 @@ import { isRolling, startRoll, stepRoll } from './roll';
 import { isGuarding, startGuard, stepGuard } from './guard';
 import { stepLegionnaire } from './legionnaire';
 import { stepHydra } from './hydra';
-import { canStartMagic, isCastingMagic, stepMagic } from './magic';
+import { bufferMagicExit, canStartMagic, isCastingMagic, leaveMagic, stepMagic } from './magic';
 import { bufferGrabExit, bufferGrabInput, isGrabbing, isLastStab, leaveGrab, startGrab, stepGrab, tossSide } from './grab';
 import { tossCircle } from './tossSpin';
 import { damageEnemy } from './damage';
@@ -705,6 +705,7 @@ export class World {
     if (grabEdge) pressedNow.push('grab');
     if (jumpEdge) pressedNow.push('jump');
     if (dodgePressed) pressedNow.push(dodgePressed);
+    if (magicEdge) pressedNow.push('magic');
 
     // A roll or magic pressed during a strike waits until the strike lets it out.
     if (this.strike && !STRIKES[this.strike.id].air && (dodgePressed || magicEdge)) {
@@ -718,6 +719,7 @@ export class World {
       if (frozenPlayer) {
         bufferGrabInput(frozenPlayer, pressedNow);
         bufferGrabExit(frozenPlayer, pressedNow);
+        bufferMagicExit(frozenPlayer, pressedNow);
       }
       if (this.strike && lightAttackEdge) {
         queueChain(this.strike, steadyDirection);
@@ -794,18 +796,21 @@ export class World {
         const inHitstun = player.hitstunTicks > 0;
         const isOpeningChest = this.chests.some((c) => c.state === 'opening');
 
-        // The follow-through of the Toss and of the Rip gives control back early: the action pressed (now or since the
-        // blow) runs on this same tick as if it had just been pressed.
+        // The follow-through of the Toss, of the Rip and of the magic gives control back early: the action pressed (now
+        // or since the blow) runs on this same tick as if it had just been pressed.
         bufferGrabExit(player, pressedNow);
-        const grabExit = inHitstun ? null : leaveGrab(player, pressedNow);
-        if (grabExit) {
-          lightAttackEdge = grabExit === 'light-attack';
-          heavyAttackPress = grabExit === 'heavy-attack';
-          grabEdge = grabExit === 'grab';
-          jumpEdge = grabExit === 'jump';
-          dodgePressed = grabExit.startsWith('dodge') ? grabExit : undefined;
+        bufferMagicExit(player, pressedNow);
+        const magicExit = inHitstun ? null : leaveMagic(player, wantsGuard);
+        const earlyExit = magicExit ?? (inHitstun ? null : leaveGrab(player, pressedNow));
+        if (earlyExit) {
+          lightAttackEdge = earlyExit === 'light-attack';
+          heavyAttackPress = earlyExit === 'heavy-attack';
+          grabEdge = earlyExit === 'grab';
+          jumpEdge = earlyExit === 'jump';
+          dodgePressed = earlyExit.startsWith('dodge') ? earlyExit : undefined;
           dodgeEdge = dodgePressed !== undefined;
         }
+        if (magicExit) magicEdge = magicExit === 'magic';
 
         // Taking a hit or leaving the ground cuts the strike short; so do
         // guarding or jumping in its cancel window (the guard or jump then

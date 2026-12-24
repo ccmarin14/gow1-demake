@@ -5,8 +5,6 @@ import {
   BACKGROUND_KEY,
 } from '../assets/manifest';
 import { CONFIG } from '../config';
-import { magicWaveHeightPx, magicWaveRadiusAtTick } from '../sim/magic';
-import { magicBoltEndY } from './magicPose';
 import {
   attachScaleReferenceOverlay,
   updateScaleReference,
@@ -17,6 +15,7 @@ import { GameFlowOverlay } from '../ui/GameFlowOverlay';
 import { PlayerView } from './PlayerView';
 import { TossChainLayer } from './TossChainLayer';
 import { EnemyView } from './EnemyView';
+import { MagicLayer } from './MagicLayer';
 import { OrbLayer } from './OrbLayer';
 import { grabImpactPoint, kratosGrabFrameKey, ripHalvesOrigin, tossHookWorld } from './grabPose';
 import { RipHalves } from './RipHalves';
@@ -42,6 +41,8 @@ export class ShellScene extends Phaser.Scene {
   private readonly enemyViews = new Map<string, EnemyView>();
   private arrowRects = new Map<string, Phaser.GameObjects.Rectangle>();
   private orbLayer!: OrbLayer;
+  private magicLayer!: MagicLayer;
+  private readonly findEntity = (id: string): Readonly<EntityState> | null => this.simulation.world.peekEntity(id) ?? null;
   private readonly chestGfx = new Map<
     string,
     {
@@ -62,9 +63,6 @@ export class ShellScene extends Phaser.Scene {
   private hydraVictoryTimer: number = 0;
   private barrierGraphics: Phaser.GameObjects.Graphics | null = null;
   private checkpointGraphics: Phaser.GameObjects.Graphics | null = null;
-  private magicGraphics: Phaser.GameObjects.Graphics | null = null;
-  /** The ground wave lives below Kratos; the bolt and local glow live above him. */
-  private magicGroundGraphics: Phaser.GameObjects.Graphics | null = null;
   hudLayer!: HudLayer;
   flowOverlay!: GameFlowOverlay;
   vfxLayer!: VfxLayer;
@@ -77,8 +75,6 @@ export class ShellScene extends Phaser.Scene {
   private prevLegionnaireBlocks = 0;
   private prevParryPlayer: object | null = null;
   private prevMagicPhase = 'none';
-  /** Enemy IDs already spark-burst by the visual wave in the current cast. */
-  private prevMagicHitIds: string[] = [];
   private prevHydraState = 'none';
   private prevOpenChestsCount = 0;
   private prevFlowState = 'playing';
@@ -134,6 +130,7 @@ export class ShellScene extends Phaser.Scene {
     this.vfxLayer = new VfxLayer(this);
     this.tossChain = new TossChainLayer(this);
     this.orbLayer = new OrbLayer(this);
+    this.magicLayer = new MagicLayer(this);
     this.ripHalves = new RipHalves(
       this,
       (x, y) => this.vfxLayer.emitBloodBurst(x, y - 6, 14),
@@ -378,10 +375,8 @@ export class ShellScene extends Phaser.Scene {
         if (player.magicPhase === 'active' && this.prevMagicPhase !== 'active') {
           this.soundManager.playMagicThunder();
           this.soundManager.startMagicHum();
-          this.cameras.main.shake(
-            CONFIG.vfx.magicWave.impactShakeMs,
-            CONFIG.vfx.magicWave.impactShakeRatio,
-          );
+          const { ms, px } = CONFIG.vfx.magicWave.landingShake;
+          this.cameras.main.shake(ms, px / CONFIG.internal.width, true);
         }
         if (player.magicPhase === 'none' && this.prevMagicPhase !== 'none') {
           this.soundManager.stopMagicHum();
@@ -734,12 +729,7 @@ export class ShellScene extends Phaser.Scene {
     if (this.barrierGraphics) {
       this.barrierGraphics.clear();
     }
-    if (this.magicGraphics) {
-      this.magicGraphics.clear();
-    }
-    if (this.magicGroundGraphics) {
-      this.magicGroundGraphics.clear();
-    }
+    this.magicLayer?.clear();
     const {
       platformColor,
       platformHighlightColor,
@@ -965,222 +955,12 @@ export class ShellScene extends Phaser.Scene {
   }
 
   private updateMagic(player: Readonly<EntityState> | null): void {
-    const cfg = CONFIG.player.magic.poseidonsRage;
-    const waveCfg = CONFIG.vfx.magicWave;
-
-    if (!player || player.magicPhase === 'none') {
-      this.magicGraphics?.clear();
-      this.magicGraphics?.setVisible(false);
-      this.magicGroundGraphics?.clear();
-      this.magicGroundGraphics?.setVisible(false);
-      this.prevMagicHitIds = [];
-      return;
-    }
-
-    if (!this.magicGraphics) {
-      this.magicGraphics = this.add.graphics().setDepth(waveCfg.boltDepth);
-    }
-    if (!this.magicGroundGraphics) {
-      this.magicGroundGraphics = this.add.graphics().setDepth(waveCfg.groundDepth);
-    }
-
-    this.magicGraphics.clear();
-    this.magicGraphics.setVisible(true);
-    this.magicGroundGraphics.clear();
-    this.magicGroundGraphics.setVisible(true);
-
-    const cx = player.x;
-    const groundY = player.y;
-    const frame = this.simulation.world.frame;
-    const hitIds = player.magicHitIds ?? [];
-
-    // Each new target reached by the wave gets its own burst and crackle.
-    for (const id of hitIds) {
-      if (this.prevMagicHitIds.includes(id)) continue;
-      const target = this.simulation.world.peekEntity(id);
-      if (target) {
-        this.vfxLayer?.emitCombatSparks(target.x, target.y - 12, 6, true);
-        this.soundManager?.playMagicCrackle();
-      }
-    }
-    this.prevMagicHitIds = [...hitIds];
-
-    if (player.magicPhase === 'startup') {
-      const progress = player.magicTicks / cfg.startupTicks;
-      const charge = 0.25 + 0.75 * progress;
-
-      // Only a tremor around the blades: no disc and no circle around the body.
-      this.magicGraphics.lineStyle(1, waveCfg.coreColor, 0.35 * charge);
-      for (let i = 0; i < 3; i += 1) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const y = groundY - 28 - i * 4;
-        this.magicGraphics.beginPath();
-        this.magicGraphics.moveTo(cx + side * 4, y);
-        this.magicGraphics.lineTo(cx + side * (8 + ((frame + i) % 4)), y - 3);
-        this.magicGraphics.lineTo(cx + side * 6, y - 6);
-        this.magicGraphics.strokePath();
-      }
-      this.magicGroundGraphics.fillStyle(waveCfg.color, 0.1 * charge);
-      this.magicGroundGraphics.fillEllipse(cx, groundY, 18 + progress * 10, 4);
-      return;
-    }
-
-    if (player.magicPhase === 'active') {
-      const tick = player.magicTicks;
-      const pulse = tick % 8;
-      const boltAlpha = pulse < 3 ? 1 - pulse * 0.1 : 0.68;
-      const coreAlpha = pulse < 3 ? 1 : 0.65;
-      const glow = 0.6 + 0.4 * boltAlpha;
-      const gfx = this.magicGraphics!;
-
-      // Localized blue-white light around Kratos, never a full-screen flash.
-      gfx.fillStyle(0x0284c7, 0.12 * glow);
-      gfx.fillCircle(cx, groundY - 22, waveCfg.glowRadiusPx);
-      gfx.fillStyle(0x0ea5e9, 0.16 * glow);
-      gfx.fillCircle(cx, groundY - 22, waveCfg.glowRadiusPx * 0.66);
-      gfx.fillStyle(waveCfg.coreColor, 0.2 * glow * coreAlpha);
-      gfx.fillCircle(cx, groundY - 22, waveCfg.glowRadiusPx * 0.34);
-      gfx.lineStyle(1, waveCfg.color, 0.3 * glow);
-      gfx.strokeCircle(cx, groundY - 22, waveCfg.glowRadiusPx * 0.82);
-
-      // A forked bolt that starts above Kratos and grips him at mid torso.
-      // The ground wave stays on the deck; only the bolt's reach changed.
-      const startY = groundY - waveCfg.boltStartAbovePx;
-      const endY = magicBoltEndY(player);
-      const points: Array<{ x: number; y: number }> = [{ x: cx, y: startY }];
-      for (let s = 1; s < 7; s += 1) {
-        const t = s / 7;
-        const jitter = Math.sin(frame * 0.41 + s * 2.3) * 6.5 * (1 - t * 0.45);
-        points.push({ x: cx + jitter, y: startY + (endY - startY) * t });
-      }
-      points.push({ x: cx, y: endY });
-
-      const strokeBolt = (width: number, color: number, alpha: number): void => {
-        gfx.lineStyle(width, color, alpha);
-        gfx.beginPath();
-        gfx.moveTo(points[0].x, points[0].y);
-        for (let i = 1; i < points.length; i += 1) {
-          gfx.lineTo(points[i].x, points[i].y);
-        }
-        gfx.strokePath();
-      };
-      strokeBolt(8, waveCfg.color, 0.14 * boltAlpha);
-      strokeBolt(4, 0x7dd3fc, 0.5 * boltAlpha);
-      strokeBolt(2, waveCfg.coreColor, 0.95 * coreAlpha);
-
-      // Forks peel off the main channel instead of a single clean zigzag.
-      for (let i = 1; i < points.length - 1; i += 1) {
-        const side = i % 2 === 0 ? 1 : -1;
-        const from = points[i];
-        const reach = 9 + ((frame + i * 3) % 7);
-        gfx.lineStyle(i % 2 === 0 ? 2 : 1, i % 2 === 0 ? 0x7dd3fc : waveCfg.coreColor, 0.55 * boltAlpha);
-        gfx.beginPath();
-        gfx.moveTo(from.x, from.y);
-        gfx.lineTo(from.x + side * (reach * 0.65), from.y + 6);
-        gfx.lineTo(from.x + side * reach, from.y + 13);
-        gfx.strokePath();
-      }
-
-      // Sharp filaments at the contact point make the grip read as electric.
-      gfx.fillStyle(waveCfg.coreColor, 0.18 * coreAlpha);
-      gfx.fillCircle(cx, endY, 9);
-      gfx.lineStyle(1, waveCfg.coreColor, 0.8 * coreAlpha);
-      for (let i = 0; i < 10; i += 1) {
-        const side = i % 2 === 0 ? -1 : 1;
-        const reach = 6 + ((frame * 3 + i * 5) % 12);
-        gfx.beginPath();
-        gfx.moveTo(cx, endY);
-        gfx.lineTo(cx + side * reach * 0.6, endY - 3 - (i % 3));
-        gfx.lineTo(cx + side * reach, endY + ((i % 4) - 1) * 3);
-        gfx.strokePath();
-      }
-      if (tick % 4 === 0) {
-        gfx.lineStyle(1, 0x7dd3fc, 0.45 * boltAlpha);
-        for (const side of [-1, 1]) {
-          gfx.beginPath();
-          gfx.moveTo(cx + side * 4, endY);
-          gfx.lineTo(cx + side * 11, endY - 7);
-          gfx.lineTo(cx + side * 8, endY - 15);
-          gfx.strokePath();
-        }
-      }
-
-      // The deck still discharges into the ground wave on impact.
-      if (tick < 8) {
-        const strength = 1 - tick / 8;
-        gfx.lineStyle(1, waveCfg.coreColor, 0.75 * strength);
-        for (let i = 0; i < 8; i += 1) {
-          const side = i % 2 === 0 ? -1 : 1;
-          gfx.beginPath();
-          gfx.moveTo(cx, groundY - 1);
-          gfx.lineTo(cx + side * (4 + ((i * 5 + frame) % 12)), groundY - 2 - ((i + frame) % 5));
-          gfx.strokePath();
-        }
-      }
-
-      // The 3D circle becomes a flattened wave running along the deck.
-      const waveRadius = magicWaveRadiusAtTick(tick);
-      for (let trail = 0; trail < waveCfg.waveTrails; trail += 1) {
-        const r = waveRadius - trail * 6;
-        if (r <= 1) continue;
-        const alpha =
-          (1 - trail / waveCfg.waveTrails) *
-          0.6 *
-          (1 - (tick / cfg.activeTicks) * 0.3);
-        this.magicGroundGraphics.lineStyle(
-          trail === 0 ? 2 : 1,
-          trail === 0 ? waveCfg.coreColor : waveCfg.color,
-          alpha,
-        );
-        this.magicGroundGraphics.strokeEllipse(
-          cx,
-          groundY,
-          r * 2,
-          magicWaveHeightPx(r),
-        );
-      }
-
-      // Arcs jump from the bolt to both ends of the advancing front.
-      if (tick % 12 < 8) {
-        const anchor = points[3];
-        for (const side of [-1, 1]) {
-          gfx.lineStyle(1, 0x7dd3fc, 0.45 * boltAlpha);
-          gfx.beginPath();
-          gfx.moveTo(anchor.x, anchor.y);
-          gfx.lineTo(cx + side * (14 + (frame % 6)), groundY - 12);
-          gfx.lineTo(cx + side * waveRadius, groundY - 2);
-          gfx.strokePath();
-        }
-      }
-
-      this.magicGroundGraphics.fillStyle(waveCfg.coreColor, 0.8);
-      for (const side of [-1, 1]) {
-        const sx = cx + side * waveRadius;
-        this.magicGroundGraphics.fillRect(sx - 1, groundY - 3, 2, 3);
-        for (let i = 0; i < 3; i += 1) {
-          const jitter = (frame + i * 7) % 6;
-          this.magicGroundGraphics.lineStyle(1, waveCfg.color, 0.55 - i * 0.12);
-          this.magicGroundGraphics.beginPath();
-          this.magicGroundGraphics.moveTo(sx, groundY - 1);
-          this.magicGroundGraphics.lineTo(sx + side * (3 + jitter), groundY - 4 - jitter);
-          this.magicGroundGraphics.strokePath();
-        }
-      }
-      return;
-    }
-
-    // Recovery: only low residual sparks, never a ring around the torso.
-    const rem = 1 - player.magicTicks / cfg.recoveryTicks;
-    this.magicGroundGraphics.lineStyle(1, waveCfg.color, rem * 0.3);
-    this.magicGroundGraphics.strokeEllipse(cx, groundY, cfg.radius * 0.6 * rem, 6);
-    this.magicGraphics.lineStyle(1, waveCfg.coreColor, rem * 0.5);
-    for (let i = 0; i < 3; i += 1) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const sx = cx + side * (4 + i * 3);
-      this.magicGraphics.beginPath();
-      this.magicGraphics.moveTo(sx, groundY - 2);
-      this.magicGraphics.lineTo(sx + side * 2, groundY - 5 - ((frame + i) % 4));
-      this.magicGraphics.strokePath();
+    const { world } = this.simulation;
+    const reached = this.magicLayer.update(player, this.findEntity, world.frame);
+    for (let i = 0; i < reached; i += 1) this.soundManager?.playMagicCrackle();
+    if (reached > 0) {
+      const { ms, px } = CONFIG.vfx.magicWave.reachShake;
+      this.cameras.main.shake(ms, px / CONFIG.internal.width);
     }
   }
 
@@ -1475,10 +1255,7 @@ export class ShellScene extends Phaser.Scene {
       this.barrierGraphics.destroy();
       this.barrierGraphics = null;
     }
-    if (this.magicGraphics) {
-      this.magicGraphics.destroy();
-      this.magicGraphics = null;
-    }
+    this.magicLayer?.destroy();
     this.checkpointBannerText?.destroy();
     this.checkpointBannerText = null;
     this.hydraVictoryBannerText?.destroy();

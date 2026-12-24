@@ -200,6 +200,8 @@ export interface EntityState {
   magicHitIds?: string[];
   /** Active tick at which each enemy can be shocked again by the current cast. */
   magicNextHitTick?: Record<string, number>;
+  /** Last press made as the wave dies: it runs as soon as the recovery can be cut (`leaveMagic`). */
+  magicBuffer?: GameAction;
   grabPhase: 'none' | 'whiff' | 'hold' | 'pummel' | 'floorhold' | 'stab' | 'slam' | 'throw' | 'break' | 'recovery' | 'finisher_qte' | 'finisher_slam';
   grabTicks: number;
   grabTargetId: string | null;

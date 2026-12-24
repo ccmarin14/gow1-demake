@@ -1,6 +1,7 @@
 import { CONFIG } from '../config';
 import { damageEnemy } from './damage';
-import type { EntityState } from './types';
+import { GRAB_EXITS } from './grab';
+import type { EntityState, GameAction } from './types';
 
 /** Shared wave front: presentation and damage must advance at the same rate. */
 export function magicWaveRadiusAtTick(tick: number): number {
@@ -29,10 +30,55 @@ export function isCastingMagic(entity: EntityState): boolean {
   return entity.magicPhase !== 'none';
 }
 
+/** Whether Kratos can cast at all, whatever he is doing: the one gate every cast goes through. */
+function hasMagic(player: Readonly<EntityState>): boolean {
+  return player.mp >= CONFIG.player.magic.poseidonsRage.cost;
+}
+
 /** Whether pressing magic now would cast it. */
 export function canStartMagic(player: EntityState): boolean {
-  return !player.isDead && player.hitstunTicks <= 0 && player.magicPhase === 'none'
-    && player.mp >= CONFIG.player.magic.poseidonsRage.cost;
+  return !player.isDead && player.hitstunTicks <= 0 && player.magicPhase === 'none' && hasMagic(player);
+}
+
+/** What cuts the recovery short: the presses that cut the end of a grab, or another cast. */
+const MAGIC_EXITS: readonly GameAction[] = [...GRAB_EXITS, 'magic'];
+
+/** Up in the air the cast has spent his jumps and there is nothing to roll on: only what can really start lets him go. */
+const AIR_EXITS: readonly GameAction[] = ['light-attack', 'heavy-attack', 'magic'];
+
+/** The action pressed, if it can start from here. */
+function exitPressed(player: Readonly<EntityState>, inputActions: readonly GameAction[]): GameAction | undefined {
+  const exits = player.grounded ? MAGIC_EXITS : AIR_EXITS;
+  return exits.find((action) => inputActions.includes(action) && (action !== 'magic' || hasMagic(player)));
+}
+
+/**
+ * Remembers the last action pressed as the wave dies, until the recovery can be cut short (`leaveMagic`). Called by the
+ * world also while the hitstop freezes the tick.
+ */
+export function bufferMagicExit(player: EntityState, inputActions: readonly GameAction[]): void {
+  const cfg = CONFIG.player.magic.poseidonsRage;
+  const dying = player.magicPhase === 'recovery'
+    || (player.magicPhase === 'active' && player.magicTicks >= cfg.activeTicks - cfg.exitKeepTicks);
+  if (!dying) return;
+  const pressed = exitPressed(player, inputActions);
+  if (pressed) player.magicBuffer = pressed;
+}
+
+/**
+ * Ends the recovery early when the player pressed something, or holds the guard, and Kratos is back on the deck. Every
+ * shock has been dealt by then. Returns the action to run on this same tick, or null when the cast goes on.
+ */
+export function leaveMagic(player: EntityState, guardHeld: boolean): GameAction | null {
+  if (player.magicPhase !== 'recovery' || player.magicTicks < CONFIG.player.magic.poseidonsRage.exitRecoveryTick) return null;
+  const action = player.magicBuffer ?? (guardHeld && player.grounded ? 'guard' : null);
+  if (!action) return null;
+  player.magicPhase = 'none';
+  player.magicTicks = 0;
+  // the protection of the cast ends with it: what comes next is as exposed as always
+  player.invulTicks = 0;
+  delete player.magicBuffer;
+  return action;
 }
 
 export function startMagic(player: EntityState): boolean {
@@ -47,6 +93,7 @@ export function startMagic(player: EntityState): boolean {
   player.magicTicks = 0;
   player.magicHitIds = [];
   player.magicNextHitTick = {};
+  delete player.magicBuffer;
   if (!player.grounded) {
     // Casting in the air consumes any remaining jump until the next landing.
     player.jumpsUsed = CONFIG.player.vertical.maxJumps;
@@ -78,7 +125,7 @@ export function startMagic(player: EntityState): boolean {
  *   sigue dentro de la elipse, otro cada `hitIntervalTicks` (BL-51): el que
  *   está en los pies de Kratos recibe los 14 del hechizo, el que está lejos
  *   recibe menos porque la onda llega tarde.
- * - Recovery (17 ticks): retirada de espadas y retorno al control normal.
+ * - Recovery (17 ticks): retirada de espadas y retorno al control normal; una pulsación la corta (`leaveMagic`).
  */
 export function stepMagic(
   player: EntityState,
@@ -190,6 +237,7 @@ export function stepMagic(
     if (player.magicTicks >= cfg.recoveryTicks) {
       player.magicPhase = 'none';
       player.magicTicks = 0;
+      delete player.magicBuffer;
     }
     return result;
   }

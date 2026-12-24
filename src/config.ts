@@ -313,6 +313,13 @@ magic: {
     /** Ticks between two shocks on the same enemy while it stays inside the wave. */
     hitIntervalTicks: 4,
     stunTicksPerHit: 24,
+    /**
+     * The early exit, like the one of the Toss and the Rip: from this tick of the recovery (Kratos is back on the deck,
+     * `vfx.magicWave.liftOutTicks`) a press cuts what is left of it. Without a press the cast keeps its 84 ticks.
+     */
+    exitRecoveryTick: 4,
+    /** Last ticks of the wave from which a press is remembered for that moment; earlier ones are the player mashing. */
+    exitKeepTicks: 16,
   },
 },
 } as const;
@@ -797,17 +804,14 @@ export const CONFIG = {
     },
     /** Poseidon's Rage: sky bolt on Kratos plus a flattened ground wave (BL-32). */
     magicWave: {
-      color: 0x38bdf8,
-      coreColor: 0xe0f2fe,
       groundDepth: -1,
       boltDepth: 15,
       /** The bolt starts above Kratos, not at the top edge of the screen. */
       boltStartAbovePx: 80,
-      glowRadiusPx: 42,
+      glowRadiusPx: 36,
       waveHeightPx: 8,
       /** The drawn ellipse grows taller with the wave; damage uses the same band. */
       waveHeightGrowthPerPx: 0.08,
-      waveTrails: 4,
       /** Visual-only lift: the simulation stays on the deck. */
       liftPx: 6,
       liftInTicks: 4,
@@ -816,9 +820,13 @@ export const CONFIG = {
       boltStopAtBodyFraction: 0.5,
       /** One shared bracing frame bridges into and out of the tense pose. */
       poseTransitionTicks: 2,
-      /** Camera kick when the bolt lands. */
-      impactShakeMs: 110,
-      impactShakeRatio: 0.004,
+      /**
+       * Camera kicks, on the scale of the grab (`player.grab.shake`): the landing weighs what letting go of the Toss
+       * does and each enemy the wave reaches what a punch does. There is no hitstop: freezing the world would lengthen
+       * a cast whose duration is fixed.
+       */
+      landingShake: { ms: 130, px: 4.5 },
+      reachShake: { ms: 60, px: 1.5 },
     },
   },
   audio: {

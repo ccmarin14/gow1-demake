@@ -60,3 +60,21 @@ export function magicBoltEndY(player: Readonly<EntityState>): number {
     PLAYER_SPRITE_HEIGHT * CONFIG.vfx.magicWave.boltStopAtBodyFraction
   );
 }
+
+/** Ticks since the last shock an enemy took from the wave, or null when the current is not in him (any more). */
+export function lastShockAge(player: Readonly<EntityState>, enemyId: string): number | null {
+  if (player.magicPhase !== 'active') return null;
+  const next = player.magicNextHitTick?.[enemyId];
+  if (next === undefined) return null;
+  const interval = CONFIG.player.magic.poseidonsRage.hitIntervalTicks;
+  // the tick of the shock is over by the time it is drawn
+  const age = player.magicTicks - 1 - (next - interval);
+  return age <= interval + 1 ? age : null;
+}
+
+/** Frame of an electrocuted soldier: he jerks between his two stunned poses, one per shock (they reset his `aiTicks`). */
+export function convulsionFrame(player: Readonly<EntityState>, enemy: Readonly<EntityState>): string | null {
+  if (enemy.aiState !== 'hitstun' || lastShockAge(player, enemy.id) === null) return null;
+  const interval = CONFIG.player.magic.poseidonsRage.hitIntervalTicks;
+  return `legionnaire-hitstun-0${Math.floor((player.magicTicks - 1) / interval) % 2}`;
+}

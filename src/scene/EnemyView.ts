@@ -3,6 +3,7 @@ import { CONFIG } from '../config';
 import type { EntityState } from '../sim/types';
 import { tumbleFrame, victimPose, victimTorn } from './grabPose';
 import { getLegionnaireFrameKey } from './legionnaireFrames';
+import { convulsionFrame } from './magicPose';
 
 /**
  * Presentación visual del legionario no-muerto:
@@ -38,7 +39,7 @@ export class EnemyView {
     // A display update can advance past the early recovery ticks in one step.
     // Always present the contact pose on the first update that sees this block.
     const firstBlockedFrame = blockedRecovery !== null && blockedRecovery !== this.shownBlockedRecovery;
-    let textureKey = getLegionnaireFrameKey(enemy, firstBlockedFrame);
+    let textureKey = (player && convulsionFrame(player, enemy)) ?? getLegionnaireFrameKey(enemy, firstBlockedFrame);
     this.shownBlockedRecovery = blockedRecovery;
     let drawX = enemy.x;
     let drawY = enemy.y;

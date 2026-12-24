@@ -213,7 +213,7 @@ export function profiledTrailQuads(
 }
 
 /** 1 px line between whole-pixel points (Bresenham). */
-function line(g: PixelSink, x0: number, y0: number, x1: number, y1: number): void {
+export function line(g: PixelSink, x0: number, y0: number, x1: number, y1: number): void {
   const dx = Math.abs(x1 - x0);
   const dy = -Math.abs(y1 - y0);
   const sx = x0 < x1 ? 1 : -1;

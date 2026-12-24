@@ -22,6 +22,9 @@ export interface PixelRect {
   h: number;
 }
 
+/** Widest run (px) written pixel by pixel. */
+const SHORT_RUN = 8;
+
 const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 
 /** Packs 0xRRGGBB as an opaque pixel in the machine's byte order. */
@@ -74,13 +77,28 @@ export class PixelBuffer implements PixelSink {
     const x1 = Math.min(this.width, Math.round(x) - this.originX + Math.round(w));
     const y1 = Math.min(this.height, Math.round(y) - this.originY + Math.round(h));
     if (x1 <= x0 || y1 <= y0) return this;
-    for (let row = y0; row < y1; row += 1) {
-      this.words.fill(this.color, row * this.width + x0, row * this.width + x1);
+    const { words, color, width } = this;
+    if (x1 - x0 <= SHORT_RUN) {
+      // most rects are a pixel or two of a line: a plain store costs less than `fill`, which also boxes the colour
+      for (let row = y0; row < y1; row += 1) {
+        const end = row * width + x1;
+        for (let i = row * width + x0; i < end; i += 1) words[i] = color;
+      }
+    } else {
+      for (let row = y0; row < y1; row += 1) words.fill(color, row * width + x0, row * width + x1);
     }
-    // most rects fall inside what is already drawn: a new bounds object only when they grow it
+    // grown in place: a line that leaves the drawn area would otherwise allocate new bounds on every pixel
     const d = this.dirty;
-    if (!d) this.dirty = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-    else if (x0 < d.x || y0 < d.y || x1 > d.x + d.w || y1 > d.y + d.h) this.dirty = union(d, x0, y0, x1, y1);
+    if (!d) {
+      this.dirty = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+      return this;
+    }
+    const right = Math.max(d.x + d.w, x1);
+    const bottom = Math.max(d.y + d.h, y1);
+    d.x = Math.min(d.x, x0);
+    d.y = Math.min(d.y, y0);
+    d.w = right - d.x;
+    d.h = bottom - d.y;
     return this;
   }
 
