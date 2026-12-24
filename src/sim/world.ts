@@ -1160,6 +1160,7 @@ export class World {
           player.grabPhase === 'none' &&
           !hasJuggledAhead
         ) {
+          if (!striking && direction !== 0) player.facing = direction;
           this.strike = null;
           striking = false;
           this.comboGrace = null;
@@ -1253,13 +1254,14 @@ export class World {
           this.strike = startStrike(player, 'harpoon');
           startedNow = true;
         } else if (!striking && heavyAttackPress && free) {
-          // Triangle from the ground, on the press (see `heavyHeldTicks`); a
-          // direction held as it starts turns Kratos that way first. It does
+          // Triangle from the ground, on the press (see `heavyHeldTicks`). It does
           // not chain (triangle triangle is a level-3 combo).
           if (direction !== 0) player.facing = direction;
           this.strike = startStrike(player, 'triangle');
           startedNow = true;
         } else if (!striking && lightAttackEdge && free) {
+          // A direction pressed with the button aims every blow that starts from nothing, on the ground and in the air.
+          if (direction !== 0) player.facing = direction;
           this.strike = startStrike(player, 'square1');
           startedNow = true;
         } else if (!striking && this.landingAttackBuffer && free) {
@@ -1279,6 +1281,7 @@ export class World {
             };
             bufferedNow = true;
           } else {
+            if (direction !== 0) player.facing = direction;
             this.strike = startStrike(player, heavyAttackPress ? 'airTriangle' : 'air1');
             startedNow = true;
           }
