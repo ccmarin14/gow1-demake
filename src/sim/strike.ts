@@ -896,9 +896,10 @@ const PLUME: StrikeDef = {
   hand: 'near',
   heldBlade: { from: 'previous', ticks: 9, sagPx: 5 },
   phases: [
-    { id: 'carry', ticks: 7, advancePx: 0, pose: 'plume-a', centerX: CX['plume-a'] },
-    { id: 'top', ticks: 4, advancePx: 0, pose: 'plume-b', centerX: CX['plume-b'] },
-    { id: 'over', ticks: 4, advancePx: 0, pose: 'plume-c', centerX: CX['plume-c'] },
+    // Triangle to the ground takes 32-36 ticks on the reference, 26-29 at the tempo of this game.
+    { id: 'carry', ticks: 9, advancePx: 0, pose: 'plume-a', centerX: CX['plume-a'] },
+    { id: 'top', ticks: 7, advancePx: 0, pose: 'plume-b', centerX: CX['plume-b'] },
+    { id: 'over', ticks: 6, advancePx: 0, pose: 'plume-c', centerX: CX['plume-c'] },
     { id: 'down', ticks: 4, advancePx: 3, pose: 'plume-d', centerX: CX['plume-d'] },
     {
       id: 'slam', ticks: 14, advancePx: 0, pose: 'plume-e', centerX: CX['plume-e'],

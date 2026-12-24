@@ -217,13 +217,13 @@ describe('Plume of Prometheus data', () => {
     assert.equal(STRIKES.square6.chain, undefined);
   });
 
-  it('runs carry 7, top 4, over 4, down 4, slam 14 and recall 10 (43): no long windup', () => {
+  it('runs carry 9, top 7, over 6, down 4, slam 14 and recall 10 (50): the tempo of the reference', () => {
     assert.deepEqual(
       PLUME.phases.map((p) => [p.id, p.ticks]),
-      [['carry', 7], ['top', 4], ['over', 4], ['down', 4], ['slam', 14], ['recall', 10]],
+      [['carry', 9], ['top', 7], ['over', 6], ['down', 4], ['slam', 14], ['recall', 10]],
     );
-    assert.equal(strikeLength(PLUME), 43);
-    assert.equal(SLAM, 19);
+    assert.equal(strikeLength(PLUME), 50);
+    assert.equal(SLAM, 26);
   });
 
   it('carries both blades from where square 2 left them up behind the head, without stalling at the link', () => {
@@ -235,7 +235,7 @@ describe('Plume of Prometheus data', () => {
         const step = dist(bladeAt(PLUME, hand, t, poseAnchors, entry).pos, bladeAt(PLUME, hand, t - 1, poseAnchors, entry).pos);
         assert.ok(step >= 1, `${hand} moves at the link (tick ${t}: ${step.toFixed(1)} px)`);
       }
-      const top = bladeAt(PLUME, hand, 9, poseAnchors, entry).pos;
+      const top = bladeAt(PLUME, hand, 13, poseAnchors, entry).pos;
       assert.ok(top[0] < 0 && top[1] < -55, `${hand} raised behind the head`);
     }
   });
@@ -247,7 +247,7 @@ describe('Plume of Prometheus data', () => {
     assert.ok(near[0] - far[0] >= 8, 'the far one lands behind it');
     for (const p of [near, far]) assert.ok(p[1] >= -4, 'on the ground');
     let top = 0;
-    for (let t = 11; t <= SLAM; t += 0.25) top = Math.min(top, thrownBladeAt(PLUME, t, poseAnchors).pos[1]);
+    for (let t = 16; t <= SLAM; t += 0.25) top = Math.min(top, thrownBladeAt(PLUME, t, poseAnchors).pos[1]);
     assert.ok(top < -65, `over the head (${(-top).toFixed(1)} px up)`);
   });
 
@@ -256,7 +256,7 @@ describe('Plume of Prometheus data', () => {
       let prev = bladeAt(PLUME, hand, 0, poseAnchors).pos;
       for (let t = 1; t < strikeLength(PLUME); t += 1) {
         const pos = bladeAt(PLUME, hand, t, poseAnchors).pos;
-        const limit = t >= 15 && t <= SLAM ? 40 : 30;
+        const limit = t >= 22 && t <= SLAM ? 40 : 30;
         assert.ok(dist(prev, pos) <= limit, `${hand}: jump of ${dist(prev, pos).toFixed(1)} px on tick ${t}`);
         prev = pos;
       }
@@ -271,8 +271,8 @@ describe('Plume of Prometheus data', () => {
   });
 
   it('points each arm at its blade from the raise through the slam (within 40 degrees)', () => {
-    for (let t = 7; t < 33; t += 1) {
-      if (t === 11 || t === 15) continue; // first tick of the over and down poses
+    for (let t = 9; t < 40; t += 1) {
+      if (t === 16 || t === 22) continue; // first tick of the over and down poses
       const pose = strikePoseAt(PLUME, t);
       const a = ANCHORS[`kratos-${pose}`];
       const adv = strikeAdvanceAt(PLUME, t);
@@ -339,13 +339,13 @@ describe('Plume of Prometheus data', () => {
 });
 
 describe('Plume of Prometheus in the world', () => {
-  it('starts on triangle in square 2\'s chain window and runs 43 ticks; I during it does nothing', () => {
+  it('starts on triangle in square 2\'s chain window and runs 50 ticks; I during it does nothing', () => {
     const world = plumeWorld();
     assert.equal(world.snapshot().strike?.id, 'plume');
     assert.equal(world.snapshot().strike?.entry?.id, 'square2');
-    for (let i = 0; i < 42; i += 1) world.step(i % 5 === 0 ? ['heavy-attack'] : []);
+    for (let i = 0; i < 49; i += 1) world.step(i % 5 === 0 ? ['heavy-attack'] : []);
     assert.equal(world.snapshot().strike?.id, 'plume');
-    assert.equal(world.snapshot().strike?.tick, 42);
+    assert.equal(world.snapshot().strike?.tick, 49);
     world.step([]);
     assert.equal(world.snapshot().strike, undefined);
     assert.equal(strikeChainTicks(PLUME), null);
