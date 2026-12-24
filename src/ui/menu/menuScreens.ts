@@ -15,7 +15,7 @@ import {
   type MenuContext,
   type MenuItem,
 } from './menuModel';
-import { MENU_TIMING, currentFocus, currentItems, type MenuState, type MenuTarget } from './menuNav';
+import { MENU_TIMING, currentFocus, optionFocus, currentItems, type MenuState, type MenuTarget } from './menuNav';
 
 export const MENU_WIDTH = 480;
 export const MENU_HEIGHT = 270;
@@ -436,8 +436,9 @@ function drawOptions(g: MenuCanvas, v: MenuView): void {
   panel(g, { x0: 50, y0: 18, x1: 430, y1: 236 }, 0.91);
   write(g, 240, 28, 'OPCIONES', { font: 'display', color: 'hot', align: 'center' });
   const { x, y, w, row: height } = OPTIONS_LIST;
-  const rows = optionRows(v.device === 'touch');
-  const focused = currentFocus(v.state);
+  const touch = v.device === 'touch';
+  const rows = optionRows(touch);
+  const focused = optionFocus(v.state, touch);
   rows.forEach((option, i) => {
     const rowY = y + i * height;
     const focus = i === focused;

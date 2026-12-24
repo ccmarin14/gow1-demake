@@ -330,3 +330,18 @@ describe('menu input', () => {
     assert.deepEqual([...menuKeysFrom(() => false, pad([], [0.5, 0.8]))], ['down']);
   });
 });
+
+describe('options when the player changes device', () => {
+  const onLastRow = (): MenuState => {
+    const { state } = new Driver({ ...openPause(), screen: 'options', optionsFrom: 'pause' }, FULL).press('up');
+    assert.equal(state.focus.options, 4, 'the button size, which only a touch screen has');
+    return state;
+  };
+
+  for (const key of ['left', 'right', 'up', 'down'] as const) {
+    it(`${key} on a gamepad, after touching the button size, moves on a row that exists`, () => {
+      const { state } = stepMenu(onLastRow(), { held: new Set([key]), touch: false }, FULL);
+      assert.ok(state.focus.options < 4);
+    });
+  }
+});

@@ -134,6 +134,11 @@ export function currentFocus(state: MenuState): number {
   return state.screen === 'pause' ? state.focus.tabs[state.tab] : state.focus.title;
 }
 
+/** Row of the options with the focus. Only touch has the last one: leaving the screen for a gamepad moves it up. */
+export function optionFocus(state: MenuState, touch: boolean): number {
+  return Math.min(state.focus.options, optionRows(touch).length - 1);
+}
+
 function listLength(state: MenuState, ctx: MenuContext, touch: boolean): number {
   if (state.screen === 'options') return optionRows(touch).length;
   if (state.screen === 'pause' && PAUSE_TABS[state.tab].id === 'moves') return moveGroups(ctx.hasMagic).length;
@@ -155,6 +160,7 @@ export function stepMenu(previous: MenuState, input: MenuInput, ctx: MenuContext
   };
   if (state.closed) return { state, events };
   const touch = input.touch ?? false;
+  if (state.screen === 'options') state.focus = { ...state.focus, options: optionFocus(state, touch) };
   const sound = (cue: MenuCue): void => {
     events.push({ type: 'sound', cue });
   };

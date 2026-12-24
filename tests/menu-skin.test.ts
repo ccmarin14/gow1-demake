@@ -324,3 +324,14 @@ describe('backdrop', () => {
     assert.deepEqual(menuBackdrop(view(reach(openTitle(BARE, { gate: false }), BARE), BARE)), { alpha: 0, hud: false });
   });
 });
+
+it('the options are drawn when the player leaves the touch screen on the row only touch has', () => {
+  const ctx: MenuContext = { hasSave: false, hasCheckpoint: false, optionsReady: true, hasMagic: true };
+  const pause = openPause();
+  const state: MenuState = { ...pause, screen: 'options', optionsFrom: 'pause', focus: { ...pause.focus, options: optionRows(true).length - 1 } };
+  const status = { redOrbs: 0, gorgonEyes: 0, phoenixFeathers: 0, checkpoint: null } as unknown as MenuView['status'];
+  const recorder = new Recorder();
+  drawMenu(recorder, { state, ctx, status, device: 'pad', ticks: 0, reducedMotion: true });
+  const shown = recorder.ops.map((op) => op.text);
+  assert.ok(shown.includes(optionRows(false).at(-1)!.description), 'the last row that is left has the focus');
+});
