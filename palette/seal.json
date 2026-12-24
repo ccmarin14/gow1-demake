@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "max_colors": 12,
+  "note": "Magic seal of the horde blocks (D-63): crimson lion. The veil (src/entities/sealArt.ts) uses the same reds.",
+  "colors": {
+    "o": "#2a0508",
+    "d": "#6e0f16",
+    "r": "#b3201d",
+    "f": "#ee5a2a",
+    "h": "#ffb27a",
+    "w": "#fff0d8",
+    "e": "#ffe14a"
+  },
+  "roles": {
+    "o": "outline",
+    "d": "crimson_dark",
+    "r": "crimson",
+    "f": "ember",
+    "h": "ember_light",
+    "w": "fang",
+    "e": "eye"
+  }
+}

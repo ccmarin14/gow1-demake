@@ -132,6 +132,13 @@ export const LEGIONNAIRE_FRAME_KEYS: readonly string[] = [
   'legionnaire-death-02',
 ];
 
+/** Face of the magic seal (grids `grids/seal/lion*.txt`): asleep, awake and at the moment of a blow. */
+export const SEAL_LION_KEYS = {
+  dormant: 'seal-lion-dormant',
+  awake: 'seal-lion',
+  struck: 'seal-lion-struck',
+} as const;
+
 export const ASSETS: Record<AssetDomain, readonly AssetEntry[]> = {
   characters: [
     characterSheet(STATIC_KEY, `assets/characters/${STATIC_KEY}.png`),
@@ -153,7 +160,7 @@ export const ASSETS: Record<AssetDomain, readonly AssetEntry[]> = {
     { key: 'hud-sword-faithful', path: 'assets/ui/hud-sword-faithful.png' },
     ...SHEET_KEYS.map((key) => ({ key, path: `assets/ui/${key}.png` })),
   ],
-  fx: [],
+  fx: Object.values(SEAL_LION_KEYS).map((key) => ({ key, path: `assets/fx/${key}.png` })),
   audio: [],
   data: [],
 };

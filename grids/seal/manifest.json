@@ -1,0 +1,31 @@
+{
+  "character": "seal",
+  "palette": "seal.json",
+  "frame_size": {
+    "w": 64,
+    "h": 56
+  },
+  "anchors": {
+    "ground": 55
+  },
+  "frames": [
+    {
+      "file": "lion.txt",
+      "state": "active",
+      "grounded": false,
+      "png": "../fx/seal-lion"
+    },
+    {
+      "file": "lion-dormant.txt",
+      "state": "dormant",
+      "grounded": false,
+      "png": "../fx/seal-lion-dormant"
+    },
+    {
+      "file": "lion-struck.txt",
+      "state": "struck",
+      "grounded": false,
+      "png": "../fx/seal-lion-struck"
+    }
+  ]
+}
