@@ -397,18 +397,18 @@ describe('Plume of Prometheus in the world', () => {
 describe('Spirit of Hercules (5 squares + triangle) data and execution', () => {
   const SPIRIT = STRIKES.spirit;
 
-  it('runs deliberate 65 ticks with aerial suspension, forward leap and massive impact', () => {
+  it('runs deliberate 69 ticks with a leap that is seen, forward leap and massive impact', () => {
     assert.deepEqual(
       SPIRIT.phases.map((p) => [p.id, p.ticks]),
-      [['carry', 8], ['top', 8], ['over', 7], ['down', 10], ['slam', 20], ['recall', 12]],
+      [['carry', 8], ['top', 8], ['over', 7], ['down', 14], ['slam', 20], ['recall', 12]],
     );
-    assert.equal(strikeLength(SPIRIT), 65);
+    assert.equal(strikeLength(SPIRIT), 69);
     assert.equal(SPIRIT.damage, 32);
     assert.equal(SPIRIT.hitstopTicks, 12);
     assert.equal(SPIRIT.hitstunTicks, 30);
     assert.equal(SPIRIT.heavy, true);
-    assert.equal(SPIRIT.phases[2].leapVy, -140);
-    assert.equal(SPIRIT.phases[3].gravity, 1.4);
+    assert.equal(SPIRIT.phases[2].leapVy, -240);
+    assert.equal(SPIRIT.phases[3].gravity, 2.2);
     assert.equal(SPIRIT.phases[1].effects, undefined, 'no circular fireball effects during top');
     assert.equal(SPIRIT.phases[2].effects, undefined, 'no circular fireball effects during over');
   });
@@ -454,15 +454,15 @@ describe('Spirit of Hercules (5 squares + triangle) data and execution', () => {
     const kratos = player(world.snapshot());
     const target = legionnaireAt(kratos.x + 60, kratos.y, 'spirit-target');
     const state = startStrike(kratos, 'spirit');
-    // Step through carry (8), top (8), over (7) and down (10) -> tick 33 slam
-    for (let i = 0; i <= 33; i += 1) {
+    // Step through carry (8), top (8), over (7) and down (14) -> tick 37 slam
+    for (let i = 0; i <= 37; i += 1) {
       stepStrike(state, kratos, [target], -1e6, 1e6);
     }
     assert.deepEqual(state.hits, ['spirit-target', 'spirit-target@impact']);
     assert.equal(target.hp, 100 - 2 * SPIRIT.damage);
   });
 
-  it('performs a small forward leap in over/down and lands firmly on slam', () => {
+  it('performs a forward leap in over/down and lands firmly on slam', () => {
     const world = playingWorld();
     world.step(['light-attack']);
     hold(world, 20, []);
@@ -496,8 +496,8 @@ describe('Spirit of Hercules (5 squares + triangle) data and execution', () => {
     const hanging = player(world.snapshot());
     assert.equal(hanging.grounded, false, 'still suspended in air during down slowdown');
     assert.ok(hanging.y < y0, 'suspended in mid-air');
-    // Step through the snap plunge into slam (tick 33): Kratos lands and is grounded
-    hold(world, 7, []);
+    // Step through the plunge into slam (tick 37): Kratos lands and is grounded
+    hold(world, 11, []);
     const landed = player(world.snapshot());
     assert.equal(landed.grounded, true, 'landed on slam');
     assert.equal(landed.y, y0, 'on the floor');

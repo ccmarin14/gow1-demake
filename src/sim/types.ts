@@ -115,6 +115,8 @@ export interface StrikeSnapshot {
   queuedDirection?: -1 | 1;
   /** The queued press was triangle: the chain's `heavy` strike starts. */
   queuedHeavy?: boolean;
+  /** Squares pressed since the combo began, also the ones that have not come out: they decide what triangle gives. */
+  squaresPressed?: number;
   /** The queued press was circle (grab): the chain's `grab` strike starts (Orion's Harpoon). */
   queuedGrab?: boolean;
   /** The strike this one chained from (absent when it started on its own). */

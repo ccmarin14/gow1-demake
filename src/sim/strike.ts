@@ -1003,7 +1003,7 @@ const SPIRIT_TRAIL = {
 /**
  * Spirit of Hercules (5 squares + triangle; finisher): triangle pressed in square 5's chain window.
  * The same overhead double slam as Plume of Prometheus, but with a deliberate fiery charge,
- * aerial suspension/slowdown at the peak of the leap, multiple ground detonation flashes,
+ * a leap of half his height, multiple ground detonation flashes,
  * wider ground fires, heavier hitstop and massive screen shake.
  */
 const SPIRIT: StrikeDef = {
@@ -1016,9 +1016,9 @@ const SPIRIT: StrikeDef = {
     // A deliberate charge up the spine: holding the blades overhead with full fire trail.
     { id: 'top', ticks: 8, advancePx: 0, pose: 'plume-b', centerX: CX['plume-b'] },
     // The forward leap: drives up toward the apex.
-    { id: 'over', ticks: 7, advancePx: 6, pose: 'plume-c', centerX: CX['plume-c'], leapVy: -140, gravity: 0.8 },
-    // Aerial slowdown between maximum height and ground, then snaps downward with violent force.
-    { id: 'down', ticks: 10, advancePx: 8, pose: 'plume-d', centerX: CX['plume-d'], gravity: 1.4, until: { event: 'grounded', minTicks: 6 } },
+    { id: 'over', ticks: 7, advancePx: 6, pose: 'plume-c', centerX: CX['plume-c'], leapVy: -240, gravity: 0.8 },
+    // Over the top of the leap and down with violent force: the ticks it takes to be on the deck again.
+    { id: 'down', ticks: 14, advancePx: 8, pose: 'plume-d', centerX: CX['plume-d'], gravity: 2.2, until: { event: 'grounded', minTicks: 6 } },
     {
       id: 'slam', ticks: 20, advancePx: 0, pose: 'plume-e', centerX: CX['plume-e'],
       effects: [
@@ -2054,6 +2054,7 @@ export function queueChain(state: StrikeState, direction: HeldDirection = 0, but
       : Boolean(def.chain?.into);
   if (ticks && state.tick >= ticks.buffersFrom && (ticks.closes === undefined || state.tick < ticks.closes) && accepts) {
     state.queued = true;
+    if (button === 'light' && SQUARES.includes(state.id)) state.squaresPressed = squaresPressed(state) + 1;
     // The last button pressed decides the next strike.
     if (button === 'grab') {
       state.queuedGrab = true;
@@ -2078,6 +2079,22 @@ export function strikeLanded(state: StrikeState, player: EntityState): boolean {
   return !def.phases.some((phase, i) => i > now && phase.leapVy !== undefined);
 }
 
+/** The squares of the ground combo in order: how many were pressed decides the blow that triangle closes them with. */
+const SQUARES: readonly StrikeId[] = ['square1', 'square2', 'square3', 'square4', 'square5', 'square6'];
+/** From this many squares on, triangle is the strongest blow. */
+const SQUARES_FOR_SPIRIT = 5;
+
+/** Squares pressed since the combo began: at least the ones thrown (0 outside the square combo). */
+function squaresPressed(state: StrikeState): number {
+  return state.squaresPressed ?? SQUARES.indexOf(state.id) + 1;
+}
+
+/** Whether triangle still waits for squares that were pressed before it and have not been thrown. */
+function owesSquares(state: StrikeState): boolean {
+  const thrown = SQUARES.indexOf(state.id) + 1;
+  return thrown > 0 && Math.min(squaresPressed(state), SQUARES_FOR_SPIRIT) > thrown;
+}
+
 /** Whether the strike can take `button` into its combo (a finisher takes none). */
 export function strikeTakes(state: StrikeState, button: 'light' | 'heavy'): boolean {
   const def = STRIKES[state.id];
@@ -2098,9 +2115,11 @@ export function chainStrike(state: StrikeState, player: EntityState, direction: 
   if (!def.chain || !ticks || !state.queued || state.tick < ticks.opens || (ticks.closes !== undefined && state.tick >= ticks.closes)) {
     return null;
   }
+  // Triangle pressed faster than the squares before it come out: they are thrown first, and it goes on waiting.
+  const waits = state.queuedHeavy === true && !state.queuedGrab && owesSquares(state);
   const target = state.queuedGrab && def.chain.grab
     ? def.chain.grab
-    : state.queuedHeavy && def.chain.heavy
+    : state.queuedHeavy && def.chain.heavy && !waits
       ? def.chain.heavy
       : def.chain.into;
   if (!target) return null;
@@ -2129,7 +2148,11 @@ export function chainStrike(state: StrikeState, player: EntityState, direction: 
     turned: facing !== state.facing,
     ...(state.entry ? { entry: state.entry } : {}),
   };
-  return { ...startStrike(player, target), facing, entry };
+  const next: StrikeState = { ...startStrike(player, target), facing, entry };
+  if (waits) Object.assign(next, { queued: true, queuedHeavy: true });
+  // (those that are still to come out)
+  if (SQUARES.includes(target) && squaresPressed(state) > squaresPressed(next)) next.squaresPressed = squaresPressed(state);
+  return next;
 }
 
 /**

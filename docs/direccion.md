@@ -27,7 +27,7 @@ Los botones son los del primer *God of War* de PS2 (D-65). La tabla sale de `src
 
 Ningún movimiento pide L1 más otro botón: levantar es △ mantenido, nunca L1 + △ (con la guardia arriba, △ no hace nada).
 
-Tras 2 a 4 □, △ lanza *Plume of Prometheus*; tras 5 □, *Spirit of Hercules* (§6). Rodar, saltar, cubrirse o lanzar magia corta al instante cualquier □ o △ básico, aun antes de pegar; los remates comprometen hasta su cierre (D-61). El repertorio completo, golpe por golpe, está en §6.
+Tras 2 a 4 □, △ da el golpe fuerte sencillo hacia el piso (*Plume of Prometheus*); tras 5 □, el más fuerte, con un salto (*Spirit of Hercules*, §6). Cuentan los □ pulsados, a cualquier ritmo: si △ llega antes de que salgan todos, Kratos los da y remata. Rodar, saltar, cubrirse o lanzar magia corta al instante cualquier □ o △ básico, aun antes de pegar; los remates comprometen hasta su cierre (D-61). El repertorio completo, golpe por golpe, está en §6.
 
 ### Pendiente del mapa
 
@@ -118,8 +118,8 @@ Criterio: se implementa lo que respaldan el manual oficial, el cartel del juego 
 | Lanzador | △ mantenido, soltado tras el corte | Sube al enemigo en vertical; Kratos se queda | Igual | Neoseeker ("lanzar, luego saltar"); el clip *Harpoon* del video lo muestra sin salto | Coincide. |
 | *Ascension* | △ mantenido | Lanza en el tick 24 y salta en el 33; vuelo de 63 | Igual | Manual ("△ mantener: lanzar al enemigo y seguirlo"), StrategyWiki; video: 54, 78 y vuelo de 72 | Botón, efecto y vuelo coinciden. La carga corta es del usuario (pasos 63 a 65): en la lista. |
 | *Plume of Prometheus* | □ □ △ | Azote al suelo 19 ticks después de △ | **26 ticks**, con el mismo recorrido de las hojas; 20 de daño y fuego | StrategyWiki, Supercheats (□□△, nivel 1); video: 32 a 36 ticks | **Cambió.** |
-| *Plume* tras 3 o 4 □ | □ ×3-4 △ | Sale igual que tras 2 | Igual (con el ritmo nuevo) | Ninguna; decisión del usuario (pasos 74 y 76) | En la lista. |
-| *Spirit of Hercules* | □ ×5 △ | 64 de daño en dos impactos | Igual | Supercheats lo da como △△△ de nivel 3; la entrada es del usuario (D-41) | En la lista. |
+| *Plume* tras 3 o 4 □ | □ ×3-4 △ | Sale igual que tras 2, pero a ritmo rápido se perdían □ | Igual, **a cualquier ritmo** | Decisión del usuario (D-41) | **Cambió.** |
+| *Spirit of Hercules* | □ ×5 △ | 64 de daño en dos impactos; con menos de unos 18 ticks entre toques salía *Plume*; salto de 10 px | **Sale siempre tras 5 □ pulsados**, con un **salto de 24 px** (media altura de Kratos); mismo daño | Decisión del usuario (D-41). Supercheats da el nombre a △△△, de nivel 3 | **Cambió.** |
 | □ aéreos | □ ×3 en el aire | Tres golpes de 10, impactos en 4, 10 y 22 | Igual | Cartel AIR □□□ y manual ("ataque horizontal"); video: 18, 30 y 54 | Botón y golpes coinciden; van al doble de rápido: en la lista. |
 | △ aéreo | △ en el aire | Lazo vertical y caída, impacto en el tick 14 | Igual | Cartel AIR △, manual ("ataque vertical"); video: 20 | Coincide. |
 | *Orion's Harpoon* | ○ con un enemigo en el aire | Desde el suelo o el aire; ○ otra vez lo repite | Igual | StrategyWiki, Supercheats (*Death Bounce*); el video lo muestra desde el suelo y repetido | Coincide. |

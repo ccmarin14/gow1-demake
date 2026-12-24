@@ -39,6 +39,7 @@ Cuadros commiteados sin tu aprobación (regla de `AGENTS.md`); ninguno sirve de 
 | Ascensión, △ aéreo y chispas | Que el combo aéreo y el golpe vertical se sientan firmes. | `docs/tmp/ataques/*.gif`, o el juego. |
 | Contraataque con R1 y ritmo de *Plume* | Que R1 a tiempo se sienta justo, que fallarlo cueste lo debido y que *Plume* pese sin volverse lenta. | `docs/tmp/set-inicial/*.gif`, o el juego. |
 | Caminar, correr más rápido y rodada más larga | Que el paso con el stick a medias se lea como caminar; que la carrera y la rodada se sientan bien y las piernas no vayan demasiado rápido. | `docs/tmp/set-inicial/movimientos/*.gif`, o el juego (caminar, con mando). |
+| Remates de □ y △ | Que 5 □ + △ salga siempre que lo pulses, y que el salto del golpe más fuerte se sienta con peso. | `docs/tmp/combos/remates.gif`, o el juego. |
 | Altar de Poseidón y segundo bloque | Que el altar se lea como el lugar que da el poder y combine con la cubierta. | El juego, después del segundo bloque. |
 | Bloques 3 y 4 de las hordas | Si los *furiosos* se distinguen por el fuego y la *Ira* se siente necesaria; si los arqueros en alto molestan lo justo; si los bloques 1 a 3 se sienten cortos (duran 15 a 20 s) y el 4 demasiado duro. El arquero usa un solo cuadro. | `docs/tmp/mapa/bloque-3.gif` y `bloque-4.gif`, o el juego. |
 
@@ -56,9 +57,7 @@ Cuadros commiteados sin tu aprobación (regla de `AGENTS.md`); ninguno sirve de 
 
 | Qué | Qué dice la referencia | Recomendación |
 | --- | --- | --- |
-| *Spirit of Hercules* (5 □ + △) | △△△, de nivel 3 | **Bloquear hasta que haya mejoras.** Es el único golpe claramente de un nivel superior. |
 | Legionarios *furiosos* (la hoja no los interrumpe) | Sin equivalente | **Mantener** solo en la horda que presenta la *Ira* (D-63); quitarla si se siente injusta. |
-| *Plume* tras 3 o 4 □ | Solo tras 2 | **Mantener:** perdona un □ de más y no da un golpe nuevo. |
 | △ mantenido: lanza en el tick 24 y salta en el 33 | 43 y 62 a nuestra escala | **Mantener:** quitaste esa espera en los pasos 63 a 65. |
 | △ tocado: impactos en 12 y 26 | Hacia 35 y 42 a nuestra escala, medido dentro de otro combo | **Mantener:** el ritmo lo fijaste en los pasos 68 a 71. |
 | □ aéreos: impactos en 4, 10 y 22 | 14, 24 y 43 a nuestra escala | **Mantener.** Probado al ritmo del video: el combo empezado medio segundo después de *Ascension* pasa de 3 impactos a 0. |
@@ -254,6 +253,7 @@ Lista viva; el estado lo pone el usuario después de jugar. `—` = sin revisar;
 - **2026-12-24 · movimientos del set inicial (D-65, D-32):** revisión de cada movimiento contra el primer juego de PS2. Corre a 176 px/s (antes 140), rueda 95 px (antes 82) y camina con el stick a medias; los cofres se abren manteniendo R2 dos segundos; la guardia gira con la dirección; durante la rodada se guardan otra rodada, ✕ y R1. Los cuatro bloques cuestan lo mismo a los jugadores simulados (60 partidas antes y después) y se sigue subiendo a todas las plataformas. Tabla en `direccion.md` §6.
 - **2026-12-24 · contactos por material y enrutado de sonido (base BL-48):** la simulación informa cada golpe con su material (`flesh`, `steel`, `stone`, `wood`: casco, *furiosos* en pie, cubierta de madera y sellos de piedra) mediante `ContactNotice`; `src/audio/blowSound.ts` asigna el par ataque-material (tope de 3 voces por cuadro) y `SoundManager`/`ShellScene` lo conectan sobre los sintetizadores actuales. 1.138 pruebas (`tests/materials.test.ts` y `tests/blow-sound.test.ts`), `tsc`, `build`, `art:check` y `browser-check.sh` (`errors 0 failed 0`) en verde.
 - **2026-12-24 · golpes grabados en el juego (BL-48, D-66):** aprobaste la ronda 4 («Todo super bien») y sus grabaciones reemplazan a los osciladores en los golpes, los ataques al aire y la cadena del *Harpoon*. `scripts/audio/build.mjs` arma los archivos desde los originales con la misma mezcla que oíste, muestra a muestra. Grabada la salida del juego, las 134 tomas quedan a 0,15 dB o menos del nivel aprobado, y tres golpes a la vez con la tormenta y el volumen al máximo no saturan. Sin tu oído todavía: los pares que la ronda 4 no traía (los lista D-66).
+- **2026-12-24 · remates de □ y △ a cualquier ritmo (D-41):** pulsando rápido se perdían □ y 5 □ + △ daba el golpe sencillo; ahora cuentan los □ pulsados. El golpe más fuerte salta 24 px (antes 10) y cae a tiempo con el impacto; el daño no cambia. Pruebas en `tests/square-finishers.test.ts`, de 7 pulsaciones por segundo a 2.
 
 - **2026-11-27 · multitoque:** el usuario revisará más adelante las pulsaciones simultáneas en celular; ejemplos y estado registrados en BL-17.
 

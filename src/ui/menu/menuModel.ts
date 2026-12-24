@@ -220,7 +220,7 @@ const MOVE_GROUPS: readonly MoveGroup[] = [
       },
       {
         name: 'Espíritu de Hércules',
-        description: 'Lento y muy fuerte. Deja fuego.',
+        description: 'El más fuerte: salta y deja fuego.',
         combo: [{ button: 'square', note: '×5' }, { button: 'triangle' }],
         strikes: ['spirit'],
       },
