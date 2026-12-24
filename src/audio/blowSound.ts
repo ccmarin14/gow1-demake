@@ -1,0 +1,48 @@
+import type { Blow, ContactNotice, Material } from '../sim/types';
+import type { StrikeId } from '../sim/strike';
+
+/** The voice of an attack: its weight and its shape. */
+export type SwingVoice = 'light' | 'sixth' | 'heavy' | 'launcher' | 'air' | 'airHeavy' | 'plume';
+export type BlowVoice = SwingVoice | 'harpoonBite' | 'harpoonSlam' | 'slam' | 'stab' | 'rip' | 'punch' | 'counter' | 'block';
+
+/** What sounds when a blow lands: attack and material. */
+export type BlowSound = `${BlowVoice}-${Material}`;
+/** What sounds when an attack starts. */
+export type SwingSound = `swing-${SwingVoice}` | 'harpoonChain';
+
+/** Most blows that sound on the same frame. */
+export const MAX_VOICES = 3;
+
+const STRIKE_VOICE: Readonly<Record<Exclude<StrikeId, 'harpoon'>, SwingVoice>> = {
+  square1: 'light', square2: 'light', square3: 'light', square4: 'light', square5: 'light', square6: 'sixth',
+  triangle: 'heavy', plume: 'plume', spirit: 'plume', launcher: 'launcher', ascension: 'launcher',
+  air1: 'air', air2: 'air', air3: 'air', airTriangle: 'airHeavy',
+};
+
+/** The sound of `blow` against `material`. */
+export function blowSound(blow: Blow, material: Material): BlowSound {
+  switch (blow) {
+    case 'counter': return 'counter-steel';
+    case 'guard': return 'block-steel';
+    case 'stab':
+    case 'rip': return `${blow}-flesh`;
+    case 'punch': return material === 'steel' ? 'punch-steel' : 'punch-flesh';
+    // against the place he is slammed; against another body, one more blow
+    case 'body': return material === 'stone' || material === 'wood' ? `slam-${material}` : blowSound('punch', material);
+    case 'arrow': return `light-${material}`;
+    case 'harpoon': return `harpoonBite-${material}`;
+    case 'harpoonSlam':
+    case 'slam': return `${blow}-${material}`;
+    default: return `${STRIKE_VOICE[blow]}-${material}`;
+  }
+}
+
+/** The sound of a strike as it starts. */
+export function swingSound(id: StrikeId): SwingSound {
+  return id === 'harpoon' ? 'harpoonChain' : `swing-${STRIKE_VOICE[id]}`;
+}
+
+/** What sounds when all of `contacts` land on the same frame: each pair once, and no more than `MAX_VOICES`. */
+export function soundsOf(contacts: readonly ContactNotice[]): BlowSound[] {
+  return [...new Set(contacts.map(({ blow, material }) => blowSound(blow, material)))].slice(0, MAX_VOICES);
+}

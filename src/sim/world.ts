@@ -3,7 +3,7 @@ import { checksumOf } from './checksum';
 import { stepHorizontal } from './movement';
 import type { HordeBlock, Platform } from './scenarios';
 import { cloneCheckpoints, cloneChests, cloneEntities, DEFAULT_SCENARIO, getScenario, archerAt, legionnaireAt } from './scenarios';
-import type { CheckpointState, ChestState, CombatStats, EntityState, GameAction, GroundFireState, GameFlowState, OrbState, SealStrikeNotice, ArrowState, SavedPlayerData, WaveState, ArenaState, SimulationSnapshot } from './types';
+import type { CheckpointState, ChestState, CombatStats, EntityState, GameAction, GroundFireState, GameFlowState, OrbState, SealStrikeNotice, ArrowState, ContactNotice, Material, SavedPlayerData, WaveState, ArenaState, SimulationSnapshot } from './types';
 import { PLAYER_ID, sortActions } from './types';
 import { stepVertical, type VerticalParams } from './vertical';
 import { burstOrbs, collectAllOrbs, stepOrbs, type OrbCounts } from './orbs';
@@ -13,7 +13,7 @@ import { capturePlayerData, respawnAtCheckpoint, stepCheckpoints } from './check
 import { type SpawnTraits, WaveManager } from './waves';
 import { createAltar, enterAltarPhase, stepAltar, touchesAltar, type AltarPlace, type AltarState } from './altar';
 import { ArenaManager, type ArenaSide } from './arena';
-import { blockBySeal, type SealState } from './seal';
+import { SEAL_MATERIAL, blockBySeal, type SealState } from './seal';
 import { isRolling, startRoll, stepRoll } from './roll';
 import { isCounterCommitted, isGuarding, startCounter, startGuard, stepGuard } from './guard';
 import { stepLegionnaire } from './legionnaire';
@@ -22,8 +22,8 @@ import { bufferMagicExit, canStartMagic, isCastingMagic, leaveMagic, ownsMagic, 
 import { bufferGrabExit, bufferGrabInput, isGrabbing, isLastStab, leaveGrab, releaseVictims, startGrab, stepGrab, tossSide } from './grab';
 import { tossCircle } from './tossSpin';
 import { damageEnemy } from './damage';
-import { STRIKES, branchStrike, carryIntoAscension, strikeHeightAt, chainStrike, holdForNextBlow, stepGroundFires, strikeChainTicks, strikeGravityAt, queueChain, startStrike, stepStrike, strikeCancellable, strikeEvadable, strikeLanded, strikeLength, strikePhaseAt, strikeTakes, type HeldDirection, type StrikeImpactNotice, type StrikeState } from './strike';
-import { buildLevel1Map, computeCameraScrollX, getSegmentAtX, type LevelMapData } from './map';
+import { STRIKES, branchStrike, carryIntoAscension, strikeHeightAt, chainStrike, materialAt, holdForNextBlow, stepGroundFires, strikeChainTicks, strikeGravityAt, queueChain, startStrike, stepStrike, strikeCancellable, strikeEvadable, strikeLanded, strikeLength, strikePhaseAt, strikeTakes, type HeldDirection, type StrikeId, type StrikeImpactNotice, type StrikeState } from './strike';
+import { buildLevel1Map, computeCameraScrollX, floorMaterialAt, getSegmentAtX, type LevelMapData } from './map';
 
 const TICK_DT = 1 / CONFIG.sim.tickRate;
 
@@ -110,6 +110,8 @@ export class World {
   private strikeHitNotice: StrikeHitNotice | null = null;
   /** What has landed on the seals of the fight since the view last asked. */
   private sealStrikes: SealStrikeNotice[] = [];
+  /** Every blow that has landed since the view last asked, and on what: what it sounds like. */
+  private contacts: ContactNotice[] = [];
   /** A jump pressed during a ground strike, remembered for a few ticks (it fires once the strike ends). */
   private jumpQueuedTicks = 0;
   /** A roll or magic pressed while the world is frozen or a finisher commits, remembered for a few ticks. */
@@ -284,6 +286,7 @@ export class World {
   private hitWithBody(other: EntityState, body: EntityState, blow: 'stab' | 'toss'): boolean {
     const { collateralDamage, hitstop, shake } = CONFIG.player.grab;
     body.attackHits.push(other.id);
+    this.contacts.push({ blow: 'body', material: materialAt(other, other.y - 14), x: other.x, y: other.y - 14 });
     const killed = damageEnemy(other, collateralDamage, CONFIG.enemy.legionnaire.knockdownTicks);
     this.registerImpacts(1);
     this.hitstopTicks = Math.max(this.hitstopTicks, hitstop[blow]);
@@ -467,6 +470,7 @@ export class World {
     this.strikeHitNotice = null;
     this.magicDenied = false;
     this.sealStrikes = [];
+    this.contacts = [];
     this.impactCount = 0;
     this.impactResetTicks = 0;
     this.orbs = [];
@@ -563,10 +567,12 @@ export class World {
   }
 
   /** Something of the fight lands on the seal of that side; `false` when it has none awake. */
-  private hitSeal(side: ArenaSide, kind: SealStrikeNotice['kind'], y: number): boolean {
+  private hitSeal(side: ArenaSide, blow: StrikeId | 'body' | 'arrow', y: number): boolean {
     const arena = this.arenaManager;
     if (!arena?.isActive() || !arena.strikeSeal(side, y)) return false;
-    this.sealStrikes.push({ side, kind, x: side === 'left' ? arena.getMinX() : arena.getMaxX(), y });
+    const x = side === 'left' ? arena.getMinX() : arena.getMaxX();
+    this.sealStrikes.push({ side, kind: blow === 'body' || blow === 'arrow' ? blow : 'blade', x, y });
+    this.contacts.push({ blow, material: SEAL_MATERIAL, x, y });
     return true;
   }
 
@@ -577,7 +583,7 @@ export class World {
       const key = `seal:${side}`;
       if (strike.hits.includes(key)) continue;
       const y = strikeHeightAt(strike, player, side === 'left' ? this.arenaManager.getMinX() : this.arenaManager.getMaxX());
-      if (y !== null && this.hitSeal(side, 'blade', y)) strike.hits.push(key);
+      if (y !== null && this.hitSeal(side, strike.id, y)) strike.hits.push(key);
     }
   }
 
@@ -650,6 +656,16 @@ export class World {
   /** Every blow a closed seal has taken, once each. */
   consumeSealStrikes(): SealStrikeNotice[] {
     return this.sealStrikes.splice(0);
+  }
+
+  /** Every blow that has landed, once each, in order. */
+  consumeContacts(): ContactNotice[] {
+    return this.contacts.splice(0);
+  }
+
+  /** What the floor under (x, y) is made of. */
+  floorMaterialAt(x: number, y: number): Material {
+    return floorMaterialAt(this.platforms, x, y);
   }
 
   peekAltar(): AltarState | null {
@@ -1618,6 +1634,9 @@ export class World {
             // Added after this tick's burn: a fire hits from the tick after it appears.
             newFires.push(...result.fires);
           }
+          const blow = this.strike.id;
+          this.contacts.push(...result.hits.map(({ x, y, material }) => ({ blow, material, x, y })));
+          if (result.ground) this.contacts.push({ blow, material: this.floorMaterialAt(result.ground.x, result.ground.y), ...result.ground });
           if (result.done) {
             this.comboGrace = STRIKES[this.strike.id].chain ? { state: { ...this.strike }, ticks: CONFIG.combat.feel.comboGraceTicks } : null;
             this.strike = null;
@@ -1842,6 +1861,7 @@ export class World {
                         shake: { px: slamShake.px, ticks: Math.round((slamShake.ms * 60) / 1000) },
                       };
                       this.strikeHitNotice = { bodies: [{ x: target.x, y: target.y - 10 }], power: 25, kind: 'heavy' };
+                      this.contacts.push({ blow: 'harpoonSlam', material: this.floorMaterialAt(target.x, target.y), x: target.x, y: target.y });
                     } else if (wasThrownFlight) {
                       this.strikeImpactNotice = {
                         x: target.x,
@@ -1864,7 +1884,7 @@ export class World {
       }
     }
 
-    stepArrows(this.arrows, player, this.targets, TICK_DT, this.mapData?.width, this.mapData?.groundY);
+    this.contacts.push(...stepArrows(this.arrows, player, this.targets, TICK_DT, this.mapData?.width, this.mapData?.groundY));
     if (this.arenaManager && this.arenaManager.isActive()) {
       const minX = this.arenaManager.getMinX();
       const maxX = this.arenaManager.getMaxX();

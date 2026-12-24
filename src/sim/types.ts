@@ -260,6 +260,21 @@ export interface EntityState {
   phoenixUpgrades: number;
 }
 
+/** What something is made of, for the sound of a blow on it. */
+export type Material = 'flesh' | 'steel' | 'stone' | 'wood';
+
+/** What lands: one of Kratos' strikes, his hands, his guard, or a body or an arrow in flight. */
+export type Blow =
+  | StrikeId | 'harpoonSlam' | 'punch' | 'stab' | 'rip' | 'slam' | 'counter' | 'guard' | 'body' | 'arrow';
+
+/** A blow that has landed at (x, y), and on what. */
+export interface ContactNotice {
+  blow: Blow;
+  material: Material;
+  x: number;
+  y: number;
+}
+
 /** Something of the fight has landed on the closed seal of that side, at (x, y): the view adds sparks, a shake and a sound. */
 export interface SealStrikeNotice {
   side: 'left' | 'right';

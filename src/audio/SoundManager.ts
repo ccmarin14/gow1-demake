@@ -1,5 +1,8 @@
 import { CONFIG } from '../config';
+import type { ContactNotice } from '../sim/types';
+import type { StrikeId } from '../sim/strike';
 import { STORM_LEVEL, startStorm } from './ambience';
+import { soundsOf, swingSound, type BlowSound, type BlowVoice, type SwingSound } from './blowSound';
 
 export interface SoundStats {
   playCounts: Record<string, number>;
@@ -7,9 +10,19 @@ export interface SoundStats {
   totalPlayed: number;
   muted: boolean;
   isReady: boolean;
+  /** How many times each blow on each material, and each attack cutting the air, has sounded. */
+  sounds: Partial<Record<BlowSound | SwingSound, number>>;
+  lastSound: BlowSound | SwingSound | null;
 }
 
 export type StrikeSoundProfile = 'light' | 'heavy' | 'air';
+
+/** The synthesised cues of a blow; one on stone rings like a clash, except a body. */
+type Synth = 'light' | 'heavy' | 'air' | 'slam' | 'clash' | 'parry' | 'stab' | 'rip';
+const SYNTH: Readonly<Record<BlowVoice, Synth>> = {
+  light: 'light', sixth: 'heavy', heavy: 'heavy', launcher: 'light', air: 'air', airHeavy: 'heavy', plume: 'heavy',
+  harpoonBite: 'air', harpoonSlam: 'heavy', slam: 'slam', stab: 'stab', rip: 'rip', punch: 'light', counter: 'parry', block: 'clash',
+};
 
 export class SoundManager {
   private ctx: AudioContext | null = null;
@@ -44,6 +57,8 @@ export class SoundManager {
   };
   private lastPlayed: string | null = null;
   private totalPlayed = 0;
+  private readonly sounds: SoundStats['sounds'] = {};
+  private lastSound: SoundStats['lastSound'] = null;
 
   constructor() {
     this.initAudioContext();
@@ -132,7 +147,42 @@ export class SoundManager {
       totalPlayed: this.totalPlayed,
       muted: this.muted,
       isReady: this.isReady && Boolean(this.ctx && this.ctx.state !== 'closed'),
+      sounds: { ...this.sounds },
+      lastSound: this.lastSound,
     };
+  }
+
+  private tell(sound: BlowSound | SwingSound): void {
+    this.sounds[sound] = (this.sounds[sound] ?? 0) + 1;
+    this.lastSound = sound;
+  }
+
+  /** A strike starts: the blades cut the air, or the chain of the Harpoon runs out. */
+  playSwing(id: StrikeId, profile: StrikeSoundProfile = 'light'): void {
+    this.tell(swingSound(id));
+    this.playStrikeWhoosh(profile);
+  }
+
+  /** The blows that land on this frame, each by its attack and by what it meets. */
+  playBlows(contacts: readonly ContactNotice[]): void {
+    const cues = new Set<Synth>();
+    for (const sound of soundsOf(contacts)) {
+      this.tell(sound);
+      const [voice, material] = sound.split('-') as [BlowVoice, string];
+      cues.add(material === 'stone' && voice !== 'slam' && voice !== 'harpoonSlam' ? 'clash' : SYNTH[voice]);
+    }
+    for (const cue of cues) this.playSynth(cue);
+  }
+
+  private playSynth(cue: Synth): void {
+    switch (cue) {
+      case 'slam': this.playSlamImpact(); return;
+      case 'clash': this.playGuardClash(); return;
+      case 'parry': this.playParry(); return;
+      case 'stab': this.playStab(); return;
+      case 'rip': this.playBoneBreak(); return;
+      default: this.playStrikeHit(cue);
+    }
   }
 
   // ========================================================

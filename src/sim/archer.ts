@@ -1,6 +1,7 @@
 import { CONFIG } from '../config';
 import type { Platform } from './scenarios';
-import type { ArrowState, EntityState } from './types';
+import { materialAt } from './strike';
+import type { ArrowState, ContactNotice, EntityState } from './types';
 
 /**
  * Simulación determinista de la IA del Arquero No-Muerto (Undead Archer).
@@ -227,7 +228,8 @@ export function stepArrows(
   width: number = CONFIG.internal.width,
   /** The deck, where an arrow shot downwards ends. */
   floorY = Infinity,
-): void {
+): ContactNotice[] {
+  const contacts: ContactNotice[] = [];
   for (let i = 0; i < arrows.length; i += 1) {
     const arrow = arrows[i];
     if (!arrow.active) continue;
@@ -274,6 +276,7 @@ export function stepArrows(
         // A frontal arrow is stopped by sustained guard without damage.
         if (player.guardPhase === 'active' && frontal) {
           player.vx = player.facing * -20;
+          contacts.push({ blow: 'guard', material: 'steel', x: arrow.x, y: arrow.y });
           arrow.active = false;
 
           if (player.hp === 0) {
@@ -314,6 +317,7 @@ export function stepArrows(
 
         if (hitX && hitY) {
           const reflectedDamage = 20;
+          contacts.push({ blow: 'arrow', material: materialAt(target, arrow.y), x: arrow.x, y: arrow.y });
           target.hp = Math.max(0, target.hp - reflectedDamage);
           target.vx = Math.sign(arrow.vx) * 80;
           target.hitstunTicks = CONFIG.enemy.archer.parryStunTicks;
@@ -334,4 +338,5 @@ export function stepArrows(
       }
     }
   }
+  return contacts;
 }

@@ -513,6 +513,13 @@ export const CONFIG = {
       minX: 14,
       maxX: INTERNAL_WIDTH - 14,
     },
+    /** What each kind is made of and, in pixels over his feet, where the bronze of his helmet starts in the drawing. */
+    materials: {
+      legionnaire: { body: 'flesh', helmetFromPx: 40 },
+      archer: { body: 'flesh', helmetFromPx: 40 },
+      dummy: { body: 'flesh', helmetFromPx: Infinity },
+      hydra: { body: 'flesh', helmetFromPx: Infinity },
+    },
     arena: {
       minX: 70,
       maxX: 410,
@@ -785,12 +792,13 @@ export const CONFIG = {
         givingTicks: 150,
         skipFromTick: 24,
       },
+      // The ship is all wood
       platforms: [
-        { x1: 0, x2: 1440, yTop: 262 },
-        { x1: 200, x2: 290, yTop: 226 },
-        { x1: 1040, x2: 1180, yTop: 224 },
-        { x1: 1100, x2: 1240, yTop: 186 },
-        { x1: 1310, x2: 1440, yTop: 218 },
+        { x1: 0, x2: 1440, yTop: 262, material: 'wood' as const },
+        { x1: 200, x2: 290, yTop: 226, material: 'wood' as const },
+        { x1: 1040, x2: 1180, yTop: 224, material: 'wood' as const },
+        { x1: 1100, x2: 1240, yTop: 186, material: 'wood' as const },
+        { x1: 1310, x2: 1440, yTop: 218, material: 'wood' as const },
       ],
     },
   },

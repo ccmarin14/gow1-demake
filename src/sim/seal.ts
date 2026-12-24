@@ -2,6 +2,8 @@
  * The magic seal that closes a horde block (D-63): a veil with a lion's face that lets nobody through while the
  * fight lasts. Every function returns the next state and leaves the one it is given untouched.
  */
+import type { Material } from './types';
+
 export type SealPhase = 'open' | 'dormant' | 'appearing' | 'active' | 'struck' | 'breaking';
 
 export interface SealState {
@@ -20,6 +22,9 @@ export interface SealState {
 
 /** How long each passing phase lasts. */
 export const SEAL_TICKS = { appearing: 24, struck: 14, breaking: 36 } as const;
+
+/** The lion is carved stone. */
+export const SEAL_MATERIAL: Material = 'stone';
 
 /** Thickness (px) of the veil, from the limit outwards. */
 export const SEAL_WIDTH = 48;

@@ -1,4 +1,6 @@
 import { CONFIG } from '../config';
+import type { Platform } from './scenarios';
+import type { Material } from './types';
 
 export interface LevelSegment {
   id: number;
@@ -62,6 +64,21 @@ export function buildLevel1Map(): LevelMapData {
       maxStepPx: cfg.camera.maxStepPx,
     },
   };
+}
+
+/** What a floor is made of: wood, as in the ship, unless it says otherwise. */
+export interface Floor extends Platform {
+  readonly material?: Material;
+}
+
+/** What the floor under `x` at height `y` is made of: the nearest one, when there are several. */
+export function floorMaterialAt(floors: readonly Floor[], x: number, y: number): Material {
+  let nearest: Floor | undefined;
+  for (const floor of floors) {
+    if (x < floor.x1 || x > floor.x2) continue;
+    if (!nearest || Math.abs(floor.yTop - y) < Math.abs(nearest.yTop - y)) nearest = floor;
+  }
+  return nearest?.material ?? 'wood';
 }
 
 export function getSegmentAtX(map: LevelMapData, x: number): LevelSegment {

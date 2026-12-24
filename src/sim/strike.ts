@@ -1,6 +1,6 @@
 import { CONFIG } from '../config';
 import { damageEnemy, takesItStanding } from './damage';
-import type { EntityState, GroundFireState, StrikeSnapshot } from './types';
+import type { EntityState, GroundFireState, Material, StrikeSnapshot } from './types';
 
 /**
  * Kratos' strikes as data (D-37). Each strike is a table of phases (body
@@ -2004,6 +2004,18 @@ function contactPoint(a: Vec2, b: Vec2, target: EntityState): Vec2 {
   ];
 }
 
+/**
+ * What a blow at height `y` meets on `target`: the iron of a furious soldier on his feet, his helmet, or his body. Ask
+ * before the blow changes him.
+ */
+export function materialAt(target: Readonly<EntityState>, y: number): Material {
+  if (target.kind === 'player') return 'flesh';
+  const { body, helmetFromPx } = CONFIG.combat.materials[target.kind];
+  if (target.aiState === 'knockdown' || target.aiState === 'get_up') return body;
+  if (target.furious && target.grounded && target.aiState !== 'grabbed') return 'steel';
+  return target.y - y >= helmetFromPx ? 'steel' : body;
+}
+
 export function startStrike(player: EntityState, id: StrikeId): StrikeState {
   player.vx = 0;
   return { id, tick: 0, originX: player.x, facing: player.facing, hits: [], queued: false };
@@ -2159,7 +2171,9 @@ function airHoldVy(above: number): number {
 export interface StrikeStepResult {
   done: boolean;
   /** Targets hit on this tick, with the blade's world position; `last` when the strike has no later cut for them. */
-  hits: { target: EntityState; x: number; y: number; last: boolean }[];
+  hits: { target: EntityState; x: number; y: number; last: boolean; material: Material }[];
+  /** Where the strike has hit the ground on this tick, if it does. */
+  ground?: { x: number; y: number };
   /** The ground impact happened on this tick, at this world point. */
   impact?: StrikeImpactNotice;
   /** Fires the strike left burning on the ground on this tick (the world keeps them). */
@@ -2336,9 +2350,10 @@ export function stepStrike(
       continue;
     }
     const contact = contactPoint(touching.a, touching.b, target);
+    const material = materialAt(target, contact[1]);
     state.hits.push(key(touching.window));
     if (takesItStanding(target, def.damage)) {
-      result.hits.push({ target, x: contact[0], y: contact[1], last: false });
+      result.hits.push({ target, x: contact[0], y: contact[1], last: false, material });
       continue;
     }
     const killed = damageEnemy(target, def.damage, def.hitstunTicks);
@@ -2363,7 +2378,7 @@ export function stepStrike(
         target.aiTicks = 0;
       }
     }
-    result.hits.push({ target, x: contact[0], y: contact[1], last: !def.impact && touching.window === lastHitWindow(def) });
+    result.hits.push({ target, x: contact[0], y: contact[1], last: !def.impact && touching.window === lastHitWindow(def), material });
   }
   // One-shot effects of a phase starting on this tick (flash, dust, shake).
   const { phase, start } = strikePhaseAt(def, state.tick);
@@ -2403,6 +2418,7 @@ export function stepStrike(
   if (def.impact && impactNow.phase.id === def.impact.phase && impactNow.start === state.tick) {
     const a = state.originX + state.facing * def.impact.from;
     const b = state.originX + state.facing * def.impact.to;
+    result.ground = { x: (a + b) / 2, y: player.y };
     for (const target of targets) {
       const key = `${target.id}@impact`;
       if (target.isDead || target.aiState === 'death' || target.aiState === 'hydra_defeat' || state.hits.includes(key)) {
@@ -2412,8 +2428,9 @@ export function stepStrike(
         continue;
       }
       state.hits.push(key);
+      const material = materialAt(target, player.y - 4);
       if (takesItStanding(target, def.damage)) {
-        result.hits.push({ target, x: target.x, y: player.y - 4, last: false });
+        result.hits.push({ target, x: target.x, y: player.y - 4, last: false, material });
         continue;
       }
       const killed = damageEnemy(target, def.damage, def.hitstunTicks);
@@ -2421,7 +2438,7 @@ export function stepStrike(
         target.aiState = 'hitstun';
         target.aiTicks = 0;
       }
-      result.hits.push({ target, x: target.x, y: player.y - 4, last: true });
+      result.hits.push({ target, x: target.x, y: player.y - 4, last: true, material });
     }
   }
   return result;

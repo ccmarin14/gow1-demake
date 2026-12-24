@@ -399,7 +399,7 @@ export class ShellScene extends Phaser.Scene {
         : (def.heavy || def.damage >= CONFIG.combat.feel.heavyDamage)
           ? 'heavy'
           : 'light';
-      this.soundManager?.playStrikeWhoosh(profile);
+      this.soundManager?.playSwing(activeStrike.id, profile);
     }
     this.prevStrike = activeStrike;
 
@@ -423,8 +423,10 @@ export class ShellScene extends Phaser.Scene {
       const heavy = strikeHit.kind === 'heavy';
       for (const { x, y } of strikeHit.bodies) this.vfxLayer?.emitCombatSparks(x, y, heavy ? 16 : 8, true);
       this.shakeCamera(heavy ? 140 : 70, heavy ? 0.006 : 0.0025);
-      this.soundManager?.playStrikeHit(strikeHit.kind);
     }
+    // What each blow sounds like depends on the attack and on what it met
+    const contacts = this.simulation.world.consumeContacts();
+    if (contacts.length > 0) this.soundManager?.playBlows(contacts);
 
     if (this.soundManager) {
       if (player && caster) {
@@ -441,12 +443,9 @@ export class ShellScene extends Phaser.Scene {
         this.prevMagicPhase = caster.magicPhase;
 
         // Parry sound
-        for (let i = 0; i < parryContact; i += 1) {
-          this.soundManager.playParry();
-        }
-        for (let i = 0; i < guardClashes; i += 1) {
-          this.soundManager.playGuardClash();
-        }
+        const { x, y } = player;
+        if (parryContact > 0) this.soundManager.playBlows([{ blow: 'counter', material: 'steel', x, y }]);
+        if (guardClashes > 0) this.soundManager.playBlows([{ blow: 'guard', material: 'steel', x, y }]);
 
         // Sonidos de agarre: Whiff (E1) y Enganche (E2)
         if (player.grabPhase !== this.prevGrabPhase) {
@@ -532,8 +531,9 @@ export class ShellScene extends Phaser.Scene {
         } else if (crosses(['pummel'], 4)) {
           // Puñetazo con la víctima sujeta en alto (Grab 1 - TAP ○ REPEATEDLY)
           shake('punch');
-          { const [ix, iy] = impactAt('punch', 18, -20); this.vfxLayer.emitBloodSpurt(ix, iy, player.facing, 8); }
-          this.soundManager?.playStrikeHit('light');
+          const [ix, iy] = impactAt('punch', 18, -20);
+          this.vfxLayer.emitBloodSpurt(ix, iy, player.facing, 8);
+          this.soundManager?.playBlows([{ blow: 'punch', material: 'flesh', x: ix, y: iy }]);
         } else if (crosses(['stab'], grab.chain.stabImpactTick)) {
           // Puñalada con la Espada del Caos sobre la víctima caída (Grab 1); la última, la que mata, pesa más
           shake(lastStab ? 'lastStab' : 'stab');
@@ -546,8 +546,9 @@ export class ShellScene extends Phaser.Scene {
             this.vfxLayer.emitBloodBurst(ix, iy - 2, 16);
             this.vfxLayer.emitParryFlash(ix, iy - 4);
           }
-          this.soundManager?.playStab();
-          if (lastStab) this.soundManager?.playStrikeHit('heavy');
+          const stab = { blow: 'stab', material: 'flesh', x: ix, y: iy } as const;
+          // the last one lands with the weight of a triangle
+          this.soundManager?.playBlows(lastStab ? [stab, { ...stab, blow: 'triangle' }] : [stab]);
         } else if (crosses(['break'], ripTension)) {
           // The Rip's stretch: a low rumble that grows into the tear
           this.shakeCamera((grab.ripStretchTicks * 1000) / 60, 1 / CONFIG.internal.width, true);
@@ -564,13 +565,13 @@ export class ShellScene extends Phaser.Scene {
           this.vfxLayer.emitBloodSpurt(mx, my, player.facing, 28);
           this.vfxLayer.emitBloodSpurt(mx, my, player.facing === 1 ? -1 : 1, 28);
           this.vfxLayer.emitDust(player.x + player.facing * 8, player.y);
-          this.soundManager?.playBoneBreak();
-          this.soundManager?.playStrikeHit('heavy');
+          this.soundManager?.playBlows([{ blow: 'rip', material: 'flesh', x: mx, y: my }]);
         } else if (crosses(['throw'], grab.toss.stabTick) && player.grabTicks < grab.toss.releaseTick) {
           // Espada hundida en el soldado sujeto de lado (Toss)
           shake('toss');
-          { const [ix, iy] = impactAt('toss-stab', 14, -14); this.vfxLayer.emitBloodSpurt(ix, iy, player.facing, 18); }
-          this.soundManager?.playStab();
+          const [ix, iy] = impactAt('toss-stab', 14, -14);
+          this.vfxLayer.emitBloodSpurt(ix, iy, player.facing, 18);
+          this.soundManager?.playBlows([{ blow: 'stab', material: 'flesh', x: ix, y: iy }]);
         } else if (player.grabTicks < grab.toss.releaseTick && [grab.toss.liftFrom, ...grab.toss.turnTicks].some((tick) => crosses(['throw'], tick))) {
           // the air cut by the soldier at the start of the heave and of every half turn, and Kratos' feet as he pivots
           this.soundManager?.playGrabWhoosh();
@@ -594,8 +595,8 @@ export class ShellScene extends Phaser.Scene {
           this.vfxLayer.emitDust(sx, player.y);
           this.vfxLayer.emitDust(sx + player.facing * 14, player.y);
           this.vfxLayer.emitCombatSparks(sx, player.y - 2, 12, true);
-          this.soundManager?.playSlamImpact();
-          this.soundManager?.playStrikeHit('heavy');
+          const material = this.simulation.world.floorMaterialAt(sx, player.y);
+          this.soundManager?.playBlows([{ blow: 'slam', material, x: sx, y: player.y }]);
         }
         // The Rip's stretch also drips blood from the waist every 3 ticks (the original bleeds before the tear)
         if (player.grabPhase === 'break' && player.grabTicks >= ripTension && player.grabTicks < grab.ripTick) {
@@ -1004,12 +1005,7 @@ export class ShellScene extends Phaser.Scene {
     for (const { kind, x, y } of world.consumeSealStrikes()) {
       const body = kind === 'body';
       this.vfxLayer?.emitCombatSparks(x, y, body ? 16 : 8, true);
-      if (body) {
-        this.shakeCamera(140, 0.006);
-        this.soundManager?.playSlamImpact();
-      } else {
-        this.soundManager?.playGuardClash();
-      }
+      if (body) this.shakeCamera(140, 0.006);
     }
   }
 
