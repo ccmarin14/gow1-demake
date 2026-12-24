@@ -424,6 +424,8 @@ export class World {
    * of the fight comes with him. The blocks before it stay open.
    */
   private restartBlock(index: number, player: EntityState, { x, y }: CheckpointState): void {
+    // the red orbs are his for good, also the ones on their way (D-63); the others would only refill what starts full
+    collectAllOrbs(this.orbs.filter((orb) => orb.type === 'red'), player, this.orbsCollected);
     const [fresh] = cloneEntities(getScenario(this.activeScenario).entities.filter(({ id }) => id === PLAYER_ID));
     const kratos = { ...fresh, ...capturePlayerData(player), x, y };
     this.clearFight();

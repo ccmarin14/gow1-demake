@@ -911,7 +911,6 @@ export const CONFIG = {
       color: 0xfef08a,
       depth: 36,
     },
-    /** Poseidon's Rage: sky bolt on Kratos plus a flattened ground wave (BL-32). */
     /** The altar of Poseidon: over the deck, behind the seals and the fighters. */
     altar: {
       depth: -0.95,
@@ -919,6 +918,7 @@ export const CONFIG = {
         return 0.85 * flashScale;
       },
     },
+    /** Poseidon's Rage: sky bolt on Kratos plus a flattened ground wave (BL-32). */
     magicWave: {
       groundDepth: -1,
       boltDepth: 15,

@@ -232,13 +232,15 @@ describe('restarting a block', () => {
     return game;
   }
   const ways = {
-    'after dying, with the button held': (world: World, kratos: EntityState) => {
+    'after dying, with the button held': (world: World, kratos: EntityState, last: () => void = () => {}) => {
       Object.assign(kratos, { hp: 0, isDead: true });
       steps(world, 30);
       assert.equal(world.getFlowState(), 'gameover');
+      last();
       steps(world, 10, ['restart']);
     },
-    'from the pause': (world: World) => {
+    'from the pause': (world: World, _kratos: EntityState, last: () => void = () => {}) => {
+      last();
       world.step(['pause']);
       world.respawnAtCheckpoint();
       world.setFlowState('playing');
@@ -267,6 +269,23 @@ describe('restarting a block', () => {
       assert.deepEqual(living(world).map((enemy) => enemy.x), [804, 844]);
       clearBlock(world);
       until(world, () => kratos().x >= 1000, ['move-right']);
+    });
+
+    it(`${way}: the red orbs still on their way are his, and the green and blue ones change nothing`, () => {
+      const { world, kratos } = deepInBlockTwo();
+      kratos().magicUnlocked = true;
+      const { redOrbs } = kratos();
+      let worth = 0;
+      goBack(world, kratos(), () => {
+        // the last tick of the fight: they have not left the body yet
+        Object.assign(kratos(), { hp: 0, mp: 10 });
+        world.spawnOrbs(740, 200, 5, 2, 3);
+        worth = world.peekOrbs().filter(({ type, absorbed }) => type === 'red' && !absorbed).reduce((sum, { value }) => sum + value, 0);
+      });
+      assert.ok(worth >= 5);
+      const got = kratos();
+      assert.deepEqual([got.redOrbs, got.hp, got.mp], [redOrbs + worth, 100, 100]);
+      assert.equal(world.peekOrbs().length, 0);
     });
 
     it(`${way}: nothing of the fight follows him`, () => {

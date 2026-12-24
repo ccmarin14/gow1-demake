@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { CONFIG } from '../config';
+import { endPrompts } from '../input/endScreen';
 import type { CombatStats, EntityState, GameFlowState } from '../sim/types';
+import type { MenuDevice } from './menu/menuScreens';
 
 /** The victory and defeat screens; the title and the pause are the menus of `src/ui/menu/` (D-64). */
 export class GameFlowOverlay {
@@ -93,7 +95,7 @@ export class GameFlowOverlay {
     this.victoryContainer.add(this.victoryStatsText);
 
     this.victoryPromptText = scene.add
-      .text(victX, victY + 70, '[R] VOLVER A JUGAR  ·  [ESC] MENÚ PRINCIPAL', {
+      .text(victX, victY + 70, '', {
         color: colors.gold,
         fontFamily: CONFIG.ui.fontFamily,
         fontSize: '9px',
@@ -134,7 +136,7 @@ export class GameFlowOverlay {
     this.gameOverContainer.add(this.gameOverTitleText);
 
     this.gameOverPromptText = scene.add
-      .text(width / 2, height / 2 + 16, '[R] REAPARECER EN CHECKPOINT', {
+      .text(width / 2, height / 2 + 16, '', {
         color: '#fef08a',
         fontFamily: CONFIG.ui.fontFamily,
         fontSize: '9px',
@@ -151,6 +153,7 @@ export class GameFlowOverlay {
     stats?: CombatStats,
     hasCheckpoint: boolean = false,
     dt: number = 0.016,
+    device: MenuDevice = 'keyboard',
   ): void {
     this.currentFlowState = flowState;
     this.pulseTimer += dt * 4;
@@ -174,10 +177,10 @@ export class GameFlowOverlay {
         `COFRES DESCUBIERTOS: ${s.chestsOpened} / ${s.totalChests}\n\n` +
         `RANGO DE COMBATE: ★ ${s.rank} ★`,
       );
-      this.victoryPromptText.setAlpha(pulseAlpha);
+      this.victoryPromptText.setText(endPrompts(device, hasCheckpoint).victory).setAlpha(pulseAlpha);
     } else if (flowState === 'gameover') {
       this.gameOverPromptText
-        .setText(hasCheckpoint ? '[R] REAPARECER EN CHECKPOINT' : '[R] REINTENTAR')
+        .setText(endPrompts(device, hasCheckpoint).respawn)
         .setAlpha(pulseAlpha);
     }
   }

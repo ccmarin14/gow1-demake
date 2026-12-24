@@ -9,6 +9,7 @@ import {
   attachScaleReferenceOverlay,
   updateScaleReference,
 } from '../dev/scaleOverlay';
+import { EndScreen, endPrompts } from '../input/endScreen';
 import { InputManager } from '../input/InputManager';
 import { HudLayer } from '../ui/HudLayer';
 import { GameFlowOverlay } from '../ui/GameFlowOverlay';
@@ -41,6 +42,7 @@ import { PLAYER_ID } from '../sim/types';
 
 export class ShellScene extends Phaser.Scene {
   private inputManager!: InputManager;
+  private readonly endScreen = new EndScreen();
   private bg: Phaser.GameObjects.TileSprite | null = null;
   private debugText: Phaser.GameObjects.Text | null = null;
   private lastDebugText = '';
@@ -281,6 +283,8 @@ export class ShellScene extends Phaser.Scene {
       this.redrawPlatforms();
     }
     this.updateMenus(delta);
+    const ended = !this.menuFlow.open && ['gameover', 'victory'].includes(this.simulation.world.getFlowState());
+    if (this.endScreen.restarts(ended, this.inputManager.consumeTouch())) this.restartScene();
     const actions = this.menuFlow.open ? [] : this.menuFlow.filterActions(this.inputManager.poll());
     this.simulation.advance(delta, actions);
     this.menuFlow.sync(); // the pause opens on the frame it is pressed
@@ -319,11 +323,7 @@ export class ShellScene extends Phaser.Scene {
       this.defeatText.setVisible(isDead);
       if (isDead) {
         const hasChk = Boolean(this.simulation.world.getActiveCheckpoint());
-        this.defeatText.setText(
-          hasChk
-            ? 'HAS MUERTO - PULSA R PARA REAPARECER'
-            : 'DERROTA - PULSA R PARA REINTENTAR',
-        );
+        this.defeatText.setText(endPrompts(this.inputManager.device, hasChk).respawnNotice);
       }
     }
 
@@ -373,6 +373,7 @@ export class ShellScene extends Phaser.Scene {
         stats,
         hasChk,
         delta / 1000,
+        this.inputManager.device,
       );
     }
 

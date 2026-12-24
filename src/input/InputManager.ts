@@ -21,6 +21,7 @@ export class InputManager {
   /** What the player used last: the menus name its buttons. */
   private lastDevice: MenuDevice = document.body.classList.contains('has-touch-controls') ? 'touch' : 'keyboard';
   private woken = false;
+  private touched = false;
 
   constructor(scene: Phaser.Scene) {
     this.keyboard = scene.input.keyboard;
@@ -29,7 +30,9 @@ export class InputManager {
       this.woken = true;
     });
     scene.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (pointer.wasTouch) this.lastDevice = 'touch';
+      if (!pointer.wasTouch) return;
+      this.lastDevice = 'touch';
+      this.touched = true;
     });
     const keyboard = scene.input.keyboard;
     if (!keyboard) {
@@ -68,6 +71,13 @@ export class InputManager {
     return woken;
   }
 
+  /** Whether a finger has come down on the picture since the last call. */
+  consumeTouch(): boolean {
+    const { touched } = this;
+    this.touched = false;
+    return touched;
+  }
+
   private standardPad(): Gamepad | null | undefined {
     const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
     const pad = Array.from(pads).find((candidate) => candidate?.connected && candidate.mapping === 'standard');
@@ -81,6 +91,7 @@ export class InputManager {
   poll(): GameAction[] {
     const active: GameAction[] = [];
     const taps = consumeTouchTaps();
+    if (taps.size > 0) this.lastDevice = 'touch';
     const pad = this.standardPad();
     const gamepadActions = new Set<GameAction>();
     if (pad) {

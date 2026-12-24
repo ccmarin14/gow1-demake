@@ -1,9 +1,10 @@
 // Plays the blocks of the level in headless Chrome with real keys, from the title. Easiest through block-play.sh.
-// Usage: node scripts/verify/block-play.mjs <cdpPort> <url> <outDir> <retry|win|altar> ; env CPU=6 slows the page, SHOTS=1 keeps pictures,
+// Usage: node scripts/verify/block-play.mjs <cdpPort> <url> <outDir> <retry|win|altar|touch> ; env CPU=6 slows the page, SHOTS=1 keeps pictures,
 // RECORD=1 keeps a frame every 4 ticks (RECORD=block-2 or RECORD=altar: only that part of the `altar` mode).
 // `retry`: dies in the second wave and comes back with R, then again from the pause menu. `win`: beats the block and walks on.
 // `altar`: beats blocks 1 and 2 (his health is topped up), presses the magic without having it, takes it from the altar, casts it, and
 // walks to the bow.
+// `touch`: on a touch screen, dies with a finger down and comes back with a tap.
 // Prints one JSON line with what happened, the largest camera step, the cost of the seals and the errors.
 import { mkdirSync, writeFileSync } from 'node:fs';
 const [port, url, outDir, mode] = process.argv.slice(2);
@@ -33,6 +34,7 @@ const evalJs = async (expression) => {
 for (const d of ['Runtime', 'Log', 'Network', 'Page']) await send(`${d}.enable`);
 await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 await send('Emulation.setDeviceMetricsOverride', { width: 960, height: 540, deviceScaleFactor: 1, mobile: false });
+if (mode === 'touch') await send('Emulation.setTouchEmulationEnabled', { enabled: true });
 await send('Page.navigate', { url });
 for (let i = 0; i < 100 && !(await evalJs('!!window.__GOW8B')); i += 1) await sleep(100);
 await evalJs(`(async () => {
@@ -106,8 +108,7 @@ async function play(done, limitMs = 40000) {
 }
 if (process.env.CPU) await send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU) });
 await shot('title');
-await tap('Enter'); await sleep(900);
-await tap('Enter'); await sleep(300);
+for (let i = 0; i < 12 && (await state())?.flow !== 'playing'; i += 1) { await tap('Enter'); await sleep(900); } // the gate, then the first item
 /** Keeps frames from now on, if this part is asked for. */
 const record = (part, on) => evalJs(`window.__play.recording = ${on && ['1', part].includes(process.env.RECORD)}`);
 if (process.env.RECORD) {
@@ -133,6 +134,17 @@ if (mode === 'retry') {
   await tap('ArrowRight'); await tap('Enter'); await sleep(500);
   seen.afterPause = await state(); await shot('after-pause');
   seen.orbs = await evalJs(`window.__play.world.peekEntity('player').redOrbs`);
+} else if (mode === 'touch') {
+  const at = (selector) => evalJs(`(() => { const b = document.querySelector('${selector}').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+  const finger = async (on, point) => { await send('Input.dispatchTouchEvent', { type: on ? 'touchStart' : 'touchEnd', touchPoints: on ? [point] : [] }); await sleep(200); };
+  const canvas = await at('canvas');
+  await finger(true, canvas);
+  await evalJs(`(() => { window.__play.world.peekEntity('player').hp = 0; window.__play.world.peekEntity('player').isDead = true; return true; })()`);
+  await sleep(600); await finger(false); seen.fingerDown = await state(); await shot('dead');
+  await finger(true, await at('.action-jump')); await finger(false); seen.button = await state();
+  await finger(true, canvas); seen.tap = await state(); await sleep(400); await finger(false); seen.after = await state(); await shot('back');
+  await evalJs(`window.__play.world.setFlowState('victory')`); await sleep(400); await shot('victory');
+  await finger(true, canvas); await finger(false); seen.replay = await state();
 } else if (mode === 'altar') {
   await evalJs(`setInterval(() => { const p = window.__play.world.peekEntity('player'); if (!p.isDead) p.hp = Math.max(p.hp, 60); }, 100)`);
   await play((s) => s.seals.startsWith('breaking'), 60000);

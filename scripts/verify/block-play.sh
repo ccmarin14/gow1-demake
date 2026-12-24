@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Plays the blocks of the level in the real game: starts Vite and headless Chrome on free ports, and stops only them.
-# Usage: scripts/verify/block-play.sh <outDir> <retry|win|altar>   (env of block-play.mjs: CPU, SHOTS, RECORD)
+# Usage: scripts/verify/block-play.sh <outDir> <retry|win|altar|touch>   (env of block-play.mjs: CPU, SHOTS, RECORD)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 free_port() { python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])'; }
