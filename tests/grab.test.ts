@@ -544,7 +544,8 @@ describe('combat grab with Circle / L key (BL-06, D-42)', () => {
     assert.equal(world.snapshot().strike?.id, 'harpoon', 'Ascension immediately transitions to Orion\'s Harpoon on Circle');
 
     let sawDeckImpact = false;
-    for (let i = 0; i < 40; i += 1) {
+    // He is slammed from Kratos' height, then the bounce takes him down again.
+    for (let i = 0; i < 48; i += 1) {
       world.step([]);
       if (world.consumeStrikeImpactNotice()) {
         sawDeckImpact = true;

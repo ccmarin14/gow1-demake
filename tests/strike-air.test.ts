@@ -495,6 +495,8 @@ describe('air strikes from Ascension', () => {
     assert.ok(started, 'J during the follow-up starts air1');
     hold(world, 5, []);
     world.step(['light-attack']);
+    // Air square 1 lands on the soldier he launched: the press waits for the freeze of the hit.
+    hold(world, STRIKES.air1.hitstopTicks, []);
     assert.equal(world.snapshot().strike?.id, 'air2', 'continues into air2');
   });
 

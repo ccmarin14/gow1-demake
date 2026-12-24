@@ -464,6 +464,11 @@ export const CONFIG = {
       hoverVyMin: -140,
       hoverVyMax: 40,
       graceAirGravity: 0.5,
+      /** Height (px over the deck) a launched soldier tops out at when Kratos leaps after him with Ascension. */
+      ascensionCarryPx: 100,
+      /** An air square holds a soldier in the air up to this far over Kratos' feet (px), pushing him at most this fast. */
+      airHoldAbovePx: 12,
+      airHoldMaxVy: 150,
       minAirHeavyAltitudePx: 32,
       landingAttackBufferTicks: 8,
       heavyDamage: 20,

@@ -22,7 +22,7 @@ import { bufferMagicExit, canStartMagic, isCastingMagic, leaveMagic, ownsMagic, 
 import { bufferGrabExit, bufferGrabInput, isGrabbing, isLastStab, leaveGrab, releaseVictims, startGrab, stepGrab, tossSide } from './grab';
 import { tossCircle } from './tossSpin';
 import { damageEnemy } from './damage';
-import { STRIKES, branchStrike, strikeHeightAt, chainStrike, holdForNextBlow, stepGroundFires, strikeChainTicks, strikeGravityAt, queueChain, startStrike, stepStrike, strikeCancellable, strikeEvadable, strikeLength, strikePhaseAt, type HeldDirection, type StrikeImpactNotice, type StrikeState } from './strike';
+import { STRIKES, branchStrike, carryIntoAscension, strikeHeightAt, chainStrike, holdForNextBlow, stepGroundFires, strikeChainTicks, strikeGravityAt, queueChain, startStrike, stepStrike, strikeCancellable, strikeEvadable, strikeLength, strikePhaseAt, type HeldDirection, type StrikeImpactNotice, type StrikeState } from './strike';
 import { buildLevel1Map, computeCameraScrollX, getSegmentAtX, type LevelMapData } from './map';
 
 const TICK_DT = 1 / CONFIG.sim.tickRate;
@@ -1239,6 +1239,7 @@ export class World {
             // Triangle held through its windup branches (Ascension), unless Circle was already queued for Harpoon.
             const branched = this.strike.queuedGrab ? null : branchStrike(this.strike, player, this.heavyHeldTicks);
             if (branched) {
+              if (branched.id === 'ascension') carryIntoAscension(this.strike, player, this.targets);
               this.strike = branched;
               startedNow = true;
             }

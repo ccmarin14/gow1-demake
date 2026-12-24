@@ -2105,6 +2105,28 @@ export function holdForNextBlow(previous: StrikeState, next: StrikeState, target
   }
 }
 
+/**
+ * Kratos leaps into Ascension after whoever his launcher threw up: they rise again with him, to
+ * `CONFIG.combat.feel.ascensionCarryPx` over the deck he leaves, and are still level with him when he hangs. They took
+ * off a third of a second before he did, so on their own they were already dropping past him when the air blows open.
+ */
+export function carryIntoAscension(launcher: StrikeState, player: EntityState, targets: readonly EntityState[]): void {
+  for (const target of targets) {
+    if (target.isDead || target.aiState !== 'juggle' || !launcher.hits.includes(target.id)) continue;
+    const rise = CONFIG.combat.feel.ascensionCarryPx - (player.y - target.y);
+    if (rise > 0) target.vy = -Math.sqrt(2 * CONFIG.player.vertical.gravity * rise);
+  }
+}
+
+/**
+ * Speed an air square gives a soldier who is `above` px over Kratos' feet: it holds him level for the next one. One who
+ * is already higher is only stopped; pushed up every time, he drifted over the blades while Kratos sank.
+ */
+function airHoldVy(above: number): number {
+  const { airHoldAbovePx, airHoldMaxVy } = CONFIG.combat.feel;
+  return -Math.min(airHoldMaxVy, Math.sqrt(2 * CONFIG.player.vertical.gravity * Math.max(0, airHoldAbovePx - above)));
+}
+
 export interface StrikeStepResult {
   done: boolean;
   /** Targets hit on this tick, with the blade's world position; `last` when the strike has no later cut for them. */
@@ -2295,7 +2317,7 @@ export function stepStrike(
       target.aiTicks = 0;
     } else if (!killed && def.air && (!target.grounded || target.aiState === 'juggle') && (target.kind === 'legionnaire' || target.kind === 'archer')) {
       // Golpes aéreos sobre un enemigo ya elevado lo mantienen suspendido frente a Kratos (o lo derriban en airTriangle)
-      target.vy = def.id === 'airTriangle' ? 260 : -150;
+      target.vy = def.id === 'airTriangle' ? 260 : airHoldVy(player.y - target.y);
       target.vx = 0;
       target.grounded = false;
       target.aiState = 'juggle';
