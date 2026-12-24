@@ -84,7 +84,7 @@ describe('a body thrown against a closed seal', () => {
       const { world, foe } = toss(side, side === 'left' ? 580 : 790, 300);
       const thrown = foe().hp;
       const from = foe().y;
-      const heights = blows(world, side, 90);
+      const heights = blows(world, side, 60);
       assert.equal(heights.length, 1);
       assert.ok(heights[0] < from && heights[0] > 150, `${heights[0]}`);
       assert.equal(foe().hp, thrown - 10);

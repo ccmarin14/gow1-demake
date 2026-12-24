@@ -244,7 +244,7 @@ describe('initial legionnaire heavy attack', () => {
     player.parryActive = false;
     const hp0 = player.hp;
 
-    const f = foe('f1', 100 + AI.attackRange);
+    const f = foe('f1', 100 + AI.contactGapPx);
     f.aiState = 'guard';
     f.attackCooldownTicks = 0;
 
@@ -279,7 +279,7 @@ describe('initial legionnaire heavy attack', () => {
     player.guardPhase = 'active';
     player.parryActive = true; // Parry activo
 
-    const f = foe('f1', 100 + AI.attackRange);
+    const f = foe('f1', 100 + AI.contactGapPx);
     f.aiState = 'heavy_slash';
     f.aiTicks = 1; // El siguiente paso entra en ventana activa (tick 2)
 
@@ -294,7 +294,7 @@ describe('initial legionnaire heavy attack', () => {
     player.invulTicks = 10; // Rodada activa
     const hp0 = player.hp;
 
-    const f = foe('f1', 100 + AI.attackRange);
+    const f = foe('f1', 100 + AI.contactGapPx);
     f.aiState = 'heavy_slash';
     f.aiTicks = 1;
 

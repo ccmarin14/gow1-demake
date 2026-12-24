@@ -138,6 +138,8 @@ export interface EntityState {
   /** Facing fixed when a legionnaire commits to its current slash. */
   attackFacing?: -1 | 1;
   blockedSlash?: boolean;
+  /** Legionnaire-only: his wait is over and he walks in to strike, instead of stopping at the stand-off distance. */
+  closingIn?: boolean;
   /** Enemy-only: hydra attack cycle (`0` = slam, `1` = sweep). */
   attackChain: number;
   /** Enemy-only: hydra HP at its last stagger. */

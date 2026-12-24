@@ -35,6 +35,7 @@ Cuadros commiteados sin tu aprobación (regla de `AGENTS.md`); ninguno sirve de 
 | Orbes e *Ira de Poseidón* | Que los orbes rojos se vean volar hacia Kratos y sumar en el contador; que el rayo se lea potente sin tapar la pelea. | `docs/tmp/revision-magia/*.gif`, o el juego con `E`. |
 | Título, pausa y Opciones | Que se vean y se recorran como las maquetas aprobadas (A y pausa de tres pestañas), con teclado y en el celular. | `docs/tmp/menus/titulo-a-juego.gif` y `pausa-real.gif`, o el juego. |
 | Bloque 1 de las hordas | El ritmo de las dos oleadas, el sello en movimiento, la cámara, y si el contador de impactos debe dejar de tapar la cara del león. | `docs/tmp/mapa/bloque-1.gif`, o el juego. |
+| Legionarios que atacan más | Si la presión se siente justa y divertida. Se ajusta en `CONFIG.enemy.legionnaire`. | `docs/tmp/ia/pelea-antes.gif` y `pelea-despues.gif`, o el juego. |
 | Altar de Poseidón y segundo bloque | Que el altar se lea como el lugar que da el poder y combine con la cubierta. | El juego, después del segundo bloque. |
 
 **Cuadro en revisión (BL-32):** `kratos-magic-tension` ya vive en `grids/kratos/`, genera su PNG con `pnpm art` y se carga en producción; se commiteó sin aprobación porque no pudiste verlo antes. Es el mismo cuadro en los 2 ticks de entrada, en el calambre y en los 2 de salida; solo el temblor distingue el tramo tenso. La cabeza es la de `idle-00` actual (blockout sin tatuaje), no la vieja de `0af23ae`, así que no aparece rojo solo durante la magia. Si lo rechazas se corrige en un commit nuevo. Anclajes: los calculó `build_anchors.py` desde el maniquí y ahora `build_anchors.py` conserva las entradas dibujadas a mano al regenerar el resto.
@@ -217,6 +218,7 @@ Lista viva; el estado lo pone el usuario después de jugar. `—` = sin revisar;
 - **2026-12-24 · segundo bloque de hordas (BL-60, unidad 4):** siete legionarios en dos oleadas, entre dos sellos. Dentro de un bloque cerrado los enemigos ven a Kratos en todo el bloque.
 - **2026-12-24 · golpes contra el sello (BL-60, unidad 5):** hojas, cuerpos lanzados y flechas lo hacen reaccionar una vez, a la altura del contacto, y nada lo atraviesa. Un soldado que se estrella contra él pierde 10 de vida. Las flechas llegan hasta el borde del nivel.
 - **2026-12-24 · altar de la *Ira de Poseidón* (BL-60, unidad 6, D-63):** en `level1` Kratos empieza sin magia y la recibe en el altar después del segundo bloque; la conserva al morir y la pierde al reiniciar el nivel. En los demás escenarios la tiene desde el inicio. El dibujo del altar es nuevo y falta la aprobación del usuario.
+- **2026-12-24 · los legionarios presionan (D-43):** esperan más cerca, rodean a Kratos y atacan unas tres veces más seguido. Se quedaban congelados a 28,00000000000003 px, fuera de alcance por un error decimal, y anulaban el golpe si Kratos se acercaba. Un jugador medio simulado pierde 21 y 26 de vida en los bloques 1 y 2 (antes 6 y 5) y casi nunca muere. Un soldado que aparece bajo la caja ya no salta encima.
 
 - **2026-11-27 · multitoque:** el usuario revisará más adelante las pulsaciones simultáneas en celular; ejemplos y estado registrados en BL-17.
 

@@ -39,7 +39,11 @@ export class EnemyView {
     // A display update can advance past the early recovery ticks in one step.
     // Always present the contact pose on the first update that sees this block.
     const firstBlockedFrame = blockedRecovery !== null && blockedRecovery !== this.shownBlockedRecovery;
-    let textureKey = (player && convulsionFrame(player, enemy)) ?? getLegionnaireFrameKey(enemy, firstBlockedFrame);
+    // On guard he only moves to step back, slower than he walks: the walk played backwards at half its pace
+    const pictured = enemy.aiState === 'guard' && Math.abs(enemy.vx) >= 1
+      ? { ...enemy, aiState: 'approach' as const, aiTicks: 31 - (Math.floor(enemy.aiTicks / 2) % 32) }
+      : enemy;
+    let textureKey = (player && convulsionFrame(player, enemy)) ?? getLegionnaireFrameKey(pictured, firstBlockedFrame);
     this.shownBlockedRecovery = blockedRecovery;
     let drawX = enemy.x;
     let drawY = enemy.y;

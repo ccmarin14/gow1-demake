@@ -349,13 +349,15 @@ export const CONFIG = {
       maxHp: 60,
       speed: 65,
       aggroRange: 160,
-      attackRange: 28,
+      /** Farthest he starts a blow from: within what both reach with their lunge, so a Kratos who stays is hit. */
+      attackRange: 42,
       windupTicks: 24,
       activeSlashTicks: 8,
       /** Forward lunge speed during the active slash swing (px/s). */
-      slashLungeSpeed: 80,
+      slashLungeSpeed: 150,
       recoveryTicks: 16,
-      cooldownTicks: 40,
+      /** Least wait between the end of a blow (or a parry or a block) and the next one. */
+      cooldownTicks: 20,
       slashDamage: 12,
       slashReach: 32,
       /** Heavy break-guard attack telegraph ticks (36 ticks = 600 ms, ESE-04). */
@@ -379,19 +381,31 @@ export const CONFIG = {
       patrolWalkTicks: 70,
       /** Duration of idle observation before turning and pacing (~0.83 s). */
       patrolIdleTicks: 50,
-      /** Distance at which it stops chasing and holds in guard before committing. */
-      standoffRange: 72,
+      /** Distance at which it stops chasing and holds in guard before committing: a step away from its blow. */
+      standoffRange: 46,
       /** Minimum center spacing at body contact (feet-space; no damage or player displacement). */
       contactGapPx: 28,
+      /** Height difference his blows, his body and his queue still reach (px). */
+      verticalReachPx: 32,
       /** Small numerical overlap still considered part of a connected slash after contact resolution. */
       contactAttackOverlapPx: 4,
       /** Extra distance Kratos must open before a guarding legionnaire chases again. */
       standoffSlack: 16,
       /** Guard hold before committing: `holdTicksMin` plus a per-enemy share of `holdTicksSpan`. */
-      holdTicksMin: 30,
-      holdTicksSpan: 45,
+      holdTicksMin: 8,
+      holdTicksSpan: 14,
       /** Legionnaires in `windup` or `slash` at once; the rest wait their turn in guard. */
       maxAttackers: 2,
+      /** Least time between the blows of two legionnaires falling: enough to answer one and turn to the other. */
+      impactGapTicks: 24,
+      /** Spacing they keep in the queue on each side of Kratos (feet-space). */
+      allyGapPx: 22,
+      /** Below this spacing, or inside Kratos, he steps back, at this pace (px/s) and only after standing this long. */
+      crowdedPx: 14,
+      stepBackSpeed: 30,
+      stepBackDelayTicks: 8,
+      /** Room he needs ahead before he starts walking again, so that he does not tremble behind another. */
+      walkRoomPx: 12,
       /** HP threshold at or below which the legionnaire is weakened and vulnerable to finisher (BL-07, ESE-01). */
       weakenedThresholdHp: 20,
       /** Stagger pace when groggy in weakened state (px/s). */

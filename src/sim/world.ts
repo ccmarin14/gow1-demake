@@ -1620,11 +1620,12 @@ export class World {
 
           if (!target.grounded) {
             target.vy = Math.min(target.vy + gravity * TICK_DT, maxFallSpeed);
+            const fromY = target.y;
             target.y += target.vy * TICK_DT;
             for (let p = 0; p < this.platforms.length; p += 1) {
               const platform = this.platforms[p];
               if (target.x >= platform.x1 && target.x <= platform.x2) {
-                if (target.vy >= 0 && target.y >= platform.yTop) {
+                if (target.vy >= 0 && fromY <= platform.yTop && target.y >= platform.yTop) {
                   const wasHarpoonSlam =
                     target.aiState === 'juggle' &&
                     target.vy >= 280 &&

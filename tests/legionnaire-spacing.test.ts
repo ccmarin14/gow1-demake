@@ -150,6 +150,7 @@ it('does not cancel a telegraph for x overlap outside vertical contact reach', (
   const enemy = world.peekTargets()[0]!;
   for (let i = 0; i < 150 && enemy.aiState !== 'windup'; i++) world.step([]);
   assert.equal(enemy.aiState, 'windup');
+  player.x = enemy.x - CONFIG.enemy.legionnaire.contactGapPx; // the blow starts from farther than body contact
   // Give the contact test clearance independent of the ground jump height.
   player.y -= 24;
   world.step(['jump', 'move-right']);

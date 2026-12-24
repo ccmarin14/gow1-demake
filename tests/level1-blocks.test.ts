@@ -140,7 +140,7 @@ describe('the alert of a closed block', () => {
     const enemy = world.spawnEnemy(kind, 856, -1, false);
     let nearest = Infinity;
     steps(world, 600, [], () => {
-      for (const other of living(world)) if (other !== enemy) other.x = 700; // nobody else gets to him first
+      for (const other of living(world)) if (other !== enemy) other.x = kratos().x; // nobody else strikes him, nor stands before him in the queue
       kratos().hp = 100;
       nearest = Math.min(nearest, enemy.x - kratos().x);
     });

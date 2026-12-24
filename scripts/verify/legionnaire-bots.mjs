@@ -1,0 +1,265 @@
+// Measures how the undead legionnaire presses Kratos, without a browser: bots play the simulation over many seeds.
+// Usage: node --experimental-transform-types --no-warnings --import ./scripts/test/register.mjs scripts/verify/legionnaire-bots.mjs [seeds]
+// env SRC=<folder with a `src/`>: measures another copy of the game (for example the version before a change); JSON=1 prints raw numbers;
+// TUNE='{"standoffRange":60}': tries other numbers of CONFIG.enemy.legionnaire without editing them;
+// ONLY=<text>: only the rows whose name holds it.
+// Bots: `still` (does nothing), `walker` (walks around), `pusher` (walks into the nearest soldier), `average` (late, distracted, makes
+// mistakes) and `good`. The first three cannot die: they measure the pressure. The other two play until they win or die.
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const root = resolve(process.env.SRC ?? '.');
+const load = (path) => import(pathToFileURL(`${root}/src/${path}`).href);
+const { CONFIG } = await load('config.ts');
+const { World } = await load('sim/world.ts');
+const { PLAYER_ID } = await load('sim/types.ts');
+const AI = CONFIG.enemy.legionnaire;
+Object.assign(AI, JSON.parse(process.env.TUNE ?? '{}'));
+const SEEDS = Number(process.argv[2] ?? 40);
+const MINUTE = 3600;
+
+const RISING = ['windup', 'heavy_windup'];
+const SWINGING = [...RISING, 'slash', 'heavy_slash'];
+const STANDING = ['approach', 'guard', 'recover', ...SWINGING];
+
+function random(seed) {
+  let a = seed * 2654435761 >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const toward = (dx) => (dx >= 0 ? 'move-right' : 'move-left');
+
+const FIGHTERS = {
+  // reaction in ticks; `notice`: how often he sees the raised sword at all; `press`: ticks between two taps; `rest`: ticks he stops for
+  // between combos; `lag`: how old is what he sees; `reach`: from how far he starts a combo (a new guess each time, some too far)
+  average: { reaction: [17, 27], notice: 0.7, press: [9, 18], rest: [25, 70], combo: [2, 5], answers: { guard: 0.5, roll: 0.3 }, parry: 0, lag: 14, reach: [35, 100] },
+  good: { reaction: [12, 18], notice: 0.95, press: [8, 13], rest: [10, 30], combo: [3, 6], answers: { guard: 0.5, roll: 0.35 }, parry: 0.5, lag: 9, reach: [35, 80] },
+};
+
+/** A player who hits the nearest soldier and answers the raised swords he notices, late, once each. */
+function fighter(skill, rnd) {
+  const between = ([a, b]) => Math.floor(a + rnd() * (b - a + 1));
+  const seen = new Map();
+  let act = null; // { until, actions(tick) }
+  let nextTap = 0;
+  let taps = between(skill.combo);
+  let reach = between(skill.reach);
+  const memory = [];
+  return (world, me, foes, tick) => {
+    for (const foe of foes) {
+      const rising = RISING.includes(foe.aiState) && Math.abs(foe.x - me.x) < 60;
+      if (!rising) { seen.delete(foe.id); continue; }
+      if (!seen.has(foe.id)) seen.set(foe.id, rnd() < skill.notice ? tick + between(skill.reaction) : Infinity);
+      if (tick < seen.get(foe.id) || (act && act.kind !== 'tap')) continue;
+      seen.set(foe.id, Infinity);
+      const dx = foe.x - me.x;
+      const roll = rnd();
+      const total = (foe.aiState === 'windup' ? AI.windupTicks : AI.heavyWindupTicks) + 2;
+      const left = Math.max(0, total - foe.aiTicks);
+      if (roll < skill.answers.guard) {
+        // a good player sometimes waits for the last instant, to parry
+        const wait = rnd() < skill.parry ? Math.max(0, left - 4 + Math.round((rnd() - 0.5) * 6)) : 0;
+        const from = tick;
+        act = { kind: 'guard', until: tick + left + 10, actions: (t) => (t - from < wait ? [] : t - from < wait + 2 ? [toward(dx), 'guard'] : ['guard']) };
+      } else if (roll < skill.answers.guard + skill.answers.roll) {
+        act = { kind: 'roll', until: tick + 22, actions: () => [toward(rnd() < 0.5 ? -dx : dx), 'dodge'] };
+        const actions = act.actions();
+        act.actions = () => actions;
+      }
+    }
+    if (act && tick >= act.until) act = null;
+    if (act) return act.actions(tick);
+    memory.push(foes.map((f) => f.x));
+    const old = memory.length > skill.lag ? memory.shift() : [];
+    const near = old.sort((a, b) => Math.abs(a - me.x) - Math.abs(b - me.x))[0];
+    if (near === undefined || tick < nextTap) return [];
+    const dx = near - me.x;
+    if (Math.abs(dx) > reach || Math.sign(dx) !== me.facing) return [toward(dx)];
+    taps -= 1;
+    nextTap = tick + between(skill.press) + (taps <= 0 ? between(skill.rest) : 0);
+    if (taps <= 0) { taps = between(skill.combo); reach = between(skill.reach); }
+    const kind = rnd();
+    const button = kind < 0.82 ? 'light-attack' : kind < 0.95 ? 'heavy-attack' : 'grab';
+    act = { kind: 'tap', until: tick + 3, actions: () => [button] };
+    return [button];
+  };
+}
+
+const BOTS = {
+  still: () => () => [],
+  walker: (rnd) => {
+    let until = 0; let dir = 0;
+    return (world, me, foes, tick) => {
+      if (tick >= until) { until = tick + 20 + Math.floor(rnd() * 100); dir = [-1, 0, 1][Math.floor(rnd() * 3)]; }
+      return dir === 0 ? [] : [toward(dir)];
+    };
+  },
+  pusher: () => (world, me, foes) => {
+    const near = [...foes].sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0];
+    return near ? [toward(near.x - me.x)] : [];
+  },
+  average: (rnd) => fighter(FIGHTERS.average, rnd),
+  good: (rnd) => fighter(FIGHTERS.good, rnd),
+};
+
+/** `count` soldiers on the flat deck, on both sides, a little out of step. */
+function crowd(count, rnd) {
+  const world = new World();
+  world.loadScenario('legionnaire');
+  const me = world.peekEntity(PLAYER_ID);
+  me.x = 240;
+  const first = world.peekTargets()[0];
+  const foes = [first];
+  for (let i = 1; i < count; i += 1) foes.push(world.spawnEnemy('legionnaire', 240));
+  foes.forEach((foe, i) => {
+    const side = i % 2 === 0 ? 1 : -1;
+    foe.x = 240 + side * (100 + Math.floor(i / 2) * 34 + Math.floor(rnd() * 20));
+    foe.facing = -side;
+    foe.alertRange = 480;
+  });
+  return { world, over: () => foes.every((f) => f.isDead) };
+}
+
+function block(index) {
+  const world = new World();
+  world.loadScenario('level1');
+  const fighting = () => (world.peekWave()?.phase ?? 'complete') !== 'complete';
+  const go = () => { for (let i = 0; i < 900 && !fighting(); i += 1) world.step(['move-right']); };
+  go();
+  for (let done = 0; done < index; done += 1) {
+    while (fighting()) {
+      for (const t of world.peekTargets()) if (t.aiState !== 'death') Object.assign(t, { hp: 0, isDead: true, aiState: 'death', aiTicks: 0 });
+      world.step([]);
+    }
+    go();
+  }
+  world.peekEntity(PLAYER_ID).hp = CONFIG.player.damage.maxHp;
+  return { world, over: () => !fighting() };
+}
+
+function play({ world, over }, bot, immortal, limit, sums) {
+  const me = world.peekEntity(PLAYER_ID);
+  const past = new Map();
+  let lastStart = null;
+  let hp = me.hp;
+  let tick = 0;
+  let lost = 0;
+  for (; tick < limit && !me.isDead && !(over() && !immortal); tick += 1) {
+    const foes = world.peekTargets().filter((t) => t.kind === 'legionnaire' && !t.isDead && t.aiState !== 'spawning');
+    world.step(bot(world, me, foes, tick));
+    if (foes.length === 0) { lastStart = null; hp = me.hp; continue; }
+    sums.ticks += 1;
+    sums.foeTicks += foes.length;
+    if (me.hp < hp) {
+      sums.hits += 1;
+      lost += hp - me.hp;
+      const hitter = foes.find((f) => f.attackHits.includes(PLAYER_ID) && ['slash', 'heavy_slash'].includes(f.aiState));
+      const own = hitter && past.get(hitter.id);
+      if (own) { sums.freeTell.push(own.free); if (own.free < 12) sums.unfair += 1; }
+    }
+    if (immortal) me.hp = CONFIG.player.damage.maxHp;
+    hp = me.hp;
+    const swinging = foes.filter((f) => SWINGING.includes(f.aiState));
+    sums.coming += swinging.length > 0;
+    sums.most = Math.max(sums.most, swinging.length);
+    for (const foe of foes) {
+      const now = past.get(foe.id) ?? { state: foe.aiState, facing: foe.facing, flips: [], dir: 0, since: tick, side: Math.sign(foe.x - me.x), free: 0, start: 0 };
+      const { state } = now;
+      const rising = RISING.includes(foe.aiState);
+      if (rising && !RISING.includes(state)) {
+        sums.starts += 1;
+        now.free = 0;
+        if (lastStart !== null) sums.gaps.push(tick - lastStart);
+        lastStart = tick;
+        const scroll = world.cameraScrollX;
+        if (foe.x < scroll || foe.x > scroll + 480) sums.offscreen += 1;
+      }
+      if (rising && me.hitstunTicks === 0) now.free += 1;
+      if (RISING.includes(state) && !rising && !['slash', 'heavy_slash'].includes(foe.aiState)) {
+        const why = foe.aiState === 'guard' || foe.aiState === 'approach' ? 'contact' : 'hit';
+        sums.cancelled[why] += 1;
+      }
+      // still, waiting
+      if (foe.aiState === 'guard' && Math.abs(foe.vx) < 1) sums.wait.push(Math.abs(foe.x - me.x));
+      // walking towards Kratos on the still picture of the guard
+      if (foe.aiState === 'guard' && foe.vx * foe.facing >= 10) sums.slide += 1;
+      const dir = ['guard', 'approach'].includes(foe.aiState) ? Math.sign(Math.round(foe.vx)) : 0;
+      const flip = (dir !== 0 && now.dir !== 0 && dir !== now.dir) || foe.facing !== now.facing;
+      const toggled = foe.aiState !== state && ['guard', 'approach'].includes(foe.aiState) && ['guard', 'approach'].includes(state);
+      if (flip || toggled) {
+        if (now.flips.length > 0 && tick - now.flips.at(-1) <= 10) sums.jitter += 1;
+        now.flips = [tick];
+        now.dir = 0; // setting off after a change of state is part of it, not a second one
+      }
+      if (dir !== 0) now.dir = dir;
+      now.facing = foe.facing;
+      now.state = foe.aiState;
+      past.set(foe.id, now);
+    }
+    const standing = foes.filter((f) => STANDING.includes(f.aiState) && f.grounded);
+    for (let i = 0; i < standing.length; i += 1) for (let j = i + 1; j < standing.length; j += 1) {
+      sums.pairs += 1;
+      if (Math.abs(standing[i].x - standing[j].x) < 14 && Math.abs(standing[i].y - standing[j].y) <= 32) sums.overlap += 1;
+    }
+  }
+  sums.runs += 1;
+  sums.lost.push(lost);
+  sums.dead += me.isDead ? 1 : 0;
+  if (!me.isDead && !immortal && over()) sums.clear.push(tick / 60);
+}
+
+const mean = (list) => (list.length === 0 ? NaN : list.reduce((a, b) => a + b, 0) / list.length);
+const quantile = (list, q) => (list.length === 0 ? NaN : [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * q))]);
+const round = (value, digits = 1) => (Number.isNaN(value) ? null : Number(value.toFixed(digits)));
+
+function measure(name, botName, setup, immortal, limit) {
+  const sums = { ticks: 0, foeTicks: 0, hits: 0, unfair: 0, freeTell: [], coming: 0, most: 0, starts: 0, gaps: [], offscreen: 0, cancelled: { contact: 0, hit: 0 },
+    wait: [], slide: 0, jitter: 0, overlap: 0, pairs: 0, runs: 0, lost: [], dead: 0, clear: [] };
+  const seeds = immortal ? Math.ceil(SEEDS / 4) : SEEDS;
+  for (let seed = 1; seed <= seeds; seed += 1) {
+    const rnd = random(seed);
+    play(setup(rnd), BOTS[botName](rnd), immortal, limit, sums);
+  }
+  return {
+    name,
+    gapS: round(mean(sums.gaps) / 60, 2),
+    gapP90S: round(quantile(sums.gaps, 0.9) / 60, 2),
+    coming: round((100 * sums.coming) / sums.ticks, 0),
+    perMinFoe: round((MINUTE * sums.starts) / sums.foeTicks),
+    hitsMin: round((MINUTE * sums.hits) / sums.ticks),
+    wait: round(quantile(sums.wait, 0.5), 0),
+    lost: round(mean(sums.lost), 0),
+    deadPct: round((100 * sums.dead) / sums.runs, 0),
+    clearS: round(mean(sums.clear), 0),
+    cutContact: round((100 * sums.cancelled.contact) / sums.starts, 0),
+    cutHit: round((100 * sums.cancelled.hit) / sums.starts, 0),
+    unfairPct: round((100 * sums.unfair) / Math.max(1, sums.hits), 1),
+    most: sums.most,
+    offscreen: sums.offscreen,
+    jitterMin: round((MINUTE * sums.jitter) / sums.foeTicks, 2),
+    slidePct: round((100 * sums.slide) / sums.foeTicks, 1),
+    overlapPct: sums.pairs === 0 ? 0 : round((100 * sums.overlap) / sums.pairs, 1),
+  };
+}
+
+const rows = [];
+const wanted = (name) => !process.env.ONLY || name.includes(process.env.ONLY);
+for (const bot of ['still', 'walker', 'pusher']) for (const count of [1, 2, 3, 4, 5, 8]) {
+  const name = `${bot} x${count}`;
+  if (wanted(name)) rows.push(measure(name, bot, (rnd) => crowd(count, rnd), true, MINUTE));
+}
+for (const bot of ['average', 'good']) {
+  for (const count of [1, 2, 3, 4, 5, 8]) if (wanted(`${bot} x${count}`)) rows.push(measure(`${bot} x${count}`, bot, (rnd) => crowd(count, rnd), false, 2 * MINUTE));
+  for (const index of [0, 1]) if (wanted(`${bot} block ${index + 1}`)) rows.push(measure(`${bot} block ${index + 1}`, bot, () => block(index), false, 3 * MINUTE));
+}
+if (process.env.JSON) console.log(JSON.stringify(rows));
+else {
+  const keys = Object.keys(rows[0]);
+  const width = keys.map((k) => Math.max(k.length, ...rows.map((r) => String(r[k]).length)));
+  for (const line of [keys, ...rows.map((r) => keys.map((k) => String(r[k])))]) console.log(line.map((cell, i) => cell.padStart(width[i])).join('  '));
+}

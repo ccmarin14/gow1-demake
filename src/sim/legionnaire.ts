@@ -11,7 +11,9 @@ import type { EntityState } from './types';
  * - `approach`: persecución a pie avanzando hacia Kratos (`speed` = 65 px/s) hasta `standoffRange`.
  * - `guard`: a media distancia se detiene con el escudo arriba (cuadros de reposo) un tiempo
  *   distinto por enemigo; cuando termina y hay turno libre (`maxAttackers`), avanza y ataca.
+ *   In a crowd they queue on each side of Kratos and their blows fall at least `impactGapTicks` apart.
  * - `windup`: anticipación / telegraph visual con espada levantada y ojos llameantes (24 ticks = 400 ms).
+ *   He aims as the sword goes up, and a blow begun is not called off because Kratos moves.
  *   Si Kratos lo golpea durante el `windup`, se interrumpe inmediatamente a `hitstun`.
  * - `slash`: tajo agresivo hacia adelante (8 ticks). Puede ser esquivado con i-frames,
  *   desviado con *Parry* (generando aturdimiento largo de 32 ticks), o bloqueado con guardia.
@@ -23,7 +25,7 @@ import type { EntityState } from './types';
 export function stepLegionnaire(
   enemy: EntityState,
   player: EntityState | undefined,
-  _platforms: readonly Platform[],
+  platforms: readonly Platform[],
   dt: number,
   allies: readonly EntityState[] = [],
 ): void {
@@ -74,8 +76,7 @@ export function stepLegionnaire(
     enemy.vx = 0;
     enemy.aiTicks += 1;
     if (enemy.aiTicks >= CONFIG.enemy.legionnaire.getUpTicks) {
-      enemy.aiState = 'approach';
-      enemy.aiTicks = 0;
+      resumeFight(enemy, player);
     }
     return;
   }
@@ -92,9 +93,7 @@ export function stepLegionnaire(
   if (enemy.aiState === 'hitstun') {
     enemy.aiTicks += 1;
     if (enemy.hitstunTicks <= 0) {
-      enemy.aiState = 'approach';
-      enemy.aiTicks = 0;
-      enemy.vx = 0;
+      resumeFight(enemy, player);
     }
     return;
   }
@@ -121,45 +120,13 @@ export function stepLegionnaire(
 
   // Estado de anticipación (windup / telegraph)
   if (enemy.aiState === 'windup') {
-    if (isBodyContact(enemy, player, dist)) {
-      enemy.aiState = 'guard';
-      enemy.aiTicks = 0;
-      enemy.vx = 0;
-      enemy.attackFacing = undefined;
-      return;
-    }
-    enemy.vx = 0;
-    enemy.facing = dirToPlayer;
-    enemy.aiTicks += 1;
-
-    if (enemy.aiTicks >= CONFIG.enemy.legionnaire.windupTicks) {
-      enemy.aiState = 'slash';
-      enemy.aiTicks = 0;
-      enemy.attackHits = [];
-      enemy.attackFacing = enemy.facing;
-    }
+    stepWindup(enemy, dx, CONFIG.enemy.legionnaire.windupTicks, 'slash');
     return;
   }
 
   // Heavy attack telegraph.
   if (enemy.aiState === 'heavy_windup') {
-    if (isBodyContact(enemy, player, dist)) {
-      enemy.aiState = 'guard';
-      enemy.aiTicks = 0;
-      enemy.vx = 0;
-      enemy.attackFacing = undefined;
-      return;
-    }
-    enemy.vx = 0;
-    enemy.facing = dirToPlayer;
-    enemy.aiTicks += 1;
-
-    if (enemy.aiTicks >= CONFIG.enemy.legionnaire.heavyWindupTicks) {
-      enemy.aiState = 'heavy_slash';
-      enemy.aiTicks = 0;
-      enemy.attackHits = [];
-      enemy.attackFacing = enemy.facing;
-    }
+    stepWindup(enemy, dx, CONFIG.enemy.legionnaire.heavyWindupTicks, 'heavy_slash');
     return;
   }
 
@@ -180,7 +147,7 @@ export function stepLegionnaire(
       const attackFacing = enemy.attackFacing ?? enemy.facing;
       const attackDx = (player.x - enemy.x) * attackFacing;
       const inReach = attackDx >= -CONFIG.enemy.legionnaire.contactAttackOverlapPx && attackDx <= slashReach;
-      const inVerticalReach = Math.abs(player.y - enemy.y) <= 32;
+      const inVerticalReach = Math.abs(player.y - enemy.y) <= CONFIG.enemy.legionnaire.verticalReachPx;
 
       if (inReach && inVerticalReach) {
         enemy.attackHits.push(player.id);
@@ -217,7 +184,7 @@ export function stepLegionnaire(
       const attackFacing = enemy.attackFacing ?? enemy.facing;
       const attackDx = (player.x - enemy.x) * attackFacing;
       const inReach = attackDx >= -CONFIG.enemy.legionnaire.contactAttackOverlapPx && attackDx <= reach;
-      const inVerticalReach = Math.abs(player.y - enemy.y) <= 32;
+      const inVerticalReach = Math.abs(player.y - enemy.y) <= CONFIG.enemy.legionnaire.verticalReachPx;
 
       if (inReach && inVerticalReach) {
         enemy.attackHits.push(player.id);
@@ -244,9 +211,8 @@ export function stepLegionnaire(
 
     if (enemy.aiTicks >= CONFIG.enemy.legionnaire.recoveryTicks) {
       enemy.blockedSlash = undefined;
-      enemy.aiState = 'approach';
-      enemy.aiTicks = 0;
       enemy.attackCooldownTicks = CONFIG.enemy.legionnaire.cooldownTicks;
+      resumeFight(enemy, player);
     }
     return;
   }
@@ -281,26 +247,48 @@ export function stepLegionnaire(
     return;
   }
 
-  // Estado de persecución (approach)
+  if (enemy.aiState === 'approach' || enemy.aiState === 'guard') {
+    const ledge = platforms.find((p) => p.yTop === enemy.y && enemy.x >= p.x1 && enemy.x <= p.x2);
+    if (!enemy.grounded || (platforms.length > 0 && !ledge)) {
+      // Nothing under his feet: he falls straight down.
+      enemy.grounded = false;
+      enemy.vx = 0;
+      return;
+    }
+    const wayDown = ledge && player.grounded && player.y - enemy.y > CONFIG.enemy.legionnaire.verticalReachPx
+      ? edgeTowards(ledge, enemy, player, platforms)
+      : undefined;
+    if (wayDown !== undefined && dist <= aggroRange) {
+      if (enemy.aiState === 'guard') enemy.aiTicks = 0;
+      enemy.aiState = 'approach';
+      enemy.facing = wayDown;
+      enemy.vx = wayDown * CONFIG.enemy.legionnaire.speed;
+      enemy.aiTicks += 1;
+      return;
+    }
+  }
+
+  // Walking towards Kratos: to the stand-off distance or, once his wait is over (`closingIn`), to strike.
   if (enemy.aiState === 'approach') {
     enemy.facing = dirToPlayer;
-
+    const { attackRange, standoffRange, walkRoomPx, speed } = CONFIG.enemy.legionnaire;
+    // To strike he goes a little past the edge of his reach, so that every walk is a real step and not a tremble.
+    const room = Math.min(dist - (enemy.closingIn ? attackRange - walkRoomPx : standoffRange), roomBehindAlly(enemy, player, allies));
     if (dist > aggroRange) {
       enemy.aiState = 'idle';
       enemy.aiTicks = 0;
       enemy.vx = 0;
-    } else if (dist <= CONFIG.enemy.legionnaire.standoffRange) {
-      enemy.vx = 0;
+      enemy.closingIn = undefined;
+    } else if (room <= 0) {
       enterGuard(enemy);
     } else {
-      // Desplazamiento activo hacia Kratos
-      enemy.vx = enemy.facing * CONFIG.enemy.legionnaire.speed;
+      enemy.vx = enemy.facing * (dt > 0 ? Math.min(speed, room / dt) : speed);
       enemy.aiTicks += 1;
     }
     return;
   }
 
-  // Estado de guardia: espera a media distancia y avanza solo cuando le toca
+  // Standing on guard: he waits for his blow, and leaves only to chase, to walk in or to make room.
   if (enemy.aiState === 'guard') {
     if ((enemy.grabBreakFreeTicks ?? 0) > 0) {
       enemy.grabBreakFreeTicks = (enemy.grabBreakFreeTicks ?? 0) - 1;
@@ -308,30 +296,85 @@ export function stepLegionnaire(
       return;
     }
 
+    const { attackRange, standoffRange, standoffSlack, walkRoomPx } = CONFIG.enemy.legionnaire;
+    const steppingBack = enemy.vx * enemy.facing < 0;
     enemy.facing = dirToPlayer;
-    if (dist > CONFIG.enemy.legionnaire.standoffRange + CONFIG.enemy.legionnaire.standoffSlack) {
+    enemy.vx = 0;
+    enemy.aiTicks += 1;
+    const ready = enemy.attackCooldownTicks <= 0;
+    const inside = isInsideKratos(enemy, player, dist);
+    const room = roomBehindAlly(enemy, player, allies);
+    if (dist > standoffRange + standoffSlack && room > walkRoomPx) {
       enemy.aiState = 'approach';
       enemy.aiTicks = 0;
-      enemy.vx = 0;
-    } else if (enemy.attackCooldownTicks > 0 || !hasTurn(enemy, allies)) {
-      enemy.vx = 0;
-    } else if (
-      dist <= CONFIG.enemy.legionnaire.attackRange &&
-      dist >= CONFIG.enemy.legionnaire.contactGapPx
-    ) {
-      // Si Kratos sostiene guardia pasiva o por alternancia de ataques, desata el ataque pesado rompeguardias (ESE-04)
-      const wantsHeavy = player.guardPhase === 'active' || (enemy.attackChain % 2 === 1);
-      enemy.aiState = wantsHeavy ? 'heavy_windup' : 'windup';
-      enemy.aiTicks = 0;
-      enemy.vx = 0;
-      enemy.attackChain += 1;
-      enemy.attackFacing = undefined;
+    } else if ((inside && ready) || isCrowded(room, steppingBack)) {
+      // (Kratos holding a soldier or casting has no body to leave: see `hasLegionnaireBodyContact`)
+      const kratosBusy = player.grabPhase !== 'none' || player.magicPhase !== 'none';
+      if (!kratosBusy && enemy.aiTicks > CONFIG.enemy.legionnaire.stepBackDelayTicks) {
+        enemy.vx = -enemy.facing * CONFIG.enemy.legionnaire.stepBackSpeed;
+      }
+    } else if (!ready || inside || !hasTurn(enemy, allies) || standsAtAnotherHeight(enemy, player)) {
+      return;
+    } else if (room <= walkRoomPx) {
+      return; // he does not strike over the shoulder of the one before him
+    } else if (dist <= attackRange) {
+      startBlow(enemy, player, allies);
     } else {
-      const stepToContact = dt > 0
-        ? Math.max(0, dist - CONFIG.enemy.legionnaire.contactGapPx) / dt
-        : CONFIG.enemy.legionnaire.speed;
-      enemy.vx = enemy.facing * Math.min(CONFIG.enemy.legionnaire.speed, stepToContact);
+      enemy.aiState = 'approach';
+      enemy.aiTicks = 0;
+      enemy.closingIn = true;
     }
+  }
+}
+
+/**
+ * Raised sword: he aims when it goes up and nothing Kratos does by moving calls the blow off, so going around him leaves it
+ * in the air. Only a hit breaks it, from outside, by changing his state.
+ */
+function stepWindup(enemy: EntityState, dx: number, ticks: number, blow: 'slash' | 'heavy_slash'): void {
+  enemy.vx = 0;
+  if (enemy.attackFacing === undefined) {
+    if (dx === 0) {
+      // On the very same spot there is no side to aim at.
+      enterGuard(enemy);
+      return;
+    }
+    enemy.attackFacing = dx > 0 ? 1 : -1;
+  }
+  enemy.facing = enemy.attackFacing;
+  enemy.aiTicks += 1;
+  if (enemy.aiTicks >= ticks) {
+    enemy.aiState = blow;
+    enemy.aiTicks = 0;
+    enemy.attackHits = [];
+  }
+}
+
+/** Raises the sword, unless the blow would fall too close to that of another. */
+function startBlow(enemy: EntityState, player: EntityState, allies: readonly EntityState[]): void {
+  // Si Kratos sostiene guardia pasiva o por alternancia de ataques, desata el ataque pesado (ESE-04)
+  const blow = player.guardPhase === 'active' || enemy.attackChain % 2 === 1 ? 'heavy_windup' : 'windup';
+  const falls = blow === 'windup' ? CONFIG.enemy.legionnaire.windupTicks : CONFIG.enemy.legionnaire.heavyWindupTicks;
+  const tooClose = allies.some((other) => {
+    const otherFalls = other === enemy ? undefined : ticksToFall(other);
+    return otherFalls !== undefined && Math.abs(falls - otherFalls) < CONFIG.enemy.legionnaire.impactGapTicks;
+  });
+  if (tooClose) return;
+  enemy.aiState = blow;
+  enemy.aiTicks = 0;
+  enemy.attackChain += 1;
+  enemy.attackFacing = enemy.facing;
+}
+
+/** Ticks until the sword of a legionnaire falls (negative: it is falling), if he is striking. */
+function ticksToFall(other: EntityState): number | undefined {
+  if (other.kind !== 'legionnaire') return undefined;
+  switch (other.aiState) {
+    case 'windup': return CONFIG.enemy.legionnaire.windupTicks - other.aiTicks;
+    case 'heavy_windup': return CONFIG.enemy.legionnaire.heavyWindupTicks - other.aiTicks;
+    case 'slash':
+    case 'heavy_slash': return -other.aiTicks;
+    default: return undefined;
   }
 }
 
@@ -344,23 +387,95 @@ function enterBlockedRecovery(enemy: EntityState, player: EntityState, direction
   player.legionnaireBlocks = (player.legionnaireBlocks ?? 0) + 1;
 }
 
-function isBodyContact(enemy: EntityState, player: EntityState, distance: number): boolean {
+/** Kratos ended a roll, a jump or a strike inside him: too close to raise the sword. */
+function isInsideKratos(enemy: EntityState, player: EntityState, distance: number): boolean {
+  const { contactGapPx, contactAttackOverlapPx } = CONFIG.enemy.legionnaire;
   return (
     enemy.grounded &&
     player.grounded &&
-    distance < CONFIG.enemy.legionnaire.contactGapPx &&
-    Math.abs(enemy.y - player.y) <= 32
+    distance <= contactGapPx - contactAttackOverlapPx &&
+    Math.abs(enemy.y - player.y) <= CONFIG.enemy.legionnaire.verticalReachPx
   );
 }
 
-/** Starts the guard hold: a fixed beat per enemy, so a crowd does not move as one. */
+/**
+ * Which way a legionnaire up on a platform walks to come down to Kratos: the edge on his side or, with Kratos right below,
+ * the nearest one. An edge with no floor beyond it (the end of the ship) is no way down.
+ */
+function edgeTowards(ledge: Platform, enemy: EntityState, player: EntityState, platforms: readonly Platform[]): -1 | 1 | undefined {
+  const isOpen = (x: number): boolean => platforms.some((p) => p.yTop > ledge.yTop && x > p.x1 && x < p.x2);
+  const [left, right] = [isOpen(ledge.x1), isOpen(ledge.x2)];
+  if (!left && !right) return undefined;
+  if (!left || !right) return left ? -1 : 1;
+  if (player.x < ledge.x1) return -1;
+  if (player.x > ledge.x2) return 1;
+  return enemy.x - ledge.x1 < ledge.x2 - enemy.x ? -1 : 1;
+}
+
+/** Kratos stands on a platform over or under him, out of his sword's reach (in a jump he is coming down). */
+function standsAtAnotherHeight(enemy: EntityState, player: EntityState): boolean {
+  return player.grounded && Math.abs(player.y - enemy.y) > CONFIG.enemy.legionnaire.verticalReachPx;
+}
+
+/** After a blow, his own or one he took: he goes on guard where he is or, if Kratos has got away, walks after him. */
+function resumeFight(enemy: EntityState, player: EntityState | undefined): void {
+  enemy.closingIn = undefined;
+  if (player && Math.abs(player.x - enemy.x) <= CONFIG.enemy.legionnaire.standoffRange) {
+    enemy.facing = player.x >= enemy.x ? 1 : -1;
+    enterGuard(enemy);
+    return;
+  }
+  enemy.aiState = 'approach';
+  enemy.aiTicks = 0;
+  enemy.vx = 0;
+}
+
+/** Stands on guard: a beat before the blow, its own for each enemy, so a crowd does not move as one. */
 function enterGuard(enemy: EntityState): void {
-  if (enemy.aiState !== 'guard') {
-    const { holdTicksMin, holdTicksSpan } = CONFIG.enemy.legionnaire;
-    enemy.aiState = 'guard';
-    enemy.aiTicks = 0;
+  const { holdTicksMin, holdTicksSpan } = CONFIG.enemy.legionnaire;
+  // Whoever walked in to strike has already waited.
+  if (!enemy.closingIn) {
     enemy.attackCooldownTicks = Math.max(enemy.attackCooldownTicks, holdTicksMin + (idHash(enemy.id) % holdTicksSpan));
   }
+  enemy.closingIn = undefined;
+  enemy.aiState = 'guard';
+  enemy.aiTicks = 0;
+  enemy.vx = 0;
+}
+
+/** On their feet: the ones a legionnaire queues behind. */
+const IN_LINE: readonly EntityState['aiState'][] = [
+  'approach', 'guard', 'windup', 'slash', 'heavy_windup', 'heavy_slash', 'recover', 'hitstun', 'weakened',
+];
+
+/**
+ * Pixels he can walk before he is `allyGapPx` behind the soldier who goes before him on his side of Kratos (negative: he is
+ * already on top of him). Of two on the same spot, the first of the list goes before.
+ */
+function roomBehindAlly(enemy: EntityState, player: EntityState, allies: readonly EntityState[]): number {
+  const side = enemy.x >= player.x ? 1 : -1;
+  const own = (enemy.x - player.x) * side;
+  let room = Infinity;
+  let after = false;
+  for (const other of allies) {
+    if (other === enemy) {
+      after = true;
+      continue;
+    }
+    if (other.kind !== 'legionnaire' || !IN_LINE.includes(other.aiState) || Math.abs(other.y - enemy.y) > CONFIG.enemy.legionnaire.verticalReachPx) continue;
+    const ahead = own - (other.x - player.x) * side;
+    const itsSide = other.x >= player.x ? 1 : -1;
+    if (itsSide === side && (ahead > 0 || (ahead === 0 && !after))) {
+      room = Math.min(room, ahead - CONFIG.enemy.legionnaire.allyGapPx);
+    }
+  }
+  return room;
+}
+
+/** Too near the one before him; once he starts to step back he goes on until he has his whole place. */
+function isCrowded(room: number, steppingBack: boolean): boolean {
+  const { allyGapPx, crowdedPx } = CONFIG.enemy.legionnaire;
+  return room < (steppingBack ? 0 : crowdedPx - allyGapPx);
 }
 
 /** Fewer than `maxAttackers` other legionnaires are in `windup`, `slash`, `heavy_windup` or `heavy_slash`. */
