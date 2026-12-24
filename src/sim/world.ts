@@ -933,8 +933,8 @@ export class World {
       pressedNow.pop();
     }
 
-    // A roll or magic pressed during a strike waits until the strike lets it out.
-    if (this.strike && !STRIKES[this.strike.id].air && (dodgePressed || magicEdge)) {
+    // A roll or magic pressed during a strike waits until the strike lets it out; a roll pressed in the air, for the deck.
+    if ((this.strike && (dodgePressed || magicEdge)) || (dodgePressed && caster && !caster.grounded)) {
       this.escapeQueued = { action: dodgePressed ?? 'magic', ticks: CONFIG.combat.feel.escapeQueueTicks };
     }
 
@@ -1058,8 +1058,13 @@ export class World {
           this.strike = null;
         }
         // Defence always wins over a basic blow: a roll, a jump, a guard or magic cuts it on the spot.
-        if (this.strike && player.grounded && strikeEvadable(STRIKES[this.strike.id], this.strike.tick)) {
-          const escape = this.escapeQueued?.action;
+        // On the deck any of them also cuts the landing of an air blow, and in the air magic cuts the blow itself.
+        const escape = this.escapeQueued?.action;
+        const airBlow = this.strike !== null && STRIKES[this.strike.id].air === true;
+        if (
+          this.strike && player.grounded &&
+          (airBlow ? strikeLanded(this.strike, player) : strikeEvadable(STRIKES[this.strike.id], this.strike.tick))
+        ) {
           const casts = escape === 'magic' && canStartMagic(player);
           if (casts) {
             magicEdge = true;
@@ -1070,17 +1075,25 @@ export class World {
           if (casts || dodgeEdge || wantsGuard || jumpEdge || this.jumpQueuedTicks > 0) {
             this.strike = null;
           }
+        } else if (this.strike && airBlow && !player.grounded && this.strike.id !== 'harpoon' && escape === 'magic' && canStartMagic(player)) {
+          magicEdge = true;
+          this.strike = null;
+        } else if (!this.strike && player.grounded && escape && escape !== 'magic') {
+          dodgePressed = escape;
+          dodgeEdge = true;
         }
         if (this.escapeQueued) {
           this.escapeQueued.ticks -= 1;
-          if (this.strike === null || this.escapeQueued.ticks <= 0) this.escapeQueued = null;
+          const waitsForDeck = this.escapeQueued.action !== 'magic' && !player.grounded;
+          if ((this.strike === null && !waitsForDeck) || this.escapeQueued.ticks <= 0) this.escapeQueued = null;
         }
         // A jump pressed during a ground strike waits for it to end instead of being lost.
         if (this.strike && jumpEdge) {
           this.jumpQueuedTicks = CONFIG.combat.feel.jumpQueueTicks;
         }
         const jumpNow = jumpEdge || (this.jumpQueuedTicks > 0 && this.strike === null);
-        if (this.strike === null) {
+        // (in the air it is already spent, so it only waits for a deck he is about to touch)
+        if (this.strike === null || airBlow) {
           this.jumpQueuedTicks = jumpNow ? 0 : Math.max(0, this.jumpQueuedTicks - 1);
         }
         // The blow that was waiting comes out now that Kratos is free, as if it had just been pressed.
