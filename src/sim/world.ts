@@ -60,6 +60,13 @@ export function orbMultiplierForImpactCount(impactCount: number): number {
   return multipliers[multiplierIndex];
 }
 
+/** A blow that landed this tick: the point of each body it touched, and how hard it hits. */
+export interface StrikeHitNotice {
+  bodies: { x: number; y: number }[];
+  power: number;
+  kind: 'light' | 'heavy' | 'air';
+}
+
 export class World {
   private tick = 0;
   private entities: EntityState[] = [];
@@ -95,7 +102,7 @@ export class World {
   private impactCount = 0;
   private impactResetTicks = 0;
   private playerLastHp = 100;
-  private strikeHitNotice: { x: number; y: number; power: number; kind: 'light' | 'heavy' | 'air' } | null = null;
+  private strikeHitNotice: StrikeHitNotice | null = null;
   /** What has landed on the seals of the fight since the view last asked. */
   private sealStrikes: SealStrikeNotice[] = [];
   /** A jump pressed during a ground strike, remembered for a few ticks (it fires once the strike ends). */
@@ -273,7 +280,7 @@ export class World {
     const killed = damageEnemy(other, collateralDamage, CONFIG.enemy.legionnaire.knockdownTicks);
     this.registerImpacts(1);
     this.hitstopTicks = Math.max(this.hitstopTicks, hitstop[blow]);
-    this.strikeHitNotice = { x: other.x, y: other.y - 14, power: 20, kind: 'heavy' };
+    this.strikeHitNotice = { bodies: [{ x: other.x, y: other.y - 14 }], power: 20, kind: 'heavy' };
     this.strikeImpactNotice = {
       x: other.x,
       y: other.y,
@@ -614,7 +621,7 @@ export class World {
     return notice;
   }
 
-  consumeStrikeHitNotice(): { x: number; y: number; power: number; kind: 'light' | 'heavy' | 'air' } | null {
+  consumeStrikeHitNotice(): StrikeHitNotice | null {
     const notice = this.strikeHitNotice;
     this.strikeHitNotice = null;
     return notice;
@@ -1531,13 +1538,8 @@ export class World {
             // A heavy blow holds the world a little longer and throws the target back.
             const isHeavy = Boolean(def.heavy || def.damage >= CONFIG.combat.feel.heavyDamage);
             this.hitstopTicks = def.hitstopTicks + (isHeavy ? CONFIG.combat.feel.heavyExtraHitstop : 0);
-            const last = result.hits[result.hits.length - 1];
-            const kind = def.air
-              ? 'air'
-              : isHeavy
-                ? 'heavy'
-                : 'light';
-            this.strikeHitNotice = { x: last.x, y: last.y, power: def.damage, kind };
+            const kind = isHeavy ? 'heavy' : def.air ? 'air' : 'light';
+            this.strikeHitNotice = { bodies: result.hits.map(({ x, y }) => ({ x, y })), power: def.damage, kind };
             if (this.targetPhysics && !def.launch) {
               const knock = isHeavy
                 ? CONFIG.combat.feel.knockbackHeavy
@@ -1747,7 +1749,7 @@ export class World {
                         dust: [target.x - 10, target.x + 10],
                         shake: { px: slamShake.px, ticks: Math.round((slamShake.ms * 60) / 1000) },
                       };
-                      this.strikeHitNotice = { x: target.x, y: target.y - 10, power: 25, kind: 'heavy' };
+                      this.strikeHitNotice = { bodies: [{ x: target.x, y: target.y - 10 }], power: 25, kind: 'heavy' };
                     } else if (wasThrownFlight) {
                       this.strikeImpactNotice = {
                         x: target.x,

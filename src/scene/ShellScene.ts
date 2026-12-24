@@ -99,7 +99,7 @@ export class ShellScene extends Phaser.Scene {
   private prevHydraState = 'none';
   private prevOpenChestsCount = 0;
   private prevFlowState = 'playing';
-  private prevStrikeId: string | null = null;
+  private prevStrike: object | null = null;
   private prevGrabPhase = 'none';
   /** Last grab phase and tick the impact effects saw: they fire on the tick that CROSSES the impact tick, once. */
   private prevFxPhase = 'none';
@@ -386,7 +386,8 @@ export class ShellScene extends Phaser.Scene {
     }
 
     const activeStrike = this.simulation.world.peekStrike();
-    if (activeStrike && activeStrike.tick === 0 && activeStrike.id !== this.prevStrikeId) {
+    // By the blow itself and not by its tick 0: a screen frame can cover several ticks, and triangle can follow triangle.
+    if (activeStrike && activeStrike !== this.prevStrike) {
       const def = STRIKES[activeStrike.id];
       const profile = def.air
         ? 'air'
@@ -395,7 +396,7 @@ export class ShellScene extends Phaser.Scene {
           : 'light';
       this.soundManager?.playStrikeWhoosh(profile);
     }
-    this.prevStrikeId = activeStrike?.id ?? null;
+    this.prevStrike = activeStrike;
 
     const strikeImpact = this.simulation.world.consumeStrikeImpactNotice();
     if (strikeImpact) {
@@ -415,7 +416,7 @@ export class ShellScene extends Phaser.Scene {
     if (strikeHit) {
       // A heavy blow (triangle, plume, the finisher) sparks more, shakes the screen harder and thuds deeper.
       const heavy = strikeHit.kind === 'heavy';
-      this.vfxLayer?.emitCombatSparks(strikeHit.x, strikeHit.y, heavy ? 16 : 8, true);
+      for (const { x, y } of strikeHit.bodies) this.vfxLayer?.emitCombatSparks(x, y, heavy ? 16 : 8, true);
       this.shakeCamera(heavy ? 140 : 70, heavy ? 0.006 : 0.0025);
       this.soundManager?.playStrikeHit(strikeHit.kind);
     }

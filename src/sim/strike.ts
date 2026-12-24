@@ -1990,6 +1990,19 @@ function segmentTouches(a: Vec2, b: Vec2, radius: number, target: EntityState): 
   return false;
 }
 
+/** Where the segment `a`-`b` meets the target's body: its point nearest to the middle of him, kept on the body. */
+function contactPoint(a: Vec2, b: Vec2, target: EntityState): Vec2 {
+  const { halfWidth, halfHeight } = CONFIG.combat.target;
+  const abX = b[0] - a[0];
+  const abY = b[1] - a[1];
+  const along = ((target.x - a[0]) * abX + (target.y - halfHeight - a[1]) * abY) / (abX * abX + abY * abY || 1);
+  const f = Math.max(0, Math.min(1, along));
+  return [
+    Math.max(target.x - halfWidth, Math.min(target.x + halfWidth, a[0] + abX * f)),
+    Math.max(target.y - halfHeight * 2, Math.min(target.y, a[1] + abY * f)),
+  ];
+}
+
 export function startStrike(player: EntityState, id: StrikeId): StrikeState {
   player.vx = 0;
   return { id, tick: 0, originX: player.x, facing: player.facing, hits: [], queued: false };
@@ -2320,7 +2333,7 @@ export function stepStrike(
     if (!touching) {
       continue;
     }
-    const b = touching.b;
+    const contact = contactPoint(touching.a, touching.b, target);
     state.hits.push(key(touching.window));
     const killed = damageEnemy(target, def.damage, def.hitstunTicks);
     if (!killed && def.launch && (target.kind === 'legionnaire' || target.kind === 'archer')) {
@@ -2344,7 +2357,7 @@ export function stepStrike(
         target.aiTicks = 0;
       }
     }
-    result.hits.push({ target, x: b[0], y: b[1], last: !def.impact && touching.window === lastHitWindow(def) });
+    result.hits.push({ target, x: contact[0], y: contact[1], last: !def.impact && touching.window === lastHitWindow(def) });
   }
   // One-shot effects of a phase starting on this tick (flash, dust, shake).
   const { phase, start } = strikePhaseAt(def, state.tick);
