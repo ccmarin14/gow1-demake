@@ -120,7 +120,7 @@ Criterio: se implementa lo que respaldan el manual oficial, el cartel del juego 
 | *Plume of Prometheus* | □ □ △ | Azote al suelo 19 ticks después de △ | **26 ticks**, con el mismo recorrido de las hojas; 20 de daño y fuego | StrategyWiki, Supercheats (□□△, nivel 1); video: 32 a 36 ticks | **Cambió.** |
 | *Plume* tras 3 o 4 □ | □ ×3-4 △ | Sale igual que tras 2, pero a ritmo rápido se perdían □ | Igual, **a cualquier ritmo** | Decisión del usuario (D-41) | **Cambió.** |
 | *Spirit of Hercules* | □ ×5 △ | 64 de daño en dos impactos; con menos de unos 18 ticks entre toques salía *Plume*; salto de 10 px | **Sale siempre tras 5 □ pulsados**, con un **salto de 24 px** (media altura de Kratos); mismo daño | Decisión del usuario (D-41). Supercheats da el nombre a △△△, de nivel 3 | **Cambió.** |
-| □ aéreos | □ ×3 en el aire | Tres golpes de 10, impactos en 4, 10 y 22 | Igual | Cartel AIR □□□ y manual ("ataque horizontal"); video: 18, 30 y 54 | Botón y golpes coinciden; van al doble de rápido: en la lista. |
+| □ aéreos | □ ×3 en el aire | Tres golpes de 10, impactos en 4, 10 y 22; ninguno bajaba de la cintura | Los dos primeros, igual; **el tercero baja en diagonal hasta la línea de los pies** y alcanza a un soldado de pie | Cartel AIR □□□ y manual ("ataque horizontal"); video: 18, 30 y 54, y el tercero termina a la altura de los pies (25,8 a 26,0 s) | **Cambió** la trayectoria del tercero. Van al doble de rápido: en la lista. |
 | △ aéreo | △ en el aire | Lazo vertical y caída, impacto en el tick 14 | Igual | Cartel AIR △, manual ("ataque vertical"); video: 20 | Coincide. |
 | *Orion's Harpoon* | ○ con un enemigo en el aire | Desde el suelo o el aire; ○ otra vez lo repite | Igual | StrategyWiki, Supercheats (*Death Bounce*); el video lo muestra desde el suelo y repetido | Coincide. |
 | *Icarus Lift* | ✕ ✕ | Doble salto: 1,5 alturas, 58 ticks en el aire | Igual | StrategyWiki, Supercheats; video: 1,4 y 1,55 alturas en dos tomas, 66 ticks | Coincide. Un golpe aéreo lo gasta (D-40): en la lista. |
@@ -139,10 +139,18 @@ Criterio: se implementa lo que respaldan el manual oficial, el cartel del juego 
 | Caída y aterrizaje | — | Sin pausa: cualquier botón sale al tocar el suelo | Igual; **○ y R1 pulsados justo antes también salen** | Video: queda agachado unos 0,25 s si no se pulsa nada | Coincide en el control; la pose, en la lista. |
 | Bajar de plataformas | Abajo + ✕ | Adición del 2D | Igual | Sin equivalente | En la lista. |
 | Alcance del agarre | ○ | 64 px (1,3 alturas), quieto, corriendo o al salir de una rodada | Igual | Supercheats (agarrar al salir de la rodada); alcance sin medida fiable | Coincide en cuándo sale. |
-| *Ira de Poseidón* | L2 | Magia activa | Igual | Manual; no es un golpe de las Espadas | Coincide; se recibe en el altar (D-63). |
+| *Ira de Poseidón* | L2 | Lanzada en un salto no tocaba a nadie de pie, aunque la onda le cruzara el cuerpo | **Alcanza a quien la onda atraviesa** | Manual; guía Prima (versión aérea) | **Cambió** en el aire; en el suelo, igual. Se recibe en el altar (D-63). |
 | Remate contextual | ○ sobre un enemigo débil | Inalcanzable con el legionario (C-O1) | Igual | Supercheats: solo enemigos grandes | En la lista. |
 
-**Cómo se encadenan.** `scripts/verify/move-lab.mjs` imprime la tabla completa. Correr, caminar, girar y aterrizar no retrasan ningún botón. Desde la rodada todo sale al terminar, y la *Ira* al instante. En el aire, □, △ y la magia salen al instante; ○, R1, L1 y otra rodada esperan al suelo si está cerca. No sale nada distinto de L1 durante un ○ fallado, un R1 fallado ni la magia: es su costo.
+**Ninguna orden se pierde (D-67).** Es la regla de ○ llevada a todos los ataques:
+
+- **Cierres** (□6, △, *Plume*, *Spirit* y lanzador): desde que la hoja empieza a cortar se guarda el último botón pulsado, y sale en cuanto las hojas vuelven, sin esperar el resto del gesto. Rodar, saltar, ○ y la *Ira* se guardan desde el primer instante. □ y △ pulsados antes del corte no cuentan: son el mismo golpe pulsado de más.
+- **Lanzador, ✕ y □:** aunque se pulsen seguidos, Kratos salta y golpea arriba. El primer □ aéreo lo sube hasta el soldado, y conectan los tres.
+- **Al caer:** lo pulsado a menos de `landingPressPx` del suelo sale al tocarlo, por lento que baje.
+- **Golpeado o tras un R1 fallado:** el último botón sale cuando recupera el control. El precio de fallar R1 no cambia, y repetir R1 no se guarda.
+- **Alcance:** si el golpe anterior empujó al soldado fuera del siguiente, Kratos da el paso que falta (hasta `chainStepMaxPx`).
+
+**Cómo se encadenan.** `scripts/verify/attack-lab.mjs` y `move-lab.mjs` imprimen las tablas completas. Correr, caminar, girar y aterrizar no retrasan ningún botón. Desde la rodada todo sale al terminar, y la *Ira* al instante. En el aire, □, △ y la magia salen al instante; ○, R1, L1 y otra rodada esperan al suelo si está cerca. Durante un ○ fallado, un R1 fallado o la magia no sale nada distinto de L1: es su costo.
 
 Fuera de alcance por ahora: trepar, cuerdas, vigas, nadar, balancearse y empujar objetos.
 
@@ -205,7 +213,7 @@ Fuera de alcance por ahora: trepar, cuerdas, vigas, nadar, balancearse y empujar
 | Bloquear con `Q` en suelo | Guardia frontal con ambas espadas alzadas (`guard-a` al subir, `guard-b` en guardia sostenida); la pose sostenida está aprobada (BL-28) | Fuente + decisión del usuario |
 | Contraataque con R1 (`U`) | En el suelo y con las manos libres, o cortando un □ o △ básico, desvía desde el tick en que se pulsa y durante `counter.windowTicks` (8) los golpes y flechas de frente, sin daño, y aturde al atacante. La dirección pulsada a la vez gira a Kratos. Al desviar, el tiempo va lento medio segundo y Kratos queda libre | Orden del usuario (D-65); el video muestra el momento lento |
 | Precio de fallar R1 | Si no desvió nada, `counter.missTicks` (18) sin poder cubrirse, rodar, saltar, atacar ni lanzar magia, y los golpes entran completos: pulsarlo sin parar cubre menos de un tercio del tiempo | Decisión del equipo; sin fuente |
-| Desvío con L1 | Los primeros `parryWindowTicks` (6) de la guardia desvían igual | Fuente (*Hades Reverse*) |
+| Desvío con L1 | Los primeros `parryWindowTicks` (6) de la guardia desvían igual. Un toque, por corto que sea, abre la ventana entera y luego la guardia baja; un golpe o una rodada no esperan a que se cierre | Fuente (*Hades Reverse*); la duración mínima es del equipo |
 | Bloqueo sostenido | Los ataques bloqueables de frente no quitan vida; un ataque desde atrás alcanza a Kratos | Decisión del usuario |
 | Golpe que rompe la guardia | No pertenece a los ataques del legionario inicial; queda para otros enemigos. El mordisco de la hidra mayor contra el soporte alto es una excepción que falta identificar en el juego | Decisión del usuario |
 

@@ -339,11 +339,11 @@ describe('Plume of Prometheus data', () => {
 });
 
 describe('Plume of Prometheus in the world', () => {
-  it('starts on triangle in square 2\'s chain window and runs 50 ticks; I during it does nothing', () => {
+  it('starts on triangle in square 2\'s chain window and runs 50 ticks; I before it lands does nothing', () => {
     const world = plumeWorld();
     assert.equal(world.snapshot().strike?.id, 'plume');
     assert.equal(world.snapshot().strike?.entry?.id, 'square2');
-    for (let i = 0; i < 49; i += 1) world.step(i % 5 === 0 ? ['heavy-attack'] : []);
+    for (let i = 0; i < 49; i += 1) world.step(i < 14 && i % 5 === 0 ? ['heavy-attack'] : []);
     assert.equal(world.snapshot().strike?.id, 'plume');
     assert.equal(world.snapshot().strike?.tick, 49);
     world.step([]);

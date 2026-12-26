@@ -769,6 +769,8 @@ const SQUARE6: StrikeDef = {
   hitstopTicks: 4,
   trailSamplesPerTick: 6,
   trailFadeWidthPx: 4,
+  // Once the blades are on their way back the next button cuts what is left of it.
+  cancel: { from: 'recall', fromTick: 2 },
 };
 
 /** Restrained crescent of the triangle's two blades, cut as soon as it leaves its blade. */
@@ -1308,13 +1310,14 @@ const AIR3: StrikeDef = {
     near: {
       // Near shoulder of the slash (aq3-b).
       shoulder: [-1.9, -30.5],
-      // Up behind the head, over it and down ahead in a diagonal.
-      track: [[-11.5, -12.5], [-11.5, -12.5], [4.1, -21.5], [26.9, -19.5], [49.8, -7.5], [70.6, 8.5], [89.3, 24.5], [89.3, 24.5]],
+      // Up behind the head, over it and down ahead in a diagonal that ends level with his feet (GoW 1, 25.9 s): it is the
+      // one of the three that comes down on whoever stands on the deck.
+      track: [[-11.5, -12.5], [-11.5, -12.5], [4.1, -21.5], [28.9, -13.5], [48.8, 7.5], [66.6, 24.5], [89.3, 33.5], [89.3, 33.5]],
       chainFrom: 0,
       motion: {
         wind: { kind: 'carry' },
         arc: { kind: 'track', from: 0, to: 0.45, ease: 'linear' },
-        slash: { kind: 'track', from: 0.45, to: 1, ease: 'linear' },
+        slash: { kind: 'track', from: 0.45, to: 1, ease: 'out' },
         settle: { kind: 'recall', sagPx: 4 },
       },
       // The arc and the slash are one stroke: the same width, so the third hit reads as a line.
@@ -2093,6 +2096,20 @@ function owesSquares(state: StrikeState): boolean {
   return thrown > 0 && Math.min(squaresPressed(state), SQUARES_FOR_SPIRIT) > thrown;
 }
 
+/** First tick on which each strike can hit (0 when it never does). */
+const firstCuts = new Map<StrikeId, number>();
+
+/** Whether the strike has begun to cut: from here on a press is meant for what comes after it. */
+export function strikeHasCut(state: StrikeState): boolean {
+  let first = firstCuts.get(state.id);
+  if (first === undefined) {
+    const def = STRIKES[state.id];
+    first = def.blades.near?.active || def.blades.far?.active ? strikeActiveTicks(def).first : 0;
+    firstCuts.set(state.id, first);
+  }
+  return state.tick >= first;
+}
+
 /** Whether the strike can take `button` into its combo (a finisher takes none). */
 export function strikeTakes(state: StrikeState, button: 'light' | 'heavy'): boolean {
   const def = STRIKES[state.id];
@@ -2165,6 +2182,41 @@ export function holdForNextBlow(previous: StrikeState, next: StrikeState, target
       target.hitstunTicks = Math.max(target.hitstunTicks, ticks);
     }
   }
+}
+
+/** How far ahead of Kratos the middle of a soldier can be for each strike to be sure of him (px). */
+const reaches = new Map<StrikeId, number>();
+function sureReach(def: StrikeDef): number {
+  let reach = reaches.get(def.id);
+  if (reach === undefined) {
+    let farthest = 0;
+    for (let tick = 0; tick < strikeLength(def); tick += 1) {
+      const from = strikeAdvanceAt(def, 0);
+      for (const segment of strikeHitSegments(def, tick)) for (const [x] of segment) farthest = Math.max(farthest, x - from);
+    }
+    reach = farthest + CONFIG.combat.target.halfWidth - CONFIG.combat.feel.chainReachMarginPx;
+    reaches.set(def.id, reach);
+  }
+  return reach;
+}
+
+/**
+ * Links two blows of a combo: when the soldier the first one hit has been driven out of reach of the next, Kratos steps
+ * in after him while it comes round, only as far as it needs. Each cut throws him back a little further than the combo
+ * walks, so from arm's length the third square and Plume fell a few pixels short.
+ */
+export function stepAfterHim(previous: StrikeState, next: StrikeState, player: EntityState, targets: readonly EntityState[]): void {
+  const def = STRIKES[next.id];
+  if (def.air || !player.grounded) return;
+  let nearest = Infinity;
+  for (const target of targets) {
+    if (target.isDead || !target.grounded || !previous.hits.some((key) => key === target.id || key.startsWith(`${target.id}@`))) continue;
+    const slide = (target.vx * Math.abs(target.vx)) / (2 * CONFIG.combat.target.groundFriction);
+    const ahead = (target.x + slide - player.x) * next.facing;
+    if (ahead > 0) nearest = Math.min(nearest, ahead);
+  }
+  const short = nearest - sureReach(def);
+  if (short > 0 && Number.isFinite(short)) next.stepPx = Math.min(CONFIG.combat.feel.chainStepMaxPx, short);
 }
 
 /**
@@ -2350,7 +2402,9 @@ export function stepStrike(
   }
   player.vx = 0;
   player.facing = state.facing;
-  const step = strikeAdvanceAt(def, state.tick) - strikeAdvanceAt(def, state.tick - 1);
+  const stepTicks = state.stepPx ? strikeActiveTicks(def).last : 0;
+  const step = strikeAdvanceAt(def, state.tick) - strikeAdvanceAt(def, state.tick - 1)
+    + (state.tick <= stepTicks ? (state.stepPx ?? 0) / stepTicks : 0);
   player.x = Math.max(minX, Math.min(maxX, player.x + state.facing * step));
   state.originX = player.x - state.facing * strikeAdvanceAt(def, state.tick);
 

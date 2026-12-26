@@ -199,7 +199,9 @@ export function stepMagic(
       const dx = targetEffectiveX - player.x;
       // The wave is drawn at the feet (groundY = player.y), so the damage
       // ellipse must be centred there too instead of at the sprite torso.
-      const dy = target.y - player.y;
+      // Cast in the air it runs under his feet and crosses the body of whoever stands lower, not only his feet.
+      const bodyHeight = CONFIG.combat.target.halfHeight * 2;
+      const dy = target.y > player.y ? Math.max(0, target.y - bodyHeight - player.y) : target.y - player.y;
       const inWave =
         (dx / waveRadius) ** 2 + (dy / waveHalfHeight) ** 2 <= 1;
 

@@ -113,6 +113,8 @@ export interface StrikeSnapshot {
   queued: boolean;
   /** Direction held with the queued press: the next strike turns that way. */
   queuedDirection?: -1 | 1;
+  /** How far Kratos steps in, over the blow, after a soldier the previous one drove out of reach (px). */
+  stepPx?: number;
   /** The queued press was triangle: the chain's `heavy` strike starts. */
   queuedHeavy?: boolean;
   /** Squares pressed since the combo began, also the ones that have not come out: they decide what triangle gives. */

@@ -320,13 +320,13 @@ describe('square 6 hits', () => {
 });
 
 describe('square 5 -> square 6 in the world', () => {
-  it('chains on J during the square-5 hold, runs 34 ticks and steps 6 px; J during it does nothing', () => {
+  it('chains on J during the square-5 hold, runs 34 ticks and steps 6 px; J before it lands does nothing', () => {
     const { world, x0 } = square6World();
     const strike = world.snapshot().strike;
     assert.equal(strike?.id, 'square6');
     assert.equal(strike?.tick, 0);
     assert.equal(strike?.entry?.id, 'square5');
-    for (let i = 0; i < 33; i += 1) world.step(i % 3 === 0 ? ['light-attack'] : []);
+    for (let i = 0; i < 33; i += 1) world.step(i < 9 && i % 3 === 0 ? ['light-attack'] : []);
     assert.equal(world.snapshot().strike?.id, 'square6');
     assert.equal(world.snapshot().strike?.tick, 33);
     world.step([]);

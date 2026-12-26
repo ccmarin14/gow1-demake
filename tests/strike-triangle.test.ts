@@ -264,14 +264,14 @@ describe('triangle against a close enemy', () => {
 });
 
 describe('triangle in the world', () => {
-  it('starts on the I press from idle on the ground, lasts 42 ticks; I and J during it do nothing', () => {
+  it('starts on the I press from idle on the ground, lasts 42 ticks; I and J before it lands do nothing', () => {
     const world = playingWorld();
     world.step(['heavy-attack']);
     const strike = world.snapshot().strike;
     assert.equal(strike?.id, 'triangle');
     assert.equal(strike?.tick, 0);
     for (let i = 0; i < 41; i += 1) {
-      world.step(i % 4 === 0 ? ['heavy-attack'] : i % 4 === 2 ? ['light-attack'] : []);
+      world.step(i > 9 ? [] : i % 4 === 0 ? ['heavy-attack'] : i % 4 === 2 ? ['light-attack'] : []);
       assert.equal(world.snapshot().strike?.id, 'triangle');
     }
     assert.equal(world.snapshot().strike?.tick, 41);

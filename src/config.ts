@@ -496,6 +496,8 @@ export const CONFIG = {
        */
       airHeavyHangGravity: 200,
       graceAirGravity: 0.5,
+      /** How hard Kratos goes up as an air square starts under a soldier (px/s2): enough to be level with him as it lashes. */
+      airChaseGravity: 1000,
       /** Height (px over the deck) a launched soldier tops out at when Kratos leaps after him with Ascension. */
       ascensionCarryPx: 100,
       /** An air square holds a soldier in the air up to this far over Kratos' feet (px), pushing him at most this fast. */
@@ -503,6 +505,14 @@ export const CONFIG = {
       airHoldMaxVy: 150,
       minAirHeavyAltitudePx: 32,
       landingAttackBufferTicks: 8,
+      /**
+       * The step Kratos takes in a combo after a soldier who was driven out of reach: at most this far, until he is this
+       * far inside the reach of the next blow (px).
+       */
+      chainStepMaxPx: 18,
+      chainReachMarginPx: 4,
+      /** On the way down and this close to the deck (px), a press waits for it as long as the fall takes. */
+      landingPressPx: 20,
       heavyDamage: 20,
       heavyExtraHitstop: 3,
       knockbackLight: 90,

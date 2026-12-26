@@ -64,8 +64,10 @@ export function stepGuard(entity: EntityState, wantsGuard: boolean): void {
   }
   if (entity.counterFrom !== undefined) return;
 
+  // A tap, however short, opens the whole parry window: the guard comes down once it has closed.
+  const drops = !wantsGuard && entity.hitstunTicks > 0;
   if (entity.guardPhase === 'startup') {
-    if (!wantsGuard) {
+    if (drops) {
       entity.guardPhase = 'recovery';
       entity.guardTicks = 0;
       entity.parryActive = false;
@@ -81,7 +83,7 @@ export function stepGuard(entity: EntityState, wantsGuard: boolean): void {
   }
 
   if (entity.guardPhase === 'active') {
-    if (!wantsGuard) {
+    if (drops || (!wantsGuard && entity.guardTicks >= CONFIG.player.guard.parryWindowTicks)) {
       entity.guardPhase = 'recovery';
       entity.guardTicks = 0;
       entity.parryActive = false;
