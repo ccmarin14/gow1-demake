@@ -7,6 +7,7 @@ Usage:
     {
       "camera_yaw_deg": 45,                      # optional, overrides the config
       "rotations": {"spine_02": [[1, 0, 0], -10]}, # bone-local axis, degrees
+      "subframe": 0.4,                           # optional, adds to the action frame
       "ik": {"hand_r": {"target": [x, y, z], "pole": [x, y, z]}}
     }
 `ik` places a hand at a world point (meters; the model faces -Y, up is +Z,
@@ -378,7 +379,17 @@ def fit_groups(label: str) -> None:
 
 
 for number in frames:
-    scene.frame_set(number)
+    scene.frame_set(number, subframe=pose.get("subframe", 0))
+    if "subframe" in pose:
+        # Rendering evaluates the action again, and between two frames it does not give the pose just measured:
+        # hold this one. (Only here: the older poses were judged by eye as they come out.)
+        held = {item.name: (item.location.copy(), item.rotation_quaternion.copy(), item.scale.copy()) for item in armature.pose.bones}
+        bpy.app.handlers.frame_change_post.remove(apply_bulk)
+        armature.animation_data_clear()
+        for item in armature.pose.bones:
+            item.rotation_mode = "QUATERNION"
+            item.location, item.rotation_quaternion, item.scale = held[item.name]
+        bpy.context.view_layer.update()
     fit_groups(os.path.basename(out_dir.rstrip("/")) + f"_{number}")
     stem = os.path.join(out_dir, f"{action_name}_{number:03d}")
     scene.render.filepath = stem + ".png"

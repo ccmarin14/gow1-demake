@@ -2252,5 +2252,373 @@
       36.6,
       30.3
     ]
+  },
+  "kratos-run-short-00": {
+    "back": [
+      34.4,
+      28.5
+    ],
+    "spineRad": 2.081,
+    "hand": [
+      40.5,
+      35.2
+    ],
+    "farHand": [
+      33.7,
+      30.6
+    ],
+    "shoulder": [
+      36.7,
+      27.7
+    ],
+    "farShoulder": [
+      35.6,
+      24.4
+    ]
+  },
+  "kratos-run-short-01": {
+    "back": [
+      34.4,
+      27.0
+    ],
+    "spineRad": 2.092,
+    "hand": [
+      30.8,
+      30.0
+    ],
+    "farHand": [
+      40.7,
+      34.2
+    ],
+    "shoulder": [
+      33.7,
+      23.9
+    ],
+    "farShoulder": [
+      38.9,
+      25.3
+    ]
+  },
+  "kratos-run-short-02": {
+    "back": [
+      34.5,
+      23.7
+    ],
+    "spineRad": 2.118,
+    "hand": [
+      25.9,
+      25.1
+    ],
+    "farHand": [
+      42.8,
+      32.3
+    ],
+    "shoulder": [
+      32.9,
+      19.9
+    ],
+    "farShoulder": [
+      40.2,
+      23.3
+    ]
+  },
+  "kratos-run-short-03": {
+    "back": [
+      34.4,
+      24.6
+    ],
+    "spineRad": 2.08,
+    "hand": [
+      24.6,
+      25.6
+    ],
+    "farHand": [
+      44.4,
+      32.2
+    ],
+    "shoulder": [
+      32.5,
+      20.4
+    ],
+    "farShoulder": [
+      40.1,
+      24.2
+    ]
+  },
+  "kratos-run-short-04": {
+    "back": [
+      34.2,
+      28.4
+    ],
+    "spineRad": 2.041,
+    "hand": [
+      26.6,
+      31.6
+    ],
+    "farHand": [
+      44.8,
+      34.1
+    ],
+    "shoulder": [
+      32.4,
+      24.8
+    ],
+    "farShoulder": [
+      39.3,
+      27.0
+    ]
+  },
+  "kratos-run-short-05": {
+    "back": [
+      34.3,
+      26.9
+    ],
+    "spineRad": 2.066,
+    "hand": [
+      35.2,
+      34.5
+    ],
+    "farHand": [
+      38.6,
+      29.1
+    ],
+    "shoulder": [
+      35.2,
+      25.5
+    ],
+    "farShoulder": [
+      36.5,
+      23.2
+    ]
+  },
+  "kratos-run-short-06": {
+    "back": [
+      34.4,
+      23.5
+    ],
+    "spineRad": 2.098,
+    "hand": [
+      40.0,
+      31.8
+    ],
+    "farHand": [
+      33.7,
+      24.4
+    ],
+    "shoulder": [
+      37.1,
+      23.1
+    ],
+    "farShoulder": [
+      35.5,
+      19.2
+    ]
+  },
+  "kratos-run-short-07": {
+    "back": [
+      34.5,
+      24.6
+    ],
+    "spineRad": 2.112,
+    "hand": [
+      41.9,
+      32.5
+    ],
+    "farHand": [
+      31.6,
+      25.1
+    ],
+    "shoulder": [
+      37.8,
+      24.6
+    ],
+    "farShoulder": [
+      35.3,
+      20.1
+    ]
+  },
+  "kratos-walk-00": {
+    "back": [
+      34.0,
+      26.0
+    ],
+    "spineRad": 2.01,
+    "hand": [
+      35.6,
+      34.9
+    ],
+    "farHand": [
+      29.7,
+      33.6
+    ],
+    "shoulder": [
+      34.3,
+      23.2
+    ],
+    "farShoulder": [
+      36.3,
+      23.3
+    ]
+  },
+  "kratos-walk-01": {
+    "back": [
+      34.2,
+      24.9
+    ],
+    "spineRad": 2.023,
+    "hand": [
+      34.8,
+      34.0
+    ],
+    "farHand": [
+      30.2,
+      32.4
+    ],
+    "shoulder": [
+      34.6,
+      22.2
+    ],
+    "farShoulder": [
+      36.7,
+      22.1
+    ]
+  },
+  "kratos-walk-02": {
+    "back": [
+      34.3,
+      24.0
+    ],
+    "spineRad": 2.016,
+    "hand": [
+      29.8,
+      32.8
+    ],
+    "farHand": [
+      33.6,
+      32.5
+    ],
+    "shoulder": [
+      34.2,
+      21.3
+    ],
+    "farShoulder": [
+      37.3,
+      21.2
+    ]
+  },
+  "kratos-walk-03": {
+    "back": [
+      34.2,
+      24.1
+    ],
+    "spineRad": 1.984,
+    "hand": [
+      27.0,
+      32.1
+    ],
+    "farHand": [
+      38.0,
+      33.2
+    ],
+    "shoulder": [
+      33.5,
+      21.3
+    ],
+    "farShoulder": [
+      37.5,
+      21.3
+    ]
+  },
+  "kratos-walk-04": {
+    "back": [
+      34.0,
+      26.0
+    ],
+    "spineRad": 1.971,
+    "hand": [
+      25.7,
+      33.4
+    ],
+    "farHand": [
+      40.9,
+      34.8
+    ],
+    "shoulder": [
+      33.0,
+      23.1
+    ],
+    "farShoulder": [
+      37.6,
+      23.1
+    ]
+  },
+  "kratos-walk-05": {
+    "back": [
+      33.9,
+      24.9
+    ],
+    "spineRad": 1.991,
+    "hand": [
+      25.4,
+      32.1
+    ],
+    "farHand": [
+      39.7,
+      34.0
+    ],
+    "shoulder": [
+      33.0,
+      22.0
+    ],
+    "farShoulder": [
+      37.6,
+      22.1
+    ]
+  },
+  "kratos-walk-06": {
+    "back": [
+      33.8,
+      24.0
+    ],
+    "spineRad": 2.01,
+    "hand": [
+      27.2,
+      32.2
+    ],
+    "farHand": [
+      34.5,
+      32.9
+    ],
+    "shoulder": [
+      33.3,
+      21.2
+    ],
+    "farShoulder": [
+      37.2,
+      21.4
+    ]
+  },
+  "kratos-walk-07": {
+    "back": [
+      33.8,
+      24.1
+    ],
+    "spineRad": 2.008,
+    "hand": [
+      31.2,
+      33.2
+    ],
+    "farHand": [
+      31.3,
+      32.2
+    ],
+    "shoulder": [
+      33.8,
+      21.3
+    ],
+    "farShoulder": [
+      36.6,
+      21.5
+    ]
   }
 }

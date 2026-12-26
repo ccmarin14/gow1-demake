@@ -97,6 +97,22 @@
     "guard-a": { "action": "Idle_Loop", "frame": 0, "pose": "guard-a.json", "ground": true },
     "guard-b": { "action": "Idle_Loop", "frame": 0, "pose": "guard-b.json", "ground": true },
     "grab-toss-stab": { "action": "Idle_Loop", "frame": 0, "pose": "grab-toss-stab.json", "ground": true },
-    "grab-toss-raise": { "action": "Idle_Loop", "frame": 0, "pose": "grab-toss-raise.json", "ground": true }
+    "grab-toss-raise": { "action": "Idle_Loop", "frame": 0, "pose": "grab-toss-raise.json", "ground": true },
+    "run-short-00": { "action": "Jog_Fwd_Loop", "frame": 1, "pose": "run-short-00.json", "ground": false },
+    "run-short-01": { "action": "Jog_Fwd_Loop", "frame": 4, "pose": "run-short-01.json", "ground": false },
+    "run-short-02": { "action": "Jog_Fwd_Loop", "frame": 6, "pose": "run-short-02.json", "ground": false },
+    "run-short-03": { "action": "Jog_Fwd_Loop", "frame": 9, "pose": "run-short-03.json", "ground": false },
+    "run-short-04": { "action": "Jog_Fwd_Loop", "frame": 12, "pose": "run-short-04.json", "ground": false },
+    "run-short-05": { "action": "Jog_Fwd_Loop", "frame": 15, "pose": "run-short-05.json", "ground": false },
+    "run-short-06": { "action": "Jog_Fwd_Loop", "frame": 18, "pose": "run-short-06.json", "ground": false },
+    "run-short-07": { "action": "Jog_Fwd_Loop", "frame": 20, "pose": "run-short-07.json", "ground": false },
+    "walk-00": { "action": "Walk_Loop", "frame": 0, "pose": "walk-00.json", "ground": true },
+    "walk-01": { "action": "Walk_Loop", "frame": 4, "pose": "walk-01.json", "ground": true },
+    "walk-02": { "action": "Walk_Loop", "frame": 8, "pose": "walk-02.json", "ground": true },
+    "walk-03": { "action": "Walk_Loop", "frame": 12, "pose": "walk-03.json", "ground": true },
+    "walk-04": { "action": "Walk_Loop", "frame": 16, "pose": "walk-04.json", "ground": true },
+    "walk-05": { "action": "Walk_Loop", "frame": 20, "pose": "walk-05.json", "ground": true },
+    "walk-06": { "action": "Walk_Loop", "frame": 24, "pose": "walk-06.json", "ground": true },
+    "walk-07": { "action": "Walk_Loop", "frame": 28, "pose": "walk-07.json", "ground": true }
   }
 }

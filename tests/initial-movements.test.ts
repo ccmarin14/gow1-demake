@@ -59,25 +59,31 @@ describe('walk and run', () => {
   });
 });
 
-describe('the walk is seen as a walk', () => {
-  /** Column of the foot nearest to the deck in a run frame, and its row. */
-  const foot = (frame: number) => {
-    const rows = readFileSync(`grids/kratos/run-0${frame}.txt`, 'utf8').split('\n').filter((line) => line && !line.startsWith('#'));
-    const y = rows.findLastIndex((line) => /[^. ]/.test(line));
-    const columns = [...rows[y]].flatMap((cell, x) => (/[^. ]/.test(cell) ? [x] : []));
-    return { y, x: (columns[0] + columns.at(-1)!) / 2 };
+describe('the run and the walk do not slide', () => {
+  /** The feet by the deck in a frame (its last three rows): the middle column of each, left to right, and the lowest row drawn. */
+  const feet = (name: string) => {
+    const rows = readFileSync(`grids/kratos/${name}.txt`, 'utf8').split('\n').filter((line) => line && !line.startsWith('#'));
+    const low = rows.findLastIndex((line) => /[^. ]/.test(line));
+    const seen = [...rows[55]].map((_, x) => (rows.slice(53, 56).some((row) => /[^. ]/.test(row[x])) ? '#' : '.')).join('');
+    return { low, x: [...seen.matchAll(/#+/g)].map((run) => run.index + (run[0].length - 1) / 2) };
   };
 
-  it('uses only the frames with a foot on the deck', () => {
-    for (const frame of P.walk.frames) assert.ok(foot(frame).y >= 54, `frame ${frame}`);
+  it('the walk always has a foot on the deck', () => {
+    for (let i = 0; i < 8; i += 1) assert.equal(feet(`walk-0${i}`).low, 55, `frame ${i}`);
   });
 
-  it('goes at the pace of the planted foot: it stays put on the deck', () => {
-    const { frames, stridePx } = P.walk;
-    const step = stridePx / frames.length;
-    for (const [a, b] of [[0, 1], [1, 2]]) {
-      const back = foot(a).x - foot(b).x;
-      assert.ok(Math.abs(back - step) <= 2, `from ${a} to ${b} the foot goes ${back} back and the body ${step} on`);
+  it('the run has a flight after each step, with both feet off the deck', () => {
+    for (const i of [0, 1, 4, 5]) assert.equal(feet(`run-short-0${i}`).low, 55, `frame ${i}`);
+    for (const i of [2, 3, 6, 7]) assert.ok(feet(`run-short-0${i}`).low < 55, `frame ${i}`);
+  });
+
+  it('both go at the pace of the planted foot: it stays put on the deck', () => {
+    for (const [name, stride, pairs] of [['walk', P.walk.stridePx, [[1, 3], [5, 7]]], ['run-short', P.run.stridePx, [[0, 1], [4, 5]]]] as const) {
+      for (const [a, b] of pairs) {
+        const back = feet(`${name}-0${a}`).x.at(-1)! - feet(`${name}-0${b}`).x[0];
+        const on = (stride / 8) * (b - a);
+        assert.ok(Math.abs(back - on) <= 2, `${name} ${a} to ${b}: the foot goes ${back} back and the body ${on} on`);
+      }
     }
   });
 

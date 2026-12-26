@@ -55,19 +55,18 @@ run: {
   // cadence the clip was drawn for, `stridePx` is how far the body travels
   // in one full cycle. Playing at `speed / stridePx` cycles per second is the
   // no-slide rule: one loop must cover one stride of ground.
-  // The 8 frames sample every other frame of the 16-frame sprint clip.
+  // The 8 frames sample the jog clip of the model with a shorter swing of the legs (scripts/pose_render/gait.py).
   frameRate: 15,
-  // Foot excursion on the run frames is x 14..48 (34 px peak to peak), x 2.
-  stridePx: 68,
+  // The planted foot goes back 11 px from one frame to the next, times eight: the flight covers the rest of the ground.
+  stridePx: 88,
   minTimeScale: 0.35,
   maxTimeScale: 2,
   idleSpeedThreshold: 1,
 },
-/** The walk is played with the run frames that have a foot on the ground, at the pace of that foot. */
+/** His own walk, 8 frames (`WALK_KEYS`), always with a foot on the deck. */
 walk: {
-  frames: [0, 1, 2, 4, 5, 6] as const,
-  // The planted foot goes back 9 to 11 px from one frame to the next (x 40, 32 and 21 of the canvas), times six.
-  stridePx: 58,
+  // The planted foot goes back 5.5 px from one frame to the next, times eight.
+  stridePx: 44,
 },
 idle: {
   // Tired panting: one breath (exhale, mid, inhale, mid) per second.

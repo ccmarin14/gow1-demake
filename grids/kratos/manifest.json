@@ -596,6 +596,102 @@
       "state": "magic",
       "grounded": true,
       "png": "kratos-magic-tension"
+    },
+    {
+      "file": "run-short-00.txt",
+      "state": "run-short",
+      "grounded": true,
+      "png": "kratos-run-short-00"
+    },
+    {
+      "file": "run-short-01.txt",
+      "state": "run-short",
+      "grounded": true,
+      "png": "kratos-run-short-01"
+    },
+    {
+      "file": "run-short-02.txt",
+      "state": "run-short",
+      "grounded": false,
+      "png": "kratos-run-short-02"
+    },
+    {
+      "file": "run-short-03.txt",
+      "state": "run-short",
+      "grounded": false,
+      "png": "kratos-run-short-03"
+    },
+    {
+      "file": "run-short-04.txt",
+      "state": "run-short",
+      "grounded": true,
+      "png": "kratos-run-short-04"
+    },
+    {
+      "file": "run-short-05.txt",
+      "state": "run-short",
+      "grounded": true,
+      "png": "kratos-run-short-05"
+    },
+    {
+      "file": "run-short-06.txt",
+      "state": "run-short",
+      "grounded": false,
+      "png": "kratos-run-short-06"
+    },
+    {
+      "file": "run-short-07.txt",
+      "state": "run-short",
+      "grounded": false,
+      "png": "kratos-run-short-07"
+    },
+    {
+      "file": "walk-00.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "kratos-walk-00"
+    },
+    {
+      "file": "walk-01.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "kratos-walk-01"
+    },
+    {
+      "file": "walk-02.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "kratos-walk-02"
+    },
+    {
+      "file": "walk-03.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "kratos-walk-03"
+    },
+    {
+      "file": "walk-04.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "kratos-walk-04"
+    },
+    {
+      "file": "walk-05.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "kratos-walk-05"
+    },
+    {
+      "file": "walk-06.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "kratos-walk-06"
+    },
+    {
+      "file": "walk-07.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "kratos-walk-07"
     }
   ]
 }

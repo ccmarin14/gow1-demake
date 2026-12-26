@@ -45,11 +45,10 @@ const STATIC_KEY = 'kratos-idle-00';
  */
 const IDLE_POSES = ['kratos-idle-00', 'kratos-idle-01', 'kratos-idle-02'] as const;
 export const IDLE_KEYS: readonly string[] = [...IDLE_POSES, IDLE_POSES[1]];
-/**
- * Run cycle: blockout frames rendered from the 3D mannequin (D-34), pending
- * the finishing pass with the idle head, tattoo and costume detail.
- */
-export const RUN_KEYS: readonly string[] = Array.from({ length: 8 }, (_, i) => `kratos-run-0${i}`);
+/** Run cycle: a short, low stride with a flight in it (`scripts/pose_render/gait.py`). `kratos-run-0N` is the previous one. */
+export const RUN_KEYS: readonly string[] = Array.from({ length: 8 }, (_, i) => `kratos-run-short-0${i}`);
+/** Walk cycle, step by step with the run: the same foot comes down in the same frame of both. */
+export const WALK_KEYS: readonly string[] = Array.from({ length: 8 }, (_, i) => `kratos-walk-0${i}`);
 /** Airborne blockout poses (D-34): knees tucked while rising, open while falling. */
 export const AIR_RISE_KEY = 'kratos-air-00';
 export const AIR_FALL_KEY = 'kratos-air-01';
@@ -99,6 +98,7 @@ export const GUARD_KEYS: readonly string[] = ['kratos-guard-a', 'kratos-guard-b'
 export const PLAYER_FRAME_KEYS: readonly string[] = [
   ...IDLE_POSES.slice(1),
   ...RUN_KEYS,
+  ...WALK_KEYS,
   AIR_RISE_KEY,
   AIR_FALL_KEY,
   AIR_DOUBLE_KEY,
