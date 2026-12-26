@@ -598,52 +598,52 @@
       "png": "kratos-magic-tension"
     },
     {
-      "file": "run-short-00.txt",
-      "state": "run-short",
+      "file": "run-long-00.txt",
+      "state": "run-long",
       "grounded": true,
-      "png": "kratos-run-short-00"
+      "png": "kratos-run-long-00"
     },
     {
-      "file": "run-short-01.txt",
-      "state": "run-short",
+      "file": "run-long-01.txt",
+      "state": "run-long",
       "grounded": true,
-      "png": "kratos-run-short-01"
+      "png": "kratos-run-long-01"
     },
     {
-      "file": "run-short-02.txt",
-      "state": "run-short",
+      "file": "run-long-02.txt",
+      "state": "run-long",
       "grounded": false,
-      "png": "kratos-run-short-02"
+      "png": "kratos-run-long-02"
     },
     {
-      "file": "run-short-03.txt",
-      "state": "run-short",
+      "file": "run-long-03.txt",
+      "state": "run-long",
       "grounded": false,
-      "png": "kratos-run-short-03"
+      "png": "kratos-run-long-03"
     },
     {
-      "file": "run-short-04.txt",
-      "state": "run-short",
+      "file": "run-long-04.txt",
+      "state": "run-long",
       "grounded": true,
-      "png": "kratos-run-short-04"
+      "png": "kratos-run-long-04"
     },
     {
-      "file": "run-short-05.txt",
-      "state": "run-short",
+      "file": "run-long-05.txt",
+      "state": "run-long",
       "grounded": true,
-      "png": "kratos-run-short-05"
+      "png": "kratos-run-long-05"
     },
     {
-      "file": "run-short-06.txt",
-      "state": "run-short",
+      "file": "run-long-06.txt",
+      "state": "run-long",
       "grounded": false,
-      "png": "kratos-run-short-06"
+      "png": "kratos-run-long-06"
     },
     {
-      "file": "run-short-07.txt",
-      "state": "run-short",
+      "file": "run-long-07.txt",
+      "state": "run-long",
       "grounded": false,
-      "png": "kratos-run-short-07"
+      "png": "kratos-run-long-07"
     },
     {
       "file": "walk-00.txt",

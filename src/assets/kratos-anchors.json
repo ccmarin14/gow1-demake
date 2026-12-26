@@ -2253,19 +2253,19 @@
       30.3
     ]
   },
-  "kratos-run-short-00": {
+  "kratos-run-long-00": {
     "back": [
       34.4,
       28.5
     ],
     "spineRad": 2.081,
     "hand": [
-      40.5,
-      35.2
+      40.8,
+      34.9
     ],
     "farHand": [
-      33.7,
-      30.6
+      33.2,
+      30.7
     ],
     "shoulder": [
       36.7,
@@ -2276,7 +2276,7 @@
       24.4
     ]
   },
-  "kratos-run-short-01": {
+  "kratos-run-long-01": {
     "back": [
       34.4,
       27.0
@@ -2284,11 +2284,11 @@
     "spineRad": 2.092,
     "hand": [
       30.8,
-      30.0
+      29.9
     ],
     "farHand": [
-      40.7,
-      34.2
+      40.5,
+      34.3
     ],
     "shoulder": [
       33.7,
@@ -2299,19 +2299,19 @@
       25.3
     ]
   },
-  "kratos-run-short-02": {
+  "kratos-run-long-02": {
     "back": [
       34.5,
       23.7
     ],
     "spineRad": 2.118,
     "hand": [
-      25.9,
+      25.8,
       25.1
     ],
     "farHand": [
-      42.8,
-      32.3
+      42.9,
+      32.2
     ],
     "shoulder": [
       32.9,
@@ -2322,19 +2322,19 @@
       23.3
     ]
   },
-  "kratos-run-short-03": {
+  "kratos-run-long-03": {
     "back": [
       34.4,
       24.6
     ],
     "spineRad": 2.08,
     "hand": [
-      24.6,
-      25.6
+      24.4,
+      25.7
     ],
     "farHand": [
-      44.4,
-      32.2
+      44.7,
+      31.9
     ],
     "shoulder": [
       32.5,
@@ -2345,19 +2345,19 @@
       24.2
     ]
   },
-  "kratos-run-short-04": {
+  "kratos-run-long-04": {
     "back": [
       34.2,
       28.4
     ],
     "spineRad": 2.041,
     "hand": [
-      26.6,
-      31.6
+      26.4,
+      31.7
     ],
     "farHand": [
-      44.8,
-      34.1
+      45.0,
+      33.9
     ],
     "shoulder": [
       32.4,
@@ -2368,15 +2368,15 @@
       27.0
     ]
   },
-  "kratos-run-short-05": {
+  "kratos-run-long-05": {
     "back": [
       34.3,
       26.9
     ],
     "spineRad": 2.066,
     "hand": [
-      35.2,
-      34.5
+      35.0,
+      34.6
     ],
     "farHand": [
       38.6,
@@ -2391,19 +2391,19 @@
       23.2
     ]
   },
-  "kratos-run-short-06": {
+  "kratos-run-long-06": {
     "back": [
       34.4,
       23.5
     ],
     "spineRad": 2.098,
     "hand": [
-      40.0,
+      40.1,
       31.8
     ],
     "farHand": [
-      33.7,
-      24.4
+      33.5,
+      24.5
     ],
     "shoulder": [
       37.1,
@@ -2414,18 +2414,18 @@
       19.2
     ]
   },
-  "kratos-run-short-07": {
+  "kratos-run-long-07": {
     "back": [
       34.5,
       24.6
     ],
     "spineRad": 2.112,
     "hand": [
-      41.9,
-      32.5
+      42.3,
+      32.2
     ],
     "farHand": [
-      31.6,
+      31.1,
       25.1
     ],
     "shoulder": [

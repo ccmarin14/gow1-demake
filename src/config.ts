@@ -55,11 +55,12 @@ run: {
   // cadence the clip was drawn for, `stridePx` is how far the body travels
   // in one full cycle. Playing at `speed / stridePx` cycles per second is the
   // no-slide rule: one loop must cover one stride of ground.
-  // The 8 frames sample the jog clip of the model with a shorter swing of the legs (scripts/pose_render/gait.py).
+  // The 8 frames sample the jog clip of the model with its whole swing of the legs (scripts/pose_render/gait.py).
   frameRate: 15,
-  // The planted foot goes back 11 px from one frame to the next, times eight: the flight covers the rest of the ground.
-  stridePx: 88,
-  minTimeScale: 0.35,
+  // The planted foot goes back 15.5 px from one frame to the next, times eight: the flight covers the rest of the ground.
+  stridePx: 124,
+  // Under 58 px/s, the first instants of a run, the legs no longer slow down with him.
+  minTimeScale: 0.25,
   maxTimeScale: 2,
   idleSpeedThreshold: 1,
 },

@@ -45,8 +45,8 @@ const STATIC_KEY = 'kratos-idle-00';
  */
 const IDLE_POSES = ['kratos-idle-00', 'kratos-idle-01', 'kratos-idle-02'] as const;
 export const IDLE_KEYS: readonly string[] = [...IDLE_POSES, IDLE_POSES[1]];
-/** Run cycle: a short, low stride with a flight in it (`scripts/pose_render/gait.py`). `kratos-run-0N` is the previous one. */
-export const RUN_KEYS: readonly string[] = Array.from({ length: 8 }, (_, i) => `kratos-run-short-0${i}`);
+/** Run cycle: a long stride with a flight in it (`scripts/pose_render/gait.py`). `kratos-run-0N` is the previous one. */
+export const RUN_KEYS: readonly string[] = Array.from({ length: 8 }, (_, i) => `kratos-run-long-0${i}`);
 /** Walk cycle, step by step with the run: the same foot comes down in the same frame of both. */
 export const WALK_KEYS: readonly string[] = Array.from({ length: 8 }, (_, i) => `kratos-walk-0${i}`);
 /** Airborne blockout poses (D-34): knees tucked while rising, open while falling. */

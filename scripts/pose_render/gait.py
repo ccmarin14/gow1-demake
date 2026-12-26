@@ -1,4 +1,4 @@
-"""Write the per-frame poses of a gait of Kratos (run with a short stride, walk) from a loop of the base model.
+"""Write the per-frame poses of a gait of Kratos (run with a long stride, walk) from a loop of the base model.
 
 Usage (from the repository root):
     blender -b --python scripts/pose_render/gait.py -- [gait,...] [out_dir]
@@ -24,8 +24,6 @@ THIGHS = ("thigh_l", "thigh_r")
 CALVES = ("calf_l", "calf_r")
 ARMS = ("upperarm_l", "lowerarm_l", "upperarm_r", "lowerarm_r")
 GAITS = {
-    "run-short": {"action": "Jog_Fwd_Loop", "frames": 8, "phase": 1.4, "thighs": 0.72, "calves": 0.8, "arms": 0.85,
-                  "bearing": {"spine_01": 8, "neck_01": -8}},
     "run-long": {"action": "Jog_Fwd_Loop", "frames": 8, "phase": 1.4, "thighs": 1.0, "calves": 1.0, "arms": 1.0,
                  "bearing": {"spine_01": 8, "neck_01": -8}},
     "walk": {"action": "Walk_Loop", "frames": 8, "phase": 0.0, "thighs": 1.5, "calves": 1.5, "arms": 1.5,
@@ -33,7 +31,7 @@ GAITS = {
 }
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-wanted = args[0].split(",") if args else ["run-short", "walk"]
+wanted = args[0].split(",") if args else ["run-long", "walk"]
 out_dir = args[1] if len(args) > 1 else os.path.join(HERE, "poses")
 os.makedirs(out_dir, exist_ok=True)
 with open(os.path.join(HERE, "kratos.json"), encoding="utf-8") as handle:

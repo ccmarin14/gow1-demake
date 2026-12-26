@@ -60,12 +60,12 @@ describe('walk and run', () => {
 });
 
 describe('the run and the walk do not slide', () => {
-  /** The feet by the deck in a frame (its last three rows): the middle column of each, left to right, and the lowest row drawn. */
+  /** The feet by the deck in a frame (its last three rows): the toe of each, left to right (the heel lifts while the toe stays put), and the lowest row drawn. */
   const feet = (name: string) => {
     const rows = readFileSync(`grids/kratos/${name}.txt`, 'utf8').split('\n').filter((line) => line && !line.startsWith('#'));
     const low = rows.findLastIndex((line) => /[^. ]/.test(line));
     const seen = [...rows[55]].map((_, x) => (rows.slice(53, 56).some((row) => /[^. ]/.test(row[x])) ? '#' : '.')).join('');
-    return { low, x: [...seen.matchAll(/#+/g)].map((run) => run.index + (run[0].length - 1) / 2) };
+    return { low, x: [...seen.matchAll(/#+/g)].map((run) => run.index + run[0].length - 1) };
   };
 
   it('the walk always has a foot on the deck', () => {
@@ -73,16 +73,16 @@ describe('the run and the walk do not slide', () => {
   });
 
   it('the run has a flight after each step, with both feet off the deck', () => {
-    for (const i of [0, 1, 4, 5]) assert.equal(feet(`run-short-0${i}`).low, 55, `frame ${i}`);
-    for (const i of [2, 3, 6, 7]) assert.ok(feet(`run-short-0${i}`).low < 55, `frame ${i}`);
+    for (const i of [0, 1, 4, 5]) assert.equal(feet(`run-long-0${i}`).low, 55, `frame ${i}`);
+    for (const i of [2, 3, 6, 7]) assert.ok(feet(`run-long-0${i}`).low < 55, `frame ${i}`);
   });
 
   it('both go at the pace of the planted foot: it stays put on the deck', () => {
-    for (const [name, stride, pairs] of [['walk', P.walk.stridePx, [[1, 3], [5, 7]]], ['run-short', P.run.stridePx, [[0, 1], [4, 5]]]] as const) {
+    for (const [name, stride, pairs] of [['walk', P.walk.stridePx, [[1, 3], [5, 7]]], ['run-long', P.run.stridePx, [[0, 1], [4, 5]]]] as const) {
       for (const [a, b] of pairs) {
         const back = feet(`${name}-0${a}`).x.at(-1)! - feet(`${name}-0${b}`).x[0];
         const on = (stride / 8) * (b - a);
-        assert.ok(Math.abs(back - on) <= 2, `${name} ${a} to ${b}: the foot goes ${back} back and the body ${on} on`);
+        assert.ok(Math.abs(back - on) <= 1.5, `${name} ${a} to ${b}: the foot goes ${back} back and the body ${on} on`);
       }
     }
   });
