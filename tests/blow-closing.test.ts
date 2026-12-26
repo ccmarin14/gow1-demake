@@ -184,6 +184,25 @@ describe('the first air square after the launcher', () => {
 });
 
 describe('an air blow about to land', () => {
+  it('circle grabs on the deck whenever it is pressed on the way down, also while the hit freezes the world', () => {
+    const missed: number[] = [];
+    for (let at = 50; at <= 80; at += 1) {
+      const { world, kratos, enemy } = arena(62);
+      let grabbed = false;
+      for (let n = 0; n < 110; n += 1) {
+        if (n < 60) Object.assign(enemy, { aiState: 'hitstun', hitstunTicks: 20 });
+        const pressed: GameAction[] = [];
+        if (n >= 20 && n < 24) pressed.push(J);
+        if (n >= 34 && n < 38) pressed.push(H);
+        if (n >= at && n < at + 4) pressed.push(G);
+        world.step(pressed);
+        grabbed ||= kratos.grabPhase !== undefined && kratos.grabPhase !== 'none';
+      }
+      if (!grabbed) missed.push(at);
+    }
+    assert.deepEqual(missed, []);
+  });
+
   it('circle on its landing grabs at once', () => {
     const scene = arena();
     scene.world.step([J]);

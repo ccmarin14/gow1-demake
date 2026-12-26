@@ -1114,6 +1114,8 @@ export class World {
           queueChain(this.strike, steadyDirection, 'grab');
         } else if (!STRIKES[this.strike.id].air) {
           this.grabQueuedTicks = 16;
+        } else {
+          this.queuedBlow = { button: 'grab', ticks: CONFIG.combat.feel.landingAttackBufferTicks };
         }
       }
       if (this.strike && jumpEdge) {
