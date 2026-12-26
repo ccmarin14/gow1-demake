@@ -8,8 +8,10 @@ always in the fist and a drawn string always reaches the fingers) and renders th
 The pose may hold:
     "bow": {"pitch": deg}                     braced, aiming `pitch` degrees above the horizontal
     "bow": {"drawn": true}                    aimed from the string hand to the bow hand, arrow nocked
+    "step_px": px                             the whole figure stands this far ahead, so a foot stays planted
     "arrow_only": deg                         no archer, just an arrow at that pitch
-Bow sizes come from `cfg["bow"]` (meters) and a pose may override any of them.
+Bow sizes come from `cfg["bow"]` (meters) and a pose may override any of them; `lift` is how far above the
+fist the arrow rests. It prints `ANCHORS`: grip, string hand and arrow tip on the canvas, before `--ground`.
 """
 
 import json
@@ -27,9 +29,16 @@ with open(RENDER, encoding="utf-8") as source:
     exec(compile(source.read(), RENDER, "exec"), base)  # noqa: S102 (render.py is a top-level script)
 
 scene, camera, armature, pose = base["scene"], base["camera_obj"], base["armature"], base["pose"]
-# How far along the hand bone the fist closes.
-GRIP_AT = 1.1
+GRIP_AT = 1.1  # how far along the hand bone the fist closes on the wood; a pose may say `grip_at`
 canvas = base["cfg"]["frame"]
+
+
+anchors: dict[str, Vector] = {}
+if "step_px" in pose:
+    # The camera slides back along the picture, so the figure moves forward on the canvas.
+    ahead = camera.matrix_world.to_3x3() @ Vector((1, 0, 0))
+    camera.location -= ahead * pose["step_px"] * camera.data.ortho_scale / canvas["w"]
+    bpy.context.view_layer.update()
 
 
 def flat(material: str, tone: float) -> bpy.types.Material:
@@ -52,9 +61,9 @@ def tube(points, radii, material) -> None:
     scene.collection.objects.link(bpy.data.objects.new("tube", curve))
 
 
-def palm(hand: str) -> Vector:
+def palm(hand: str, along: float = GRIP_AT) -> Vector:
     bone = armature.pose.bones[hand]
-    return armature.matrix_world @ bone.head.lerp(bone.tail, GRIP_AT)
+    return armature.matrix_world @ bone.head.lerp(bone.tail, along)
 
 
 def arrow(nock: Vector, direction: Vector, length: float) -> None:
@@ -67,11 +76,12 @@ def arrow(nock: Vector, direction: Vector, length: float) -> None:
     for at in (0.03, 0.09):
         tube([nock + along * at - across * 0.045, nock + along * at + across * 0.045], [0.022] * 2, flat("feather", 0.6))
     tube([tip - along * 0.05, tip + along * 0.02, tip + along * 0.09], [0.05, 0.075, 0.02], flat("ember", 0.6))
-    tube([tip - along * 0.02 + toward, tip + along * 0.045 + toward], [0.036, 0.032], flat("ember", 0.8))
+    tube([tip - along * 0.03 + toward, tip + along * 0.055 + toward], [0.046, 0.042], flat("ember", 0.8))
+    anchors["tip"] = tip + along * 0.09
 
 
 def bow(spec: dict) -> None:
-    grip, pull = palm("hand_l"), palm("hand_r")
+    grip, pull = palm("hand_l", spec.get("grip_at", GRIP_AT)), palm("hand_r", spec.get("pull_at", GRIP_AT))
     drawn = spec.get("drawn", False)
     pitch = math.radians(spec.get("pitch", 0))
     forward = (grip - pull).normalized() if drawn else Vector((0, -math.cos(pitch), math.sin(pitch)))
@@ -93,9 +103,9 @@ def bow(spec: dict) -> None:
     tube([top, nock], [0.016] * 2, flat("string", 0.6))
     tube([nock, bottom], [0.016] * 2, flat("string", 0.6))
     if drawn:
-        arrow(pull - forward * 0.03, grip + up * 0.07 - pull, (grip - pull).length + 0.16)
-    seen = {name: world_to_camera_view(scene, camera, at) for name, at in {"grip": grip, "pull": pull, "nock": nock}.items()}
-    print("BOW", json.dumps({n: [round(v.x * canvas["w"], 1), round((1 - v.y) * canvas["h"], 1)] for n, v in seen.items()}))
+        rest = grip + up * spec.get("lift", 0.07)
+        arrow(pull - forward * 0.03, rest - pull, (rest - pull).length + 0.16)
+    anchors.update(grip=grip, pull=pull)
 
 
 if "arrow_only" in pose:
@@ -106,4 +116,6 @@ if "arrow_only" in pose:
     arrow(Vector((0, 0, 1.2)) - course * 0.38, course, 0.72)
 elif "bow" in pose:
     bow({**base["cfg"]["bow"], **pose["bow"]})
+seen = {name: world_to_camera_view(scene, camera, at) for name, at in anchors.items()}
+print("ANCHORS", json.dumps({name: [round(v.x * canvas["w"], 1), round((1 - v.y) * canvas["h"], 1)] for name, v in seen.items()}))
 bpy.ops.render.render(write_still=True)  # over the picture render.py just wrote

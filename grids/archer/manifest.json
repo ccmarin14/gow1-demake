@@ -14,6 +14,12 @@
       "state": "idle",
       "grounded": true,
       "png": "archer-idle-00"
+    },
+    {
+      "file": "aim-00.txt",
+      "state": "aim",
+      "grounded": true,
+      "png": "archer-aim-00"
     }
   ]
 }

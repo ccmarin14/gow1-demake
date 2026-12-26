@@ -4,6 +4,12 @@
       "action": "Idle_Loop",
       "frame": 0,
       "pose": "idle-00.json"
+    },
+    "aim-00": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "aim-00.json",
+      "planted": true
     }
   }
 }
