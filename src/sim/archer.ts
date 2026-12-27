@@ -196,7 +196,7 @@ export interface ArcherPlace {
 }
 
 /** Up on the platform he was sent to: he stands there and shoots at whatever height Kratos is. */
-function isOnPost(enemy: Readonly<EntityState>): boolean {
+export function isOnPost(enemy: Readonly<EntityState>): boolean {
   return enemy.post !== undefined && enemy.grounded && enemy.y === enemy.post;
 }
 

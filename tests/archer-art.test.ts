@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import { CONFIG } from '../src/config';
-import { arrowPixels, drawnBow, sunkRows } from '../src/entities/archerArt';
+import { ARCHER_AIM_KEY, ARCHER_KEY, ASSETS } from '../src/assets/manifest';
+import { AIM_TIP, archerFrame, arrowPixels, arrowRise, drawnBow, sunkRows } from '../src/entities/archerArt';
+import { World } from '../src/sim/world';
 import type { EntityState } from '../src/sim/types';
 
 const LENGTH = CONFIG.presentation.enemyPlaceholder.arrow.width;
@@ -47,5 +50,52 @@ describe('the bow of an archer without his own drawings', () => {
     }
     assert.equal(last, 56);
     assert.equal(sunkRows(0, 56), 0);
+  });
+});
+
+describe('the archer drawing his bow', () => {
+  const STATES = ['idle', 'reposition', 'aim', 'shoot', 'recover', 'hitstun', 'juggle', 'grabbed', 'death'] as const;
+
+  it('takes the drawing of the draw while he aims on the deck, and only then', () => {
+    for (const aiState of STATES) {
+      assert.equal(archerFrame(archer({ aiState, post: undefined })), aiState === 'aim' ? ARCHER_AIM_KEY : ARCHER_KEY, aiState);
+    }
+  });
+
+  it('keeps his resting drawing up on his platform, where he shoots at an angle', () => {
+    for (const aiState of STATES) assert.equal(archerFrame(archer({ aiState })), ARCHER_KEY, aiState);
+    assert.equal(archerFrame(archer({ y: 262 })), ARCHER_AIM_KEY, 'thrown off it he shoots level');
+  });
+
+  it('is loaded by the game', () => {
+    assert.ok(ASSETS.characters.some(({ key, path }) => key === ARCHER_AIM_KEY && path === `assets/characters/${ARCHER_AIM_KEY}.png`));
+  });
+
+  it('glints on the head of the arrow of the drawing', () => {
+    const rows = readFileSync('grids/archer/aim-00.txt', 'utf8').split('\n').filter(Boolean);
+    assert.equal(rows[rows.length + AIM_TIP.y][rows[0].length / 2 + AIM_TIP.x], 'w');
+  });
+
+  it('lets go of the arrow where it is drawn, and it comes down to its real height without a jump', () => {
+    const world = new World();
+    world.loadScenario('archer');
+    const shooter = world.peekEntity('archer-1')!;
+    let drawn = AIM_TIP.y;
+    let seen = 0;
+    for (let i = 0; i < 200 && world.peekEntity('player')!.hp === 100; i += 1) {
+      world.step([]);
+      const arrow = world.peekArrows()[0];
+      if (!arrow) continue;
+      const y = arrow.y - arrowRise(arrow) - shooter.y;
+      assert.ok(Math.abs(y - drawn) <= 1.5, `${drawn} -> ${y}`);
+      drawn = y;
+      seen += 1;
+    }
+    assert.ok(seen > 10);
+    assert.equal(drawn, -24, 'it hits where the rules say');
+  });
+
+  it('does not lift an arrow shot at an angle', () => {
+    assert.equal(arrowRise({ vy: 80, ageTicks: 0 }), 0);
   });
 });

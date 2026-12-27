@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import { ARCHER_KEY } from '../assets/manifest';
+import { ARCHER_AIM_KEY, ARCHER_KEY } from '../assets/manifest';
 import { CONFIG } from '../config';
-import { BOW_HAND, arrowPixels, drawnBow, sunkRows } from '../entities/archerArt';
+import { AIM_TIP, BOW_HAND, archerFrame, arrowPixels, drawnBow, sunkRows } from '../entities/archerArt';
 import { temperOf } from '../sim/temper';
 import type { EntityState } from '../sim/types';
 import { tumbleFrame, victimPose, victimTorn } from './grabPose';
@@ -104,8 +104,9 @@ export function drawArrow(g: Phaser.GameObjects.Graphics, x: number, y: number, 
 }
 
 /**
- * The archer with the only frame he has (`archer-idle-00`). What is missing to act his states: draw, let go, walk, hit, in
- * the air and dead. Until then the arrow on his bow tells that he aims, he shakes when he is hit and sinks when he dies.
+ * The archer with the two frames he has: at rest and drawing his bow level. What is missing to act his states: draw at an
+ * angle, let go, walk, hit, in the air and dead. Until then an arrow on his resting bow tells that he aims from his
+ * platform, he shakes when he is hit and sinks when he dies.
  */
 export class ArcherView {
   private readonly sprite: Phaser.GameObjects.Sprite;
@@ -127,6 +128,8 @@ export class ArcherView {
     const dead = archer.aiState === 'death';
     if (!dead) this.diedAt = null;
     else this.diedAt ??= frame;
+    const frameKey = archerFrame(archer);
+    if (this.sprite.texture.key !== frameKey) this.sprite.setTexture(frameKey);
     const { width, height } = this.sprite;
     const sunk = this.diedAt === null ? 0 : sunkRows(frame - this.diedAt, height);
 
@@ -150,9 +153,12 @@ export class ArcherView {
       archer.x + archer.facing * BOW_HAND.x + (shot.vx / speed) * along,
       archer.y + BOW_HAND.y + (shot.vy / speed) * along,
     ];
-    drawArrow(this.bow, ...at(4 - shot.pull), shot.vx, shot.vy, arrow.color);
+    // the drawing of the draw brings its own arrow
+    const drawn = frameKey === ARCHER_AIM_KEY;
+    if (!drawn) drawArrow(this.bow, ...at(4 - shot.pull), shot.vx, shot.vy, arrow.color);
     if (shot.glint) {
-      const [gx, gy] = at(9 - shot.pull).map(Math.round);
+      const tip: [number, number] = drawn ? [archer.x + archer.facing * AIM_TIP.x, archer.y + AIM_TIP.y] : at(9 - shot.pull);
+      const [gx, gy] = tip.map(Math.round);
       this.bow.fillStyle(telegraphColor).fillRect(gx - 2, gy, 5, 1).fillRect(gx, gy - 2, 1, 5);
       this.bow.fillStyle(0xffffff).fillRect(gx, gy, 1, 1);
     }

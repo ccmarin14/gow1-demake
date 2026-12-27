@@ -11,6 +11,7 @@ import {
 } from '../dev/scaleOverlay';
 import { EndScreen, endPrompts } from '../input/endScreen';
 import { InputManager } from '../input/InputManager';
+import { arrowRise } from '../entities/archerArt';
 import { counterX } from '../entities/sealArt';
 import { HIT_COUNTER_X, HudLayer } from '../ui/HudLayer';
 import { GameFlowOverlay } from '../ui/GameFlowOverlay';
@@ -741,7 +742,7 @@ export class ShellScene extends Phaser.Scene {
 
     // Every target is a placeholder box the size of its hit area until its art
     // is drawn; legionnaires use EnemyView with their 27 approved frames and
-    // archers ArcherView with their only one.
+    // archers ArcherView with their own two.
     for (const target of targets) {
       if (target.kind === 'legionnaire' || target.kind === 'archer') {
         const oldRect = this.targetRects.get(target.id);
@@ -998,7 +999,7 @@ export class ShellScene extends Phaser.Scene {
         rect = this.add.graphics().setDepth(20);
         this.arrowRects.set(arrow.id, rect);
       }
-      drawArrow(rect.clear(), arrow.x, arrow.y, arrow.vx, arrow.vy, arrow.reflected ? 0xffea00 : look.color);
+      drawArrow(rect.clear(), arrow.x, arrow.y - arrowRise(arrow), arrow.vx, arrow.vy, arrow.reflected ? 0xffea00 : look.color);
     }
   }
 
