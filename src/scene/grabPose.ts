@@ -4,6 +4,7 @@
 // the blade must land on the lying body. The simulation only says WHERE the two entities are; this module
 // says how the two sprites sit against each other.
 import KRATOS_ANCHORS from '../assets/kratos-anchors.json' with { type: 'json' };
+import ARCHER_ANCHORS from '../assets/archer-anchors.json' with { type: 'json' };
 import LEGIONNAIRE_ANCHORS from '../assets/legionnaire-anchors.json' with { type: 'json' };
 import { CONFIG } from '../config';
 import { isLastStab, stabDuration, tossSide } from '../sim/grab';
@@ -17,6 +18,7 @@ type Point = readonly [number, number];
 type AnchorTable = Record<string, Record<string, readonly number[]>>;
 const KRATOS = KRATOS_ANCHORS as unknown as AnchorTable;
 const LEGIONNAIRE = LEGIONNAIRE_ANCHORS as unknown as AnchorTable;
+const ARCHER = ARCHER_ANCHORS as unknown as AnchorTable;
 
 export interface VictimPose {
   /** Sprite origin (bottom center), world px. */
@@ -149,10 +151,36 @@ export function kratosAnchorWorld(player: Readonly<EntityState>, frameKey: strin
 
 /** World position of an anchor of the soldier's frame when his sprite origin sits at `pose`. */
 export function victimAnchorWorld(pose: VictimPose, anchor: string): Point | null {
-  const a = LEGIONNAIRE[pose.textureKey]?.[anchor];
+  const a = fromFeet(pose.textureKey, anchor);
   if (!a) return null;
-  const f = pose.flipX ? -1 : 1;
-  return [pose.x + f * (a[0] - CANVAS_W / 2), pose.y + (a[1] - CANVAS_H)];
+  return [pose.x + (pose.flipX ? -a[0] : a[0]), pose.y + a[1]];
+}
+
+/** An anchor of a frame of either enemy, from the origin of its sprite (px, unmirrored). */
+function fromFeet(textureKey: string, anchor: string): Point | null {
+  const own = ARCHER[textureKey]?.[anchor];
+  if (own) return [own[0], own[1]];
+  const a = LEGIONNAIRE[textureKey]?.[anchor];
+  return a ? [a[0] - CANVAS_W / 2, a[1] - CANVAS_H] : null;
+}
+
+/** The archer's drawings for the soldier's that have another name; held, flipped and tumbling have the same. */
+const ARCHER_OWN: Record<string, string> = {
+  'legionnaire-hitstun-00': 'archer-hit-00',
+  'legionnaire-hitstun-01': 'archer-hit-01',
+  'legionnaire-death-01': 'archer-death-03',
+  'legionnaire-death-02': 'archer-death-05',
+};
+
+/** The frame `enemy` wears where a soldier would wear `textureKey`. */
+export function ownFrame(enemy: Readonly<EntityState>, textureKey: string): string {
+  if (enemy.kind !== 'archer') return textureKey;
+  return ARCHER_OWN[textureKey] ?? textureKey.replace('legionnaire-', 'archer-');
+}
+
+/** Column of the lying body where the Rip tears it: at the waist. */
+export function splitColumn(textureKey: string): number {
+  return Math.round((fromFeet(textureKey, 'pelvis')?.[0] ?? 0) + CANVAS_W / 2 - 2);
 }
 
 const lerp = (a: number, b: number, k: number): number => a + (b - a) * Math.min(1, Math.max(0, k));
@@ -203,6 +231,17 @@ export function grabBladePoint(player: Readonly<EntityState>, frameKey: string, 
  * Held, punched and tossed: his neck sits in Kratos' far hand. In the floor phases he lies under Kratos.
  */
 export function victimPose(player: Readonly<EntityState>, enemy: Readonly<EntityState>): VictimPose | null {
+  const pose = soldierPose(player, enemy);
+  if (!pose || enemy.kind !== 'archer') return pose;
+  // An archer is held as a soldier is, in his own body: by the neck while he hangs, by the waist while he is carried
+  const own = { ...pose, textureKey: ownFrame(enemy, pose.textureKey) };
+  const anchor = pose.textureKey.includes('-held-') ? 'neck' : pose.textureKey.includes('-flip-') ? 'pelvis' : null;
+  const at = anchor && victimAnchorWorld(pose, anchor);
+  const his = anchor && victimAnchorWorld(own, anchor);
+  return at && his ? { ...own, x: own.x + at[0] - his[0], y: own.y + at[1] - his[1] } : own;
+}
+
+function soldierPose(player: Readonly<EntityState>, enemy: Readonly<EntityState>): VictimPose | null {
   if (player.grabTargetId !== enemy.id || player.grabPhase === 'none') return null;
   const t = player.grabTicks;
   const f = player.facing === -1 ? -1 : 1;
@@ -256,7 +295,7 @@ export function victimPose(player: Readonly<EntityState>, enemy: Readonly<Entity
       if (t > grab.toss.releaseTick || (t === grab.toss.releaseTick && enemy.aiState !== 'grabbed')) {
         // on the deck again he is drawn like any fallen soldier, not standing on his head in the last tumble frame
         if (enemy.grounded) return null;
-        return { x: enemy.x, y: enemy.y, textureKey: tumbleFrame(enemy), flipX: enemy.vx < 0, depth: DEPTH_FRONT };
+        return { x: enemy.x, y: enemy.y, textureKey: soldierTumble(enemy), flipX: enemy.vx < 0, depth: DEPTH_FRONT };
       }
       const textureKey = t < grab.toss.raiseFrom ? HELD_FRAMES[0] : HELD_FRAMES[1];
       if (t >= grab.toss.liftFrom) {
@@ -404,6 +443,10 @@ export function victimTorn(player: Readonly<EntityState> | null | undefined, ene
 
 /** Frame of the thrown soldier tumbling: a quarter turn every 5 ticks. */
 export function tumbleFrame(enemy: Readonly<EntityState>): string {
+  return ownFrame(enemy, soldierTumble(enemy));
+}
+
+function soldierTumble(enemy: Readonly<EntityState>): string {
   return `legionnaire-tumble-0${Math.floor(enemy.aiTicks / 5) % 4}`;
 }
 

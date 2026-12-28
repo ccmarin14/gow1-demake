@@ -885,7 +885,6 @@ export const CONFIG = {
       legionnaireColor: 0x8a9bb0,
       telegraphColor: 0xfacc15,
       deadAlpha: 0.35,
-      arrow: { width: 10, height: 2, color: 0xd6d3d1 },
     },
     playerShadow: { enabled: true, width: 36, height: 6, color: 0x000000, alpha: 0.35 },
     background: '#111827',

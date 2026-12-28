@@ -3,99 +3,228 @@ import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
 import { CONFIG } from '../src/config';
-import { ARCHER_AIM_KEY, ARCHER_KEY, ASSETS } from '../src/assets/manifest';
-import { AIM_TIP, archerFrame, arrowPixels, arrowRise, drawnBow, sunkRows } from '../src/entities/archerArt';
+import { ARCHER_AIM_KEY, ARCHER_FRAME_KEYS, ARCHER_KEY, ASSETS } from '../src/assets/manifest';
+import { ArcherActor, STEP_PX, arrowSprite, glintAt, pitchName } from '../src/entities/archerArt';
+import { splitColumn, victimAnchorWorld, victimPose, tumbleFrame, ripHalvesOrigin } from '../src/scene/grabPose';
 import { World } from '../src/sim/world';
-import type { EntityState } from '../src/sim/types';
+import type { ArrowState, EntityState } from '../src/sim/types';
 
-const LENGTH = CONFIG.presentation.enemyPlaceholder.arrow.width;
-const { aimTicks } = CONFIG.enemy.archer;
-const archer = (over: Partial<EntityState> = {}) => ({ kind: 'archer', x: 100, y: 224, facing: 1, grounded: true, post: 224, aiState: 'aim', aiTicks: 0, ...over }) as EntityState;
-const kratos = { x: 200, y: 262 } as EntityState;
+const { aimTicks, shootTicks, recoveryTicks } = CONFIG.enemy.archer;
+const FLOOR = 262;
+const archer = (over: Partial<EntityState> = {}) =>
+  ({ id: 'a', kind: 'archer', x: 100, y: 224, vx: 0, vy: 0, facing: 1, grounded: true, post: 224, aiState: 'aim', aiTicks: 0, hitstunTicks: 0, ...over }) as EntityState;
+const onDeck = (over: Partial<EntityState> = {}) => archer({ y: FLOOR, post: undefined, ...over });
+const kratos = (over: Partial<EntityState> = {}) => ({ id: 'player', x: 200, y: FLOOR, facing: 1, grabPhase: 'none', grabTicks: 0, grabTargetId: null, ...over }) as EntityState;
+const names = (keys: readonly string[]) => keys.map((key) => key.replace('archer-', ''));
+/** What a new actor shows over `ticks` ticks of the archer `at` gives for each. */
+const played = (ticks: number, at: (tick: number) => EntityState, actor = new ArcherActor()): string[] =>
+  names(Array.from({ length: ticks }, (_, tick) => actor.see(at(tick), kratos(), tick).key));
+const distinct = (keys: string[]) => keys.filter((key, i) => key !== keys[i - 1]);
 
-describe('the arrow of an archer', () => {
-  it('is a line of whole pixels along its flight, as long level as it was', () => {
-    const level = arrowPixels(300, 0);
-    assert.deepEqual([Math.min(...level.map(([x]) => x)), Math.max(...level.map(([x]) => x)) + 1], [-LENGTH / 2, LENGTH / 2]);
-    assert.ok(level.every(([, y]) => y === -1 || y === 0));
-    for (const [vx, vy] of [[210, 210], [-210, 210], [260, 100], [-260, -100]]) {
-      const pixels = arrowPixels(vx, vy);
-      assert.ok(pixels.flat().every(Number.isInteger));
-      const head = pixels.reduce((far, p) => (p[0] * vx + p[1] * vy > far[0] * vx + far[1] * vy ? p : far));
-      assert.ok(head[0] * vx > 0 && head[1] * vy > 0, `${vx},${vy}`);
+describe('the drawings of the archer', () => {
+  it('are all loaded by the game, and are the ones that have a grid', () => {
+    const grids = JSON.parse(readFileSync('grids/archer/manifest.json', 'utf8')).frames.map(({ png }: { png: string }) => png);
+    assert.deepEqual([...ARCHER_FRAME_KEYS].sort(), [...grids].sort());
+    for (const wanted of ARCHER_FRAME_KEYS) {
+      assert.ok(ASSETS.characters.some(({ key, path }) => key === wanted && path === `assets/characters/${wanted}.png`), wanted);
+    }
+  });
+
+  it('rests as approved', () => {
+    assert.deepEqual(distinct(played(30, () => onDeck({ aiState: 'idle' }))), ['idle-00']);
+  });
+});
+
+describe('the archer shooting', () => {
+  it('draws level on the deck exactly as approved', () => {
+    assert.ok(new Set(played(aimTicks, (aiTicks) => onDeck({ aiTicks }))).size === 1);
+    assert.equal(new ArcherActor().see(onDeck(), kratos(), 0).key, ARCHER_AIM_KEY);
+    assert.equal(new ArcherActor().see(archer({ y: FLOOR }), kratos(), 0).key, ARCHER_AIM_KEY, 'thrown off his platform he shoots level');
+  });
+
+  it('draws at the angle of the shot from his platform', () => {
+    assert.deepEqual(distinct(played(aimTicks, (aiTicks) => archer({ aiTicks }))), ['draw-00', 'aim-d30']);
+    const aimed = (over: Partial<EntityState>) => new ArcherActor().see(archer({ aiTicks: aimTicks - 1 }), kratos(over), 0).key;
+    assert.equal(aimed({ x: 130 }), 'archer-aim-d45');
+    assert.equal(aimed({ x: 260 }), 'archer-aim-d15');
+    assert.equal(aimed({ x: 200, y: 226 }), ARCHER_AIM_KEY);
+    assert.equal(aimed({ x: 200, y: 170 }), 'archer-aim-u30');
+  });
+
+  it('names an angle by the nearest drawing, up or down, whatever side he looks to', () => {
+    assert.deepEqual([pitchName(280, 0), pitchName(-280, 0), pitchName(-200, 200), pitchName(200, -200), pitchName(270, 72)], ['00', '00', 'd45', 'u45', 'd15']);
+  });
+
+  it('lets go at the angle he aimed, follows through, lowers the bow and rests', () => {
+    const actor = new ArcherActor();
+    actor.see(archer({ aiTicks: aimTicks - 1 }), kratos({ x: 130 }), 0);
+    const seen = played(shootTicks + recoveryTicks, (t) => (t < shootTicks ? archer({ aiState: 'shoot', aiTicks: t }) : archer({ aiState: 'recover', aiTicks: t - shootTicks })), actor);
+    assert.deepEqual(distinct(seen), ['loose-a-d45', 'loose-b-d45', 'lower-00', 'idle-00']);
+  });
+
+  it('glints on the burning head of the arrow of each drawing, only just before he lets go', () => {
+    assert.equal(glintAt(onDeck({ aiTicks: 0 }), ARCHER_AIM_KEY), null);
+    assert.equal(glintAt(onDeck({ aiState: 'idle', aiTicks: aimTicks }), ARCHER_KEY), null);
+    for (const pitch of ['00', 'd15', 'd30', 'd45', 'u15', 'u30', 'u45']) {
+      const rows = readFileSync(`grids/archer/aim-${pitch}.txt`, 'utf8').split('\n').filter(Boolean);
+      const [x, y] = glintAt(onDeck({ x: 0, y: 0, aiTicks: aimTicks - 1 }), `archer-aim-${pitch}`)!;
+      assert.equal(rows[rows.length + y][rows[0].length / 2 + x], 'w', pitch);
+      const [mirrored] = glintAt(onDeck({ x: 0, y: 0, facing: -1, aiTicks: aimTicks - 1 }), `archer-aim-${pitch}`)!;
+      assert.equal(mirrored, -x);
     }
   });
 });
 
-describe('the bow of an archer without his own drawings', () => {
-  it('shows the arrow he is drawing, pulled further back every moment, and glints before he lets go', () => {
-    const seen = Array.from({ length: aimTicks }, (_, aiTicks) => drawnBow(archer({ aiTicks }), kratos)!);
-    assert.ok(seen.every((bow, i) => i === 0 || bow.pull >= seen[i - 1].pull));
-    assert.ok(seen[aimTicks - 1].pull >= 6);
-    assert.ok(!seen[0].glint && seen[aimTicks - 1].glint);
-    assert.ok(seen[0].vy > 0 && seen[0].vx > 0, 'it points at Kratos, below');
+describe('the arrow in flight', () => {
+  const arrow = (over: Partial<ArrowState> = {}) => ({ id: 1, x: 100, y: 100, vx: 280, vy: 0, ageTicks: 60, active: true, reflected: false, ...over }) as ArrowState;
+
+  it('takes the drawing of its angle, its flame flickers, and it looks where it flies', () => {
+    assert.deepEqual([arrowSprite(arrow()).key, arrowSprite(arrow()).flipX], ['archer-arrow-00-1', false]);
+    assert.deepEqual([arrowSprite(arrow({ vx: -200, vy: 200 })).key, arrowSprite(arrow({ vx: -200, vy: 200 })).flipX], ['archer-arrow-d45-1', true]);
+    assert.equal(new Set(Array.from({ length: 12 }, (_, ageTicks) => arrowSprite(arrow({ ageTicks })).key)).size, 2);
   });
 
-  it('shows none while he is not aiming', () => {
-    for (const aiState of ['idle', 'reposition', 'shoot', 'recover', 'hitstun', 'death'] as const) assert.equal(drawnBow(archer({ aiState }), kratos), null);
-    assert.equal(drawnBow(archer(), null), null);
-  });
-
-  it('sinks into the deck when he dies, whole rows at a time, until nothing is left', () => {
-    let last = 0;
-    for (let ticks = 0; ticks < 120; ticks += 1) {
-      const rows = sunkRows(ticks, 56);
-      assert.ok(Number.isInteger(rows) && rows >= last && rows <= 56);
-      last = rows;
+  it('is drawn where it really is once it has settled, thrown back or not', () => {
+    for (const over of [{}, { vy: 90 }, { reflected: true, vx: -420 }]) {
+      const { x, y } = arrowSprite(arrow(over));
+      assert.deepEqual([x, y], [100, 100]);
     }
-    assert.equal(last, 56);
-    assert.equal(sunkRows(0, 56), 0);
+  });
+
+  for (const scenario of ['archer', 'high ground'] as const) {
+    it(`leaves the bow of the drawing and settles without a jump (${scenario})`, () => {
+      const world = new World();
+      world.loadScenario('archer');
+      const shooter = world.peekEntity('archer-1')!;
+      if (scenario === 'high ground') Object.assign(shooter, { y: shooter.y - 38, post: shooter.y - 38 });
+      const actor = new ArcherActor();
+      let tip: readonly [number, number] | null = null;
+      let last: { x: number; y: number } | null = null;
+      let seen = 0;
+      for (let i = 0; i < 200 && world.peekEntity('player')!.hp === 100; i += 1) {
+        // held on his platform: the scenario has none, and only the height of the shot matters here
+        if (scenario === 'high ground') Object.assign(shooter, { y: shooter.post, vy: 0, grounded: true });
+        const { key } = actor.see(shooter, world.peekEntity('player')!, i);
+        tip = glintAt({ ...shooter, aiState: 'aim', aiTicks: aimTicks - 1 }, key) ?? tip;
+        world.step([]);
+        const flying = world.peekArrows()[0];
+        if (!flying) continue;
+        const at = arrowSprite(flying);
+        const speed = Math.hypot(flying.vx, flying.vy);
+        if (!last) {
+          const head = [at.x + (flying.vx / speed) * 10, at.y + (flying.vy / speed) * 10];
+          assert.ok(Math.hypot(head[0] - tip![0], head[1] - tip![1]) <= 9, `${head} from ${tip}`);
+        } else {
+          const step = Math.hypot(at.x - last.x, at.y - last.y);
+          assert.ok(Math.abs(step - speed / 60) <= 1.6, `${step}`);
+        }
+        last = at;
+        seen += 1;
+      }
+      assert.ok(seen > 10);
+    });
+  }
+});
+
+describe('the archer on his feet', () => {
+  it('walks by the ground he covers, forwards and giving ground', () => {
+    const walk = (vx: number) => played(200, (t) => onDeck({ aiState: 'reposition', vx, x: 100 + (vx * t) / 60 }));
+    assert.deepEqual(distinct(walk(40)).slice(0, 9), ['walk-00', 'walk-01', 'walk-02', 'walk-03', 'walk-04', 'walk-05', 'walk-06', 'walk-07', 'walk-00']);
+    assert.deepEqual(distinct(walk(-50)).slice(0, 9), ['back-00', 'back-01', 'back-02', 'back-03', 'back-04', 'back-05', 'back-06', 'back-07', 'back-00']);
+    assert.equal(walk(40).filter((key) => key === 'walk-01').length % Math.round((STEP_PX * 60) / 40) <= 1, true, 'the faster, the shorter each step');
+    assert.deepEqual(distinct(played(20, () => onDeck({ aiState: 'reposition' }))), ['idle-00']);
+  });
+
+  it('turns round through his front instead of flipping', () => {
+    const actor = new ArcherActor();
+    actor.see(onDeck({ aiState: 'reposition', facing: -1 }), kratos(), 0);
+    const seen = Array.from({ length: 14 }, (_, t) => actor.see(onDeck({ aiState: 'reposition' }), kratos(), t + 1));
+    assert.deepEqual(distinct(names(seen.map(({ key, flipX }) => `${key}${flipX ? '<' : '>'}`))), ['turn-01<', 'turn-00>', 'turn-01>', 'idle-00>']);
+  });
+
+  it('does not turn while he aims, nor on his first tick', () => {
+    const actor = new ArcherActor();
+    assert.equal(actor.see(onDeck({ aiState: 'idle' }), kratos(), 0).key, ARCHER_KEY);
+    assert.equal(actor.see(onDeck({ facing: -1 }), kratos(), 1).key, ARCHER_AIM_KEY);
+  });
+
+  it('is thrown back by a hit, doubles over and straightens up, also in the long one of his own arrow', () => {
+    for (const ticks of [16, 36]) {
+      const seen = played(ticks, (t) => onDeck({ aiState: 'hitstun', aiTicks: t, hitstunTicks: ticks - t }));
+      assert.deepEqual(distinct(seen), ['hit-00', 'hit-01', 'hit-02']);
+      assert.ok(seen.lastIndexOf('hit-01') > seen.indexOf('hit-02') - 2 && seen.filter((key) => key === 'hit-02').length <= 6);
+    }
+  });
+
+  it('leaps in, lands crouched and rises', () => {
+    const at = (t: number) => (t < 20 ? archer({ aiState: 'spawning', grounded: false, vy: -160 + t * 16 }) : archer({ aiState: 'reposition' }));
+    assert.deepEqual(distinct(played(40, at)), ['spawn-00', 'spawn-01', 'spawn-02', 'spawn-03', 'idle-00']);
   });
 });
 
-describe('the archer drawing his bow', () => {
-  const STATES = ['idle', 'reposition', 'aim', 'shoot', 'recover', 'hitstun', 'juggle', 'grabbed', 'death'] as const;
+describe('the archer in the air and dying', () => {
+  it('goes up arched, comes down folded and takes the landing bent', () => {
+    const at = (t: number) => (t < 20 ? onDeck({ aiState: 'juggle', grounded: false, vy: -300 + t * 30 }) : onDeck({ aiState: 'hitstun', aiTicks: t - 20, hitstunTicks: 32 - t }));
+    assert.deepEqual(distinct(played(32, at)), ['air-00', 'air-01', 'hit-01', 'hit-02']);
+  });
 
-  it('takes the drawing of the draw while he aims on the deck, and only then', () => {
-    for (const aiState of STATES) {
-      assert.equal(archerFrame(archer({ aiState, post: undefined })), aiState === 'aim' ? ARCHER_AIM_KEY : ARCHER_KEY, aiState);
+  it('tumbles when he is thrown', () => {
+    const seen = played(20, (aiTicks) => onDeck({ aiState: 'juggle', grounded: false, vx: -200, aiTicks }));
+    assert.deepEqual(distinct(seen), ['tumble-00', 'tumble-01', 'tumble-02', 'tumble-03']);
+    assert.equal(new ArcherActor().see(onDeck({ aiState: 'juggle', grounded: false, vx: -200 }), kratos(), 0).flipX, true);
+  });
+
+  it('falls on his back once and stays there', () => {
+    const seen = played(200, () => onDeck({ aiState: 'death', isDead: true }));
+    assert.deepEqual(distinct(seen), ['death-00', 'death-01', 'death-02', 'death-03', 'death-04', 'death-05']);
+    assert.ok(seen.indexOf('death-05') <= 40);
+  });
+
+  it('killed in the air, he falls first and hits the deck on his back', () => {
+    const at = (t: number) => onDeck({ aiState: 'death', isDead: true, grounded: t >= 10, vy: t < 10 ? 100 : 0 });
+    assert.deepEqual(distinct(played(40, at)), ['air-01', 'death-03', 'death-04', 'death-05']);
+  });
+
+  it('killed on the deck under Kratos, he does not get up to fall again', () => {
+    const actor = new ArcherActor();
+    actor.see(onDeck({ aiState: 'grabbed' }), kratos({ grabPhase: 'stab', grabTargetId: 'a', grabPummelCount: 5, grabTicks: 5 }), 0);
+    assert.deepEqual(distinct(played(20, () => onDeck({ aiState: 'death', isDead: true }), actor)), ['death-05']);
+  });
+});
+
+describe('the archer in the hands of Kratos', () => {
+  const PHASES = [['hold', 10], ['pummel', 6], ['throw', 2], ['throw', 14], ['throw', 30], ['break', 2], ['break', 20], ['slam', 12], ['slam', 40], ['stab', 5], ['floorhold', 3]] as const;
+
+  it('wears his own body in every phase, held at the same point as a soldier', () => {
+    for (const facing of [1, -1] as const) {
+      for (const [grabPhase, grabTicks] of PHASES) {
+        const player = kratos({ facing, grabPhase, grabTicks, grabTargetId: 'a', grabLiftTicks: 10, grabPummelCount: grabPhase === 'hold' ? 1 : 0 });
+        const at = { x: 200 + facing * 20, aiState: 'grabbed' as const, facing: -facing as 1 | -1 };
+        const own = victimPose(player, onDeck(at))!;
+        const soldier = victimPose(player, { ...onDeck(at), kind: 'legionnaire' })!;
+        const where = `${grabPhase} ${grabTicks}`;
+        assert.ok(ARCHER_FRAME_KEYS.includes(own.textureKey), `${where}: ${own.textureKey}`);
+        assert.ok(soldier.textureKey.startsWith('legionnaire-'));
+        assert.deepEqual([own.flipX, own.depth], [soldier.flipX, soldier.depth]);
+        const anchor = own.textureKey.includes('held') ? 'neck' : 'pelvis';
+        const a = victimAnchorWorld(own, anchor);
+        const b = victimAnchorWorld(soldier, anchor);
+        if (!own.textureKey.includes('held') && !own.textureKey.includes('flip')) continue;
+        assert.ok(a && b, where);
+        assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.2, `${where}: ${a} / ${b}`);
+      }
     }
   });
 
-  it('keeps his resting drawing up on his platform, where he shoots at an angle', () => {
-    for (const aiState of STATES) assert.equal(archerFrame(archer({ aiState })), ARCHER_KEY, aiState);
-    assert.equal(archerFrame(archer({ y: 262 })), ARCHER_AIM_KEY, 'thrown off it he shoots level');
-  });
-
-  it('is loaded by the game', () => {
-    assert.ok(ASSETS.characters.some(({ key, path }) => key === ARCHER_AIM_KEY && path === `assets/characters/${ARCHER_AIM_KEY}.png`));
-  });
-
-  it('glints on the head of the arrow of the drawing', () => {
-    const rows = readFileSync('grids/archer/aim-00.txt', 'utf8').split('\n').filter(Boolean);
-    assert.equal(rows[rows.length + AIM_TIP.y][rows[0].length / 2 + AIM_TIP.x], 'w');
-  });
-
-  it('lets go of the arrow where it is drawn, and it comes down to its real height without a jump', () => {
-    const world = new World();
-    world.loadScenario('archer');
-    const shooter = world.peekEntity('archer-1')!;
-    let drawn = AIM_TIP.y;
-    let seen = 0;
-    for (let i = 0; i < 200 && world.peekEntity('player')!.hp === 100; i += 1) {
-      world.step([]);
-      const arrow = world.peekArrows()[0];
-      if (!arrow) continue;
-      const y = arrow.y - arrowRise(arrow) - shooter.y;
-      assert.ok(Math.abs(y - drawn) <= 1.5, `${drawn} -> ${y}`);
-      drawn = y;
-      seen += 1;
-    }
-    assert.ok(seen > 10);
-    assert.equal(drawn, -24, 'it hits where the rules say');
-  });
-
-  it('does not lift an arrow shot at an angle', () => {
-    assert.equal(arrowRise({ vy: 80, ageTicks: 0 }), 0);
+  it('tumbles and is torn in his own art, cut at his waist', () => {
+    assert.equal(tumbleFrame(onDeck()), 'archer-tumble-00');
+    assert.equal(tumbleFrame({ ...onDeck(), kind: 'legionnaire' }), 'legionnaire-tumble-00');
+    const player = kratos({ grabPhase: 'break', grabTicks: CONFIG.player.grab.ripTick, grabTargetId: 'a' });
+    assert.equal(ripHalvesOrigin(player, onDeck({ aiState: 'grabbed' }))!.textureKey, 'archer-flip-00');
+    assert.equal(splitColumn('legionnaire-flip-00'), 37);
+    const rows = readFileSync('grids/archer/flip-00.txt', 'utf8').split('\n').filter(Boolean);
+    const cut = splitColumn('archer-flip-00');
+    const cells = (from: number, to: number) => rows.join('\n').split('\n').reduce((sum, row) => sum + [...row.slice(from, to)].filter((c) => c !== '.').length, 0);
+    assert.ok(cells(0, cut) > 150 && cells(cut, 64) > 150);
   });
 });

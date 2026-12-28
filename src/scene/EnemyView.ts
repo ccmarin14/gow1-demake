@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
-import { ARCHER_AIM_KEY, ARCHER_KEY } from '../assets/manifest';
+import { ARCHER_KEY } from '../assets/manifest';
 import { CONFIG } from '../config';
-import { AIM_TIP, BOW_HAND, archerFrame, arrowPixels, drawnBow, sunkRows } from '../entities/archerArt';
+import { ArcherActor, arrowSprite, glintAt } from '../entities/archerArt';
 import { temperOf } from '../sim/temper';
-import type { EntityState } from '../sim/types';
-import { tumbleFrame, victimPose, victimTorn } from './grabPose';
+import type { ArrowState, EntityState } from '../sim/types';
+import { ownFrame, tumbleFrame, victimPose, victimTorn } from './grabPose';
 import { getLegionnaireFrameKey } from './legionnaireFrames';
 import { convulsionFrame } from './magicPose';
 
@@ -97,76 +97,81 @@ export class EnemyView {
   }
 }
 
-/** An arrow in whole pixels, with its middle on `x`, `y`. */
-export function drawArrow(g: Phaser.GameObjects.Graphics, x: number, y: number, vx: number, vy: number, color: number): void {
-  g.fillStyle(color);
-  for (const [px, py] of arrowPixels(vx, vy)) g.fillRect(Math.round(x) + px, Math.round(y) + py, 1, 1);
-}
-
-/**
- * The archer with the two frames he has: at rest and drawing his bow level. What is missing to act his states: draw at an
- * angle, let go, walk, hit, in the air and dead. Until then an arrow on his resting bow tells that he aims from his
- * platform, he shakes when he is hit and sinks when he dies.
- */
+/** The archer: `ArcherActor` says which of his drawings he shows, this places it. */
 export class ArcherView {
   private readonly sprite: Phaser.GameObjects.Sprite;
   private readonly shadow: Phaser.GameObjects.Ellipse;
-  private readonly bow: Phaser.GameObjects.Graphics;
-  private diedAt: number | null = null;
+  private readonly glint: Phaser.GameObjects.Graphics;
+  private readonly actor = new ArcherActor();
 
   constructor(scene: Phaser.Scene) {
     const { width, height, color, alpha } = CONFIG.presentation.playerShadow;
     this.shadow = scene.add.ellipse(0, 0, width, height, color, alpha).setDepth(-0.1);
     this.sprite = scene.add.sprite(0, 0, ARCHER_KEY).setOrigin(0.5, 1).setDepth(1);
-    this.bow = scene.add.graphics().setDepth(1.1);
+    this.glint = scene.add.graphics().setDepth(1.1);
   }
 
   update(archer: Readonly<EntityState>, player: Readonly<EntityState> | null, frame: number): void {
     const held = player ? victimPose(player, archer) : null;
+    const look = this.actor.see(archer, player, frame);
+    const shocked = player && convulsionFrame(player, archer);
+    const key = shocked ? ownFrame(archer, shocked) : look.key;
+    if (this.sprite.texture.key !== key) this.sprite.setTexture(key);
     const x = held?.x ?? archer.x;
-    const y = held?.y ?? archer.y;
-    const dead = archer.aiState === 'death';
-    if (!dead) this.diedAt = null;
-    else this.diedAt ??= frame;
-    const frameKey = archerFrame(archer);
-    if (this.sprite.texture.key !== frameKey) this.sprite.setTexture(frameKey);
-    const { width, height } = this.sprite;
-    const sunk = this.diedAt === null ? 0 : sunkRows(frame - this.diedAt, height);
-
     const shakeX = !held && archer.hitstunTicks > 0 && archer.hitstunTicks % 2 === 1 ? 1 : 0;
+    const torn = victimTorn(player, archer);
     this.sprite
-      .setPosition(x + shakeX, y + sunk)
-      .setCrop(0, 0, width, height - sunk)
-      .setFlipX(held?.flipX ?? archer.facing === -1)
+      .setPosition(x + shakeX, held?.y ?? archer.y)
+      .setFlipX(look.flipX)
       .setDepth(held?.depth ?? 1)
-      .setVisible(sunk < height && !victimTorn(player, archer));
+      .setVisible(!torn);
     this.shadow
       .setPosition(x, archer.y - 1)
-      .setVisible(CONFIG.presentation.playerShadow.enabled && archer.grounded && !dead && this.sprite.visible);
+      .setVisible(CONFIG.presentation.playerShadow.enabled && archer.grounded && archer.aiState !== 'death' && !torn);
 
-    this.bow.clear();
-    const shot = drawnBow(archer, player);
-    if (!shot) return;
-    const { arrow, telegraphColor } = CONFIG.presentation.enemyPlaceholder;
-    const speed = Math.hypot(shot.vx, shot.vy);
-    const at = (along: number): [number, number] => [
-      archer.x + archer.facing * BOW_HAND.x + (shot.vx / speed) * along,
-      archer.y + BOW_HAND.y + (shot.vy / speed) * along,
-    ];
-    // the drawing of the draw brings its own arrow
-    const drawn = frameKey === ARCHER_AIM_KEY;
-    if (!drawn) drawArrow(this.bow, ...at(4 - shot.pull), shot.vx, shot.vy, arrow.color);
-    if (shot.glint) {
-      const tip: [number, number] = drawn ? [archer.x + archer.facing * AIM_TIP.x, archer.y + AIM_TIP.y] : at(9 - shot.pull);
-      const [gx, gy] = tip.map(Math.round);
-      this.bow.fillStyle(telegraphColor).fillRect(gx - 2, gy, 5, 1).fillRect(gx, gy - 2, 1, 5);
-      this.bow.fillStyle(0xffffff).fillRect(gx, gy, 1, 1);
-    }
+    this.glint.clear();
+    const at = glintAt(archer, key);
+    if (!at) return;
+    const { telegraphColor } = CONFIG.presentation.enemyPlaceholder;
+    this.glint.fillStyle(telegraphColor).fillRect(at[0] - 2, at[1], 5, 1).fillRect(at[0], at[1] - 2, 1, 5);
+    this.glint.fillStyle(0xffffff).fillRect(at[0], at[1], 1, 1);
   }
 
   destroy(): void {
     this.sprite.destroy();
     this.shadow.destroy();
-    this.bow.destroy();
+    this.glint.destroy();
+  }
+}
+
+/** Gold a parried arrow leaves behind: pixels of the trail and how far from its middle they start (px). */
+const TRAIL_COLOR = 0xffea00;
+const TRAIL = [12, 14, 16, 19, 22, 26];
+
+/** An arrow in flight, with a gold trail once Kratos has sent it back. */
+export class ArrowView {
+  private readonly sprite: Phaser.GameObjects.Image;
+  private readonly trail: Phaser.GameObjects.Graphics;
+
+  constructor(scene: Phaser.Scene) {
+    this.sprite = scene.add.image(0, 0, ARCHER_KEY).setDepth(20);
+    this.trail = scene.add.graphics().setDepth(19.9);
+  }
+
+  update(arrow: Readonly<ArrowState>): void {
+    const { key, flipX, x, y } = arrowSprite(arrow);
+    this.sprite.setTexture(key).setFlipX(flipX).setPosition(Math.round(x), Math.round(y));
+    this.trail.clear();
+    if (!arrow.reflected) return;
+    const speed = Math.hypot(arrow.vx, arrow.vy) || 1;
+    this.trail.fillStyle(TRAIL_COLOR);
+    for (const behind of TRAIL) {
+      this.trail.fillRect(Math.round(x - (arrow.vx / speed) * behind), Math.round(y - (arrow.vy / speed) * behind), 2, 1);
+    }
+  }
+
+  destroy(): void {
+    this.sprite.destroy();
+    this.trail.destroy();
   }
 }

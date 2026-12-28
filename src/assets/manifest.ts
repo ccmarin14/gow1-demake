@@ -137,6 +137,26 @@ export const LEGIONNAIRE_FRAME_KEYS: readonly string[] = [
 /** The archer: at rest, and drawing his bow for a level shot. */
 export const ARCHER_KEY = 'archer-idle-00';
 export const ARCHER_AIM_KEY = 'archer-aim-00';
+/** The angles he shoots at from his platform, down and up, by the name of their drawings. */
+const ARCHER_TILTS = ['d15', 'd30', 'd45', 'u15', 'u30', 'u45'];
+const numbered = (name: string, count: number): string[] => Array.from({ length: count }, (_, i) => `${name}-0${i}`);
+/** Every drawing of the archer (grids `grids/archer/`, D-34). */
+export const ARCHER_FRAME_KEYS: readonly string[] = [
+  'idle-00',
+  'draw-00',
+  'lower-00',
+  ...['00', ...ARCHER_TILTS].flatMap((tilt) => [`aim-${tilt}`, `loose-a-${tilt}`, `loose-b-${tilt}`, `arrow-${tilt}-0`, `arrow-${tilt}-1`]),
+  ...numbered('walk', 8),
+  ...numbered('back', 8),
+  ...numbered('turn', 2),
+  ...numbered('hit', 3),
+  ...numbered('air', 2),
+  ...numbered('held', 2),
+  ...numbered('flip', 3),
+  ...numbered('tumble', 4),
+  ...numbered('death', 6),
+  ...numbered('spawn', 4),
+].map((name) => `archer-${name}`);
 
 /** The altar of Poseidon, dark and with its light. */
 export const ALTAR_KEYS = { asleep: 'altar', lit: 'altar-lit' } as const;
@@ -156,7 +176,7 @@ export const ASSETS: Record<AssetDomain, readonly AssetEntry[]> = {
       path: `assets/characters/${key}.png`,
     })),
     { key: BLADE_KEY, path: `assets/characters/${BLADE_KEY}.png` },
-    ...[ARCHER_KEY, ARCHER_AIM_KEY].map((key) => ({
+    ...ARCHER_FRAME_KEYS.map((key) => ({
       key,
       path: `assets/characters/${key}.png`,
     })),

@@ -1,64 +1,169 @@
 /**
- * Which of his drawings the archer shows, and what stands in for the ones he does not have yet: his arrow, the draw of his
- * bow for a shot at an angle and his fall, in whole pixels. Without Phaser, so node can test it.
+ * Which of his drawings the archer shows at each moment and where his arrow is drawn, in whole pixels. The simulation says
+ * his state; what it does not keep (how far he has walked, when he turned, landed or died) is remembered here. Without
+ * Phaser, so node can test it.
  */
-import { ARCHER_AIM_KEY, ARCHER_KEY } from '../assets/manifest';
+import ARCHER_ANCHORS from '../assets/archer-anchors.json' with { type: 'json' };
+import { ARCHER_KEY } from '../assets/manifest';
 import { CONFIG } from '../config';
+import { tumbleFrame, victimPose } from '../scene/grabPose';
 import { isOnPost, shotAt } from '../sim/archer';
 import type { ArrowState, EntityState } from '../sim/types';
 
-/** From his feet to his hand on the bow in `archer-idle-00`, looking right. */
-export const BOW_HAND = { x: 12, y: -24 } as const;
-/** From his feet to the burning head of the arrow in `archer-aim-00`, looking right. */
-export const AIM_TIP = { x: 26, y: -36 } as const;
-/** Height over his feet at which the simulation lets the arrow go, and ticks it takes to come down to it from the drawing. */
-const RELEASE_Y = -24;
-const SETTLE_TICKS = 16;
-/** How far he pulls the arrow back (px) and for how long it glints before he lets go. */
-const PULL = 8;
+/** Ground he covers in each of the eight frames of his walk: the foot on the deck does not slide. */
+export const STEP_PX = 3.5;
+/** Ticks he takes to raise the bow towards a shot at an angle. */
+const RAISE_TICKS = 5;
+/** Ticks since he let go: the string still quivering, the arm following through, the bow coming down. */
+const LOOSE_TICKS = [4, 14, 24] as const;
+const TURN_FRAME_TICKS = 3;
+/** A hit: thrown back for these ticks, doubled over, and straightening up in the last ones. */
+const THROWN_BACK_TICKS = 6;
+const STRAIGHTEN_TICKS = 5;
+/** Tick of his death each frame of the fall starts at, and the one he starts at if he was falling already. */
+const DEATH_FROM = [0, 6, 12, 18, 24, 31] as const;
+const FALLING_FROM = 3;
+/** Coming in he crouches as he lands, then rises. */
+const LAND_TICKS = [5, 11] as const;
+/** Upwards speed (px/s) over which he is still pushing off. */
+const LEAP_VY = -90;
+/** From here on he is thrown, not lifted, and tumbles (as the legionnaire). */
+const TUMBLE_VX = 160;
 const GLINT_TICKS = 9;
-const SINK_ROW_TICKS = 1;
 
-/** The pixels of an arrow that flies along `vx`, `vy`, two high, from its middle. */
-export function arrowPixels(vx: number, vy: number): [number, number][] {
-  const { width, height } = CONFIG.presentation.enemyPlaceholder.arrow;
-  const length = Math.hypot(vx, vy) || 1;
-  const columns = Math.max(1, Math.round((width * Math.abs(vx)) / length / 2)) * 2;
-  const slope = vx === 0 ? 0 : vy / vx;
-  const pixels: [number, number][] = [];
-  for (let x = -columns / 2; x < columns / 2; x += 1) {
-    const y = Math.round((x + 0.5) * slope) - height / 2;
-    for (let row = 0; row < height; row += 1) pixels.push([x, y + row]);
+type Point = readonly [number, number];
+const TIPS = ARCHER_ANCHORS as unknown as Record<string, { tip?: Point }>;
+
+/** The name of the drawings for a shot along `vx`, `vy`: 15 degrees apart, up to 45, down (`d`) or up (`u`). */
+export function pitchName(vx: number, vy: number): string {
+  const steps = Math.min(3, Math.round(Math.abs(Math.atan2(vy, Math.abs(vx))) / (Math.PI / 12)));
+  return steps === 0 ? '00' : `${vy > 0 ? 'd' : 'u'}${steps * 15}`;
+}
+
+export interface ArcherLook {
+  readonly key: string;
+  readonly flipX: boolean;
+}
+
+/** The archer as an actor: one per archer, asked once per picture. */
+export class ArcherActor {
+  private x: number | null = null;
+  private walked = 0;
+  private pitch = '00';
+  private facing: number | null = null;
+  private turnedAt = -Infinity;
+  private leaping = false;
+  private landedAt = -Infinity;
+  private falling = false;
+  private diedAt: number | null = null;
+
+  /** What he shows at this `frame` of the world. */
+  see(archer: Readonly<EntityState>, player: Readonly<EntityState> | null, frame: number): ArcherLook {
+    const { aiState } = archer;
+    const flipX = archer.facing === -1;
+    const moved = Math.abs(archer.x - (this.x ?? archer.x));
+    this.x = archer.x;
+    const standing = aiState === 'idle' || aiState === 'reposition';
+    if (this.facing !== archer.facing) this.turnedAt = standing && this.facing !== null ? frame : -Infinity;
+    this.facing = archer.facing;
+    if (aiState !== 'death') this.diedAt = null;
+    if (aiState !== 'reposition') this.walked = 0;
+
+    const held = player ? victimPose(player, archer) : null;
+    if (held) {
+      // from the deck, under the knee of Kratos, there is no fall left to act
+      this.diedAt = held.textureKey === 'archer-death-05' ? -Infinity : null;
+      return { key: held.textureKey, flipX: held.flipX };
+    }
+    if (!archer.grounded) return this.inTheAir(archer, flipX);
+
+    switch (aiState) {
+      case 'death': {
+        this.diedAt ??= this.falling ? frame - DEATH_FROM[FALLING_FROM] : frame;
+        const age = frame - this.diedAt;
+        return { key: `archer-death-0${DEATH_FROM.filter((from) => age >= from).length - 1}`, flipX };
+      }
+      case 'hitstun': {
+        const back = archer.aiTicks < THROWN_BACK_TICKS && !this.falling;
+        return { key: `archer-hit-0${archer.hitstunTicks <= STRAIGHTEN_TICKS ? 2 : back ? 0 : 1}`, flipX };
+      }
+      case 'grabbed':
+        return { key: 'archer-held-00', flipX };
+      default:
+        this.falling = false;
+    }
+
+    if (aiState === 'aim') {
+      const shot = player && isOnPost(archer) ? shotAt(archer, player) : null;
+      this.pitch = shot ? pitchName(shot.vx, shot.vy) : '00';
+      return { key: shot && archer.aiTicks < RAISE_TICKS ? 'archer-draw-00' : `archer-aim-${this.pitch}`, flipX };
+    }
+    if (aiState === 'shoot' || aiState === 'recover') {
+      const since = archer.aiTicks + (aiState === 'recover' ? CONFIG.enemy.archer.shootTicks : 0);
+      const [quiver, through, lowered] = LOOSE_TICKS;
+      if (since < through) return { key: `archer-loose-${since < quiver ? 'a' : 'b'}-${this.pitch}`, flipX };
+      return { key: since < lowered ? 'archer-lower-00' : ARCHER_KEY, flipX };
+    }
+
+    if (this.leaping) this.landedAt = frame;
+    this.leaping = false;
+    const landed = frame - this.landedAt;
+    if (landed < LAND_TICKS[1]) return { key: landed < LAND_TICKS[0] ? 'archer-spawn-02' : 'archer-spawn-03', flipX };
+    const turning = Math.floor((frame - this.turnedAt) / TURN_FRAME_TICKS);
+    if (turning < 3) return { key: turning === 1 ? 'archer-turn-00' : 'archer-turn-01', flipX: turning === 0 ? !flipX : flipX };
+    if (aiState !== 'reposition' || Math.abs(archer.vx) < 1) {
+      this.walked = 0;
+      return { key: ARCHER_KEY, flipX };
+    }
+    this.walked += moved;
+    const step = Math.floor(this.walked / STEP_PX) % 8;
+    return { key: `archer-${archer.vx * archer.facing > 0 ? 'walk' : 'back'}-0${step}`, flipX };
   }
-  return pixels;
+
+  private inTheAir(archer: Readonly<EntityState>, flipX: boolean): ArcherLook {
+    if (archer.aiState === 'spawning') {
+      this.leaping = true;
+      return { key: archer.vy < LEAP_VY ? 'archer-spawn-00' : 'archer-spawn-01', flipX };
+    }
+    this.falling = true;
+    if ((archer.aiState === 'juggle' || archer.thrownDead) && Math.abs(archer.vx) >= TUMBLE_VX) {
+      return { key: tumbleFrame(archer), flipX: archer.vx < 0 };
+    }
+    return { key: archer.vy < 0 ? 'archer-air-00' : 'archer-air-01', flipX };
+  }
 }
 
-/** He draws his bow level on the deck; up on his platform he shoots at an angle, which has no drawing yet. */
-export function archerFrame(archer: Readonly<EntityState>): string {
-  return archer.aiState === 'aim' && !isOnPost(archer) ? ARCHER_AIM_KEY : ARCHER_KEY;
+/** Where the head of the arrow glints just before he lets go, if the drawing `key` has one (world px), or `null`. */
+export function glintAt(archer: Readonly<EntityState>, key: string): Point | null {
+  const tip = TIPS[key]?.tip;
+  if (!tip || archer.aiState !== 'aim' || archer.aiTicks < CONFIG.enemy.archer.aimTicks - GLINT_TICKS) return null;
+  return [Math.round(archer.x) + archer.facing * tip[0], Math.round(archer.y) + tip[1]];
 }
 
-/** How far over its real place a level arrow is drawn, so that it leaves the bow of the drawing; it hits where it really is. */
-export function arrowRise({ vy, ageTicks }: Readonly<Pick<ArrowState, 'vy' | 'ageTicks'>>): number {
-  if (vy !== 0) return 0;
-  return (RELEASE_Y - AIM_TIP.y) * Math.max(0, 1 - ageTicks / SETTLE_TICKS);
-}
+/** Where the simulation lets the arrow go, from his feet; half the length of the drawn arrow; ticks it takes to settle. */
+const RELEASE: Point = [16, -24];
+const HALF_ARROW = 10;
+const SETTLE_TICKS = 16;
+const FLICKER_TICKS = 3;
 
-/** The arrow on his bow while he aims at Kratos, or `null`. */
-export function drawnBow(
-  archer: Readonly<EntityState>,
-  player: Readonly<EntityState> | null | undefined,
-): { vx: number; vy: number; pull: number; glint: boolean } | null {
-  if (archer.aiState !== 'aim' || !player) return null;
-  const { aimTicks } = CONFIG.enemy.archer;
+/**
+ * The picture of an arrow: it leaves the bow of the drawing and in a few ticks comes to where it really is, which is where
+ * it hits. `x`, `y` is its middle.
+ */
+export function arrowSprite(arrow: Readonly<ArrowState>): ArcherLook & { x: number; y: number } {
+  const { vx, vy, ageTicks } = arrow;
+  const key = `archer-arrow-${pitchName(vx, vy)}-${Math.floor(ageTicks / FLICKER_TICKS) % 2 === 0 ? 1 : 0}`;
+  // sent back by Kratos it flies the other way, but it left the bow the way it came
+  const way = arrow.reflected ? -1 : 1;
+  const [shotX, shotY] = [vx * way, vy * way];
+  const tip = TIPS[`archer-aim-${pitchName(shotX, shotY)}`]?.tip;
+  const left = Math.max(0, 1 - ageTicks / SETTLE_TICKS);
+  if (!tip || left === 0) return { key, flipX: vx < 0, x: arrow.x, y: arrow.y };
+  const speed = Math.hypot(shotX, shotY) || 1;
   return {
-    ...shotAt(archer, player),
-    pull: Math.round(PULL * Math.min(1, (archer.aiTicks * 1.5) / aimTicks)),
-    glint: archer.aiTicks >= aimTicks - GLINT_TICKS,
+    key,
+    flipX: vx < 0,
+    x: arrow.x + left * Math.sign(shotX) * (tip[0] - (Math.abs(shotX) / speed) * HALF_ARROW - RELEASE[0]),
+    y: arrow.y + left * (tip[1] - (shotY / speed) * HALF_ARROW - RELEASE[1]),
   };
-}
-
-/** Rows of a body `height` tall already under the deck so many ticks after his death. */
-export function sunkRows(ticks: number, height: number): number {
-  return Math.min(height, Math.floor(Math.max(0, ticks - 6) / SINK_ROW_TICKS));
 }

@@ -1,13 +1,11 @@
 // The two halves of a soldier torn in two (the circle grab's Rip, BL-45). Pure presentation: the simulation only
 // says the victim is dead (`ripped`); this draws the pieces flying apart, falling to the deck and fading.
 import Phaser from 'phaser';
+import { splitColumn } from './grabPose';
 import type { VictimPose } from './grabPose';
 
-const SOURCE_KEY = 'legionnaire-flip-00';
 const SIZE_W = 64;
 const SIZE_H = 56;
-/** Column of the horizontal body (head side on the left, unmirrored) where it is torn: at the waist. */
-const SPLIT_COL = 37;
 const GRAVITY = 900;
 const FADE_AFTER_S = 1.4;
 const FADE_FOR_S = 0.5;
@@ -37,15 +35,16 @@ interface Piece {
 }
 
 /**
- * Bakes one half of the horizontal soldier into its own texture (mirrored if needed); pixel-exact, no crop quirks.
+ * Bakes one half of the horizontal soldier or archer (`sourceKey`, head side on the left, unmirrored) into its own texture (mirrored if needed); pixel-exact, no crop quirks.
  * `white` bakes its silhouette in white: the impact frame of the tear (the game draws with the Canvas renderer,
  * where `setTint` does nothing).
  */
-function halfTexture(scene: Phaser.Scene, upper: boolean, mirrored: boolean, white = false): string | null {
-  const name = `rip-half-${upper ? 'head' : 'legs'}-${mirrored ? 'm' : 'n'}${white ? '-w' : ''}`;
+function halfTexture(scene: Phaser.Scene, sourceKey: string, upper: boolean, mirrored: boolean, white = false): string | null {
+  const name = `rip-half-${sourceKey}-${upper ? 'head' : 'legs'}-${mirrored ? 'm' : 'n'}${white ? '-w' : ''}`;
   if (scene.textures.exists(name)) return name;
-  if (!scene.textures.exists(SOURCE_KEY)) return null;
-  const source = scene.textures.get(SOURCE_KEY).getSourceImage() as CanvasImageSource;
+  if (!scene.textures.exists(sourceKey)) return null;
+  const split = splitColumn(sourceKey);
+  const source = scene.textures.get(sourceKey).getSourceImage() as CanvasImageSource;
   const canvas = scene.textures.createCanvas(name, SIZE_W, SIZE_H);
   if (!canvas) return null;
   const ctx = canvas.getContext();
@@ -55,7 +54,7 @@ function halfTexture(scene: Phaser.Scene, upper: boolean, mirrored: boolean, whi
     ctx.scale(-1, 1);
   }
   ctx.beginPath();
-  ctx.rect(upper ? 0 : SPLIT_COL, 0, upper ? SPLIT_COL : SIZE_W - SPLIT_COL, SIZE_H);
+  ctx.rect(upper ? 0 : split, 0, upper ? split : SIZE_W - split, SIZE_H);
   ctx.clip();
   ctx.drawImage(source, 0, 0);
   ctx.restore();
@@ -64,7 +63,7 @@ function halfTexture(scene: Phaser.Scene, upper: boolean, mirrored: boolean, whi
   for (let y = 0; y < SIZE_H; y += 1) {
     const jag = (y * 7) % 3;
     for (let depth = 0; depth <= jag + 1; depth += 1) {
-      const col = upper ? SPLIT_COL - 1 - depth : SPLIT_COL + depth;
+      const col = upper ? split - 1 - depth : split + depth;
       const x = mirrored ? SIZE_W - 1 - col : col;
       const at = (y * SIZE_W + x) * 4;
       if (image.data[at + 3] === 0) continue;
@@ -108,10 +107,10 @@ export class RipHalves {
       { upper: false, vx: facing * RIP_HALF_LAUNCH.legs.vx, vy: RIP_HALF_LAUNCH.legs.vy },
     ];
     for (const part of parts) {
-      const key = halfTexture(this.scene, part.upper, origin.flipX);
+      const key = halfTexture(this.scene, origin.textureKey, part.upper, origin.flipX);
       if (!key) continue;
       // The sprites are drawn mirrored where the soldier faced Kratos: the head half keeps the side it was on
-      const whiteKey = holdSeconds > 0 ? halfTexture(this.scene, part.upper, origin.flipX, true) : null;
+      const whiteKey = holdSeconds > 0 ? halfTexture(this.scene, origin.textureKey, part.upper, origin.flipX, true) : null;
       const sprite = this.scene.add.image(origin.x, Math.min(origin.y, floorY), whiteKey ?? key).setOrigin(0.5, 1).setDepth(1.05);
       this.pieces.push({ sprite, vx: part.vx, vy: part.vy, age: 0, landed: false, floor: floorY, hold: holdSeconds, trail: 0, colourKey: key });
     }

@@ -11,7 +11,6 @@ import {
 } from '../dev/scaleOverlay';
 import { EndScreen, endPrompts } from '../input/endScreen';
 import { InputManager } from '../input/InputManager';
-import { arrowRise } from '../entities/archerArt';
 import { counterX } from '../entities/sealArt';
 import { HIT_COUNTER_X, HudLayer } from '../ui/HudLayer';
 import { GameFlowOverlay } from '../ui/GameFlowOverlay';
@@ -25,7 +24,7 @@ import { posedByAltar } from '../entities/altarArt';
 import { AltarLayer } from './AltarLayer';
 import { PlayerView } from './PlayerView';
 import { TossChainLayer } from './TossChainLayer';
-import { ArcherView, EnemyView, drawArrow } from './EnemyView';
+import { ArcherView, ArrowView, EnemyView } from './EnemyView';
 import { MagicLayer } from './MagicLayer';
 import { OrbLayer } from './OrbLayer';
 import { SealLayer } from './SealLayer';
@@ -54,7 +53,7 @@ export class ShellScene extends Phaser.Scene {
   private renderedScenario = '';
   private targetRects = new Map<string, Phaser.GameObjects.Rectangle>();
   private readonly enemyViews = new Map<string, EnemyView | ArcherView>();
-  private arrowRects = new Map<string, Phaser.GameObjects.Graphics>();
+  private arrowViews = new Map<string, ArrowView>();
   private orbLayer!: OrbLayer;
   private sealLayer!: SealLayer;
   private altarLayer!: AltarLayer;
@@ -742,7 +741,7 @@ export class ShellScene extends Phaser.Scene {
 
     // Every target is a placeholder box the size of its hit area until its art
     // is drawn; legionnaires use EnemyView with their 27 approved frames and
-    // archers ArcherView with their own two.
+    // archers ArcherView with theirs.
     for (const target of targets) {
       if (target.kind === 'legionnaire' || target.kind === 'archer') {
         const oldRect = this.targetRects.get(target.id);
@@ -809,10 +808,10 @@ export class ShellScene extends Phaser.Scene {
       rect.destroy();
     }
     this.targetRects.clear();
-    for (const rect of this.arrowRects.values()) {
+    for (const rect of this.arrowViews.values()) {
       rect.destroy();
     }
-    this.arrowRects.clear();
+    this.arrowViews.clear();
     for (const gfx of this.chestGfx.values()) {
       gfx.body.destroy();
       gfx.prompt.destroy();
@@ -981,25 +980,21 @@ export class ShellScene extends Phaser.Scene {
     const simArrows = this.simulation.world.peekArrows();
     const activeIds = new Set(simArrows.filter((a) => a.active).map((a) => a.id));
 
-    for (const [id, rect] of this.arrowRects.entries()) {
+    for (const [id, rect] of this.arrowViews.entries()) {
       if (!activeIds.has(id)) {
         rect.destroy();
-        this.arrowRects.delete(id);
+        this.arrowViews.delete(id);
       }
     }
 
-    // Arrows are placeholder lines until their art is drawn; gold once parried.
-    const look = CONFIG.presentation.enemyPlaceholder.arrow;
-    for (let i = 0; i < simArrows.length; i += 1) {
-      const arrow = simArrows[i];
+    for (const arrow of simArrows) {
       if (!arrow.active) continue;
-
-      let rect = this.arrowRects.get(arrow.id);
-      if (!rect) {
-        rect = this.add.graphics().setDepth(20);
-        this.arrowRects.set(arrow.id, rect);
+      let view = this.arrowViews.get(arrow.id);
+      if (!view) {
+        view = new ArrowView(this);
+        this.arrowViews.set(arrow.id, view);
       }
-      drawArrow(rect.clear(), arrow.x, arrow.y - arrowRise(arrow), arrow.vx, arrow.vy, arrow.reflected ? 0xffea00 : look.color);
+      view.update(arrow);
     }
   }
 
@@ -1349,10 +1344,10 @@ export class ShellScene extends Phaser.Scene {
     this.orbLayer?.destroy();
     this.sealLayer?.destroy();
     this.altarLayer?.destroy();
-    for (const rect of this.arrowRects.values()) {
+    for (const rect of this.arrowViews.values()) {
       rect.destroy();
     }
-    this.arrowRects.clear();
+    this.arrowViews.clear();
     for (const gfx of this.chestGfx.values()) {
       gfx.body.destroy();
       gfx.prompt.destroy();
