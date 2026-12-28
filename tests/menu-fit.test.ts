@@ -1,8 +1,25 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { RESIZE_MS, gameSize, sizeBetween } from '../src/ui/fitGame';
+import { RESIZE_MS, gameSize, sizeBetween, visibleSpace } from '../src/ui/fitGame';
 
 const phone = { width: 844, height: 390, touch: true };
+
+describe('the part of the page that can be seen', () => {
+  const window = { innerWidth: 800, innerHeight: 360 };
+
+  it('leaves out what the bar of the browser covers, whichever of the two measures knows it', () => {
+    assert.deepEqual(visibleSpace({ ...window, visualViewport: { width: 800, height: 304, scale: 1 } }), { width: 800, height: 304 });
+    assert.deepEqual(visibleSpace({ innerWidth: 800, innerHeight: 304, visualViewport: { width: 800, height: 360, scale: 1 } }), { width: 800, height: 304 });
+  });
+
+  it('is the window where there is nothing else to ask', () => {
+    assert.deepEqual(visibleSpace({ ...window, visualViewport: null }), { width: 800, height: 360 });
+  });
+
+  it('does not shrink the game when the page is zoomed in', () => {
+    assert.deepEqual(visibleSpace({ ...window, visualViewport: { width: 400, height: 180, scale: 2 } }), { width: 800, height: 360 });
+  });
+});
 
 describe('size of the game on the page', () => {
   it('leaves room for the thumbs while fighting on a phone', () => {
