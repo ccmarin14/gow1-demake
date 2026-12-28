@@ -7,9 +7,12 @@ import KRATOS_ANCHORS from '../assets/kratos-anchors.json' with { type: 'json' }
 import ARCHER_ANCHORS from '../assets/archer-anchors.json' with { type: 'json' };
 import LEGIONNAIRE_ANCHORS from '../assets/legionnaire-anchors.json' with { type: 'json' };
 import { CONFIG } from '../config';
-import { isLastStab, stabDuration, tossSide } from '../sim/grab';
+import { isLastStab, tossSide } from '../sim/grab';
+import { kratosGrabFrameKey, stabOutFrom } from '../sim/kratosPose';
 import { tossCircle } from '../sim/tossSpin';
 import type { EntityState } from '../sim/types';
+
+export { kratosGrabFrameKey };
 
 const CANVAS_W = 64;
 const CANVAS_H = 56;
@@ -66,80 +69,11 @@ const LIFT_TICKS = 3;
 const PUNCH_FALL_TICKS = 6;
 /** Ticks the soldier takes to wrench himself out of the hold (Break Free). */
 const BREAK_FREE_TICKS = 4;
-/** Floor stabs: the blade comes out in stab-a for this many ticks of 'floorhold' and is raised (stab-up) over this many. */
-const FLOOR_RAISE_FROM = 1;
+/** Floor stabs: the blade is raised (stab-up) over this many ticks. */
 const FLOOR_RAISE_TICKS = 2;
 /** The blade over Kratos' head before the killing stab goes higher than before the others (degrees, -90 = straight up). */
 const BLADE_UP = -70;
 const BLADE_UP_LAST = -95;
-
-/** Tick of the stab from which the blade is ripped out (stab-a): it stays in two ticks, the killing one longer. */
-function stabOutFrom(player: Readonly<EntityState>): number {
-  return stabDuration(player) - 2;
-}
-
-/** The whiff ends in a neutral guard only for its last ticks. */
-const WHIFF_IDLE_TICKS = 4;
-
-/** Texture key of Kratos' frame for a grab phase, or null when Kratos is not in a grab. */
-export function kratosGrabFrameKey(player: Readonly<EntityState>): string | null {
-  const t = player.grabTicks;
-  const grab = CONFIG.player.grab;
-  switch (player.grabPhase) {
-    case 'whiff':
-      // Ticks 0..12: lunge at full reach; then he brakes and pulls the arm back slowly until the last ticks (game
-      // feel: he used to stand in a neutral guard for the last 11 ticks of the whiff, locked and doing nothing)
-      if (t <= (grab.whiffLungeTicks ?? 12)) return 'kratos-grab-lunge';
-      return t < grab.whiffTicks - WHIFF_IDLE_TICKS ? 'kratos-grab-whiff-recover' : 'kratos-idle-00';
-    case 'hold':
-    case 'finisher_qte':
-      // The lunge only shows on the first grab while Kratos closes the distance: coming back to the hold after a
-      // punch (the tick counter restarts) used to flash it again
-      if ((player.grabPummelCount ?? 0) === 0 && ((player.grabAdvancePx ?? 0) > 0 || t < (grab.lungeTicks ?? 2))) {
-        return 'kratos-grab-lunge';
-      }
-      return 'kratos-grab-hold';
-    case 'pummel':
-      // Ticks 0..3: fist back; 4..8: fist forward; 9..13: back to the hold
-      if (t < 4) return 'kratos-grab-punch-a';
-      return t <= 8 ? 'kratos-grab-punch-b' : 'kratos-grab-hold';
-    case 'floorhold':
-      // The blade comes out already rising (stab-a for one tick) and is up again at once: no rest between stabs
-      return t < FLOOR_RAISE_FROM ? 'kratos-grab-stab-a' : 'kratos-grab-stab-up';
-    case 'stab':
-      // One tick of swing from the raised blade, in (two ticks; the killing one stays in longer), ripped out
-      if (t < grab.chain.stabImpactTick) return 'kratos-grab-stab-up';
-      return t < stabOutFrom(player) ? 'kratos-grab-stab-b' : 'kratos-grab-stab-a';
-    case 'throw':
-      // Holds him at his side, raises the blade, goes in, heaves him over his head, spins with him and lets go
-      if (t < grab.toss.raiseFrom) return 'kratos-grab-hold';
-      if (t < grab.toss.stabTick) return 'kratos-grab-toss-raise';
-      if (t < grab.toss.liftFrom) return 'kratos-grab-toss-stab';
-      return spinFrameKey(t);
-    case 'break':
-      // Grips him, lifts him overhead (a), pulls him down to his chest (slam-c), stretches him between his hands (b);
-      // after the tear he stays low with his hands apart (follow-through) and rises (slam-c) before the recovery
-      if (t < 4) return 'kratos-grab-hold';
-      if (t < 16) return 'kratos-grab-break-a';
-      if (t < grab.ripTick - grab.ripStretchTicks) return 'kratos-grab-slam-c';
-      return t < grab.breakTicks - grab.ripRiseTicks ? 'kratos-grab-break-b' : 'kratos-grab-slam-c';
-    case 'slam':
-    case 'finisher_slam':
-      // Grips (hold), lifts him overhead (a), swings (c), smashes him (b)
-      if (t < 4) return 'kratos-grab-hold';
-      if (t < grab.slamImpactTick - 5) return 'kratos-grab-slam-a';
-      return t < grab.slamImpactTick ? 'kratos-grab-slam-c' : 'kratos-grab-slam-b';
-    case 'recovery':
-      // The chain killed him (the victim is still his target): he gets up from his knee, or lets go of the punched body
-      if (player.grabTargetId !== null) {
-        if ((player.grabPummelCount ?? 0) > grab.chain.punches) return t < 6 ? 'kratos-grab-stab-a' : null;
-        return t < 4 ? 'kratos-grab-hold' : null;
-      }
-      return t < 4 ? 'kratos-sq1-e' : null;
-    default:
-      return null;
-  }
-}
 
 /** World position of a Kratos anchor (`hand`, `farHand`...) for his current frame, or null if the frame has none. */
 export function kratosAnchorWorld(player: Readonly<EntityState>, frameKey: string, anchor: string): Point | null {
@@ -551,18 +485,6 @@ function spinAt(t: number): SpinPoint {
   }
   const { x, near } = tossCircle(t) ?? { x: -swingRadiusPx, near: 0 };
   return { waist: [x, SPIN_Y + near * (near > 0 ? SPIN_NEAR_PX : SPIN_FAR_PX)], stretched: true };
-}
-
-/** Kratos' body in the spin: over his head, leaning back against the weight, low as it passes, arms out after it. */
-function spinFrameKey(t: number): string {
-  const { liftFrom, turnTicks, releaseTick } = CONFIG.player.grab.toss;
-  if (t < turnTicks[0]) return t < (liftFrom + turnTicks[0]) / 2 ? 'kratos-grab-slam-a' : 'kratos-grab-throw-a';
-  const ends = [...turnTicks, releaseTick];
-  const leg = ends.findIndex((end, i) => t >= end && t < (ends[i + 1] ?? Infinity));
-  if (leg < 0 || leg === ends.length - 1) return 'kratos-grab-throw-b';
-  const k = (t - ends[leg]) / (ends[leg + 1] - ends[leg]);
-  if (k < 0.34) return 'kratos-grab-spin-a';
-  return k < 0.67 ? 'kratos-grab-spin-b' : 'kratos-grab-throw-b';
 }
 
 /** The soldier's waist at tick `t` of the spin, where the blades are stuck and the chains end (world px). */

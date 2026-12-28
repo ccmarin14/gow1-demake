@@ -108,7 +108,7 @@ describe('the arrow in flight', () => {
         tip = glintAt({ ...shooter, aiState: 'aim', aiTicks: aimTicks - 1 }, key) ?? tip;
         world.step([]);
         const flying = world.peekArrows()[0];
-        if (!flying) continue;
+        if (!flying?.active) continue; // on Kratos it is taken back to where its head went in
         const at = arrowSprite(flying);
         const speed = Math.hypot(flying.vx, flying.vy);
         if (!last) {

@@ -212,6 +212,13 @@ export class ArrowBeam {
     while (this.path.length > 2 && Math.abs(this.path[this.path.length - 2].x - x) > BEAM_PX) this.path.pop();
   }
 
+  /** The arrow has ended on Kratos: its light reaches as far as its head did, and not only to its middle. */
+  land(arrow: Readonly<ArrowState>): void {
+    const { x, y } = arrowSprite(arrow);
+    const speed = Math.hypot(arrow.vx, arrow.vy) || 1;
+    this.path.unshift({ x: x + (arrow.vx / speed) * HALF_ARROW, y: y + (arrow.vy / speed) * HALF_ARROW });
+  }
+
   /** One tick after the arrow is gone: the light runs into where it ended. False once there is none left. */
   fade(): boolean {
     this.length = Math.max(0, this.length - FADE_PX);

@@ -1,5 +1,6 @@
 import { CONFIG } from '../config';
 import type { Platform } from './scenarios';
+import { isOnKratos, type KratosActs, NO_ACTS } from './kratosPose';
 import { materialAt } from './strike';
 import type { ArrowState, ContactNotice, EntityState } from './types';
 
@@ -210,9 +211,43 @@ export function shotAt(enemy: Readonly<EntityState>, player: Readonly<EntityStat
   return { vx: enemy.facing * vx, vy: vx * slope };
 }
 
+/** The drawn arrow: how far its head is from its middle (px). Its front half hits; the feathers behind do not. */
+const ARROW_HEAD = 9;
+/** How deep the head goes into the drawing of Kratos where the arrow ends, and how far it may still go to get there (px). */
+const SINK_PX = 3;
+const REACH_PX = 8;
+
+/** Whether the front half of the arrow touches Kratos as he is drawn. */
+function touchesKratos(arrow: Readonly<ArrowState>, player: Readonly<EntityState>, acts: KratosActs): boolean {
+  const speed = Math.hypot(arrow.vx, arrow.vy) || 1;
+  for (let along = 0; along <= ARROW_HEAD; along += 1) {
+    if (isOnKratos(player, acts, arrow.x + (arrow.vx / speed) * along, arrow.y + (arrow.vy / speed) * along)) return true;
+  }
+  return false;
+}
+
+/**
+ * Ends the arrow on Kratos. It moves several pixels per tick and a hit changes his pose at once, so it is moved along its
+ * flight to where its head has just gone into the drawing he shows now.
+ */
+function endOnKratos(arrow: ArrowState, player: Readonly<EntityState>, acts: KratosActs, dt: number): void {
+  arrow.active = false;
+  arrow.touched = true;
+  const speed = Math.hypot(arrow.vx, arrow.vy) || 1;
+  const [ux, uy] = [arrow.vx / speed, arrow.vy / speed];
+  for (let move = -Math.floor(speed * dt); move <= REACH_PX; move += 1) {
+    const inside = ARROW_HEAD - SINK_PX + move;
+    if (!isOnKratos(player, acts, arrow.x + ux * inside, arrow.y + uy * inside)) continue;
+    arrow.x += ux * move;
+    arrow.y += uy * move;
+    return;
+  }
+}
+
 /**
  * Simulación y resolución física y de combate de las flechas activas:
  * - Movimiento en línea recta a `arrowSpeed`.
+ * - Contacto con Kratos: la flecha dibujada toca la silueta del cuadro que él muestra (`kratosPose.ts`).
  * - Evasión por rodada o invulnerabilidad post-daño (flecha atraviesa / se desactiva sin daño).
  * - Reflejo por Parry: invierte velocidad (x1.5), se vuelve proyectil aliado.
  * - Guardia activa: absorbe el impacto con 85% de mitigación (1-2 HP residual).
@@ -228,6 +263,7 @@ export function stepArrows(
   width: number = CONFIG.internal.width,
   /** The deck, where an arrow shot downwards ends. */
   floorY = Infinity,
+  acts: KratosActs = NO_ACTS,
 ): ContactNotice[] {
   const contacts: ContactNotice[] = [];
   for (let i = 0; i < arrows.length; i += 1) {
@@ -252,13 +288,10 @@ export function stepArrows(
 
     // 1. Flecha enemiga contra Kratos (no reflejada)
     if (!arrow.reflected && player && !player.isDead) {
-      const hitX = Math.abs(arrow.x - player.x) <= 14;
-      const hitY = Math.abs(arrow.y - (player.y - 26)) <= 24;
-
-      if (hitX && hitY) {
+      if (touchesKratos(arrow, player, acts)) {
         // Evasión por rodada (i-frames) o invulnerabilidad post-daño
         if (player.invulTicks > 0 || player.hurtInvulTicks > 0) {
-          arrow.active = false;
+          endOnKratos(arrow, player, acts, dt);
           continue;
         }
 
@@ -276,8 +309,8 @@ export function stepArrows(
         // A frontal arrow is stopped by sustained guard without damage.
         if (player.guardPhase === 'active' && frontal) {
           player.vx = player.facing * -20;
+          endOnKratos(arrow, player, acts, dt);
           contacts.push({ blow: 'guard', material: 'steel', x: arrow.x, y: arrow.y });
-          arrow.active = false;
 
           if (player.hp === 0) {
             player.isDead = true;
@@ -296,7 +329,7 @@ export function stepArrows(
         player.hitstunTicks = CONFIG.player.damage.hurtHitstunTicks;
         player.hurtInvulTicks = CONFIG.player.damage.hurtInvulTicks;
         player.vx = (arrow.vx > 0 ? 1 : -1) * CONFIG.player.damage.knockbackVx;
-        arrow.active = false;
+        endOnKratos(arrow, player, acts, dt);
 
         if (player.hp === 0) {
           player.isDead = true;

@@ -296,6 +296,8 @@ export interface ArrowState {
   reflected: boolean;
   ageTicks: number;
   active: boolean;
+  /** It ended on Kratos (hit, guard or dodge): `x`, `y` is where, with its head just inside the drawing of him. */
+  touched?: true;
 }
 
 export interface OrbState {

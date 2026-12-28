@@ -978,18 +978,19 @@ export class ShellScene extends Phaser.Scene {
 
   private updateArrows(): void {
     const simArrows = this.simulation.world.peekArrows();
-    const activeIds = new Set(simArrows.filter((a) => a.active).map((a) => a.id));
+    // one that has just ended on Kratos is still shown there, for that tick
+    const shown = simArrows.filter((a) => a.active || a.touched);
+    const shownIds = new Set(shown.map((a) => a.id));
 
     const { frame } = this.simulation.world;
     for (const [id, view] of this.arrowViews.entries()) {
-      if (!activeIds.has(id) && !view.fade(frame)) {
+      if (!shownIds.has(id) && !view.fade(frame)) {
         view.destroy();
         this.arrowViews.delete(id);
       }
     }
 
-    for (const arrow of simArrows) {
-      if (!arrow.active) continue;
+    for (const arrow of shown) {
       let view = this.arrowViews.get(arrow.id);
       if (!view) {
         view = new ArrowView(this);

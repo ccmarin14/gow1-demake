@@ -1963,7 +1963,8 @@ export class World {
       }
     }
 
-    this.contacts.push(...stepArrows(this.arrows, player, this.targets, TICK_DT, this.mapData?.width, this.mapData?.groundY));
+    const acts = { strike: this.strike, openingChest: this.chests.some((c) => c.state === 'opening') };
+    this.contacts.push(...stepArrows(this.arrows, player, this.targets, TICK_DT, this.mapData?.width, this.mapData?.groundY, acts));
     if (this.arenaManager && this.arenaManager.isActive()) {
       const minX = this.arenaManager.getMinX();
       const maxX = this.arenaManager.getMaxX();

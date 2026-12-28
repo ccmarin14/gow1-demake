@@ -1,22 +1,16 @@
 import Phaser from 'phaser';
 import {
-  AIR_DOUBLE_KEY,
-  AIR_FALL_KEY,
-  AIR_RISE_KEY,
   IDLE_KEY,
   IDLE_KEYS,
   PLAYER_KEY,
-  ROLL_KEYS,
   RUN_KEY,
   RUN_KEYS,
   WALK_KEY,
   WALK_KEYS,
-  strikeFrameKey,
 } from '../assets/manifest';
-import { CONFIG, ROLL_TICKS } from '../config';
+import { CONFIG } from '../config';
 import { WeaponLayer } from '../entities/WeaponLayer';
-import { kratosGrabFrameKey } from './grabPose';
-import { STRIKES, strikePoseAt } from '../sim/strike';
+import { kratosFrameKey } from '../sim/kratosPose';
 import type { EntityState, GroundFireState, StrikeSnapshot } from '../sim/types';
 import { magicFrameKey, magicLiftPx, magicPoseStyle } from './magicPose';
 
@@ -172,60 +166,12 @@ export class PlayerView {
       player.setScale(1, 1);
     }
 
-    if (strike) {
-      // Strike body pose by phase (D-37); the weapon layer draws the blades.
+    const key = kratosFrameKey(simPlayer, { strike, openingChest: isOpeningChest });
+    if (key) {
+      // Stop the loop first: a playing animation would overwrite the texture.
       this.stopLoop();
-      const poseKey =
-        strike.id === 'harpoon' && grounded
-          ? strike.tick < 6
-            ? 'kratos-grab-lunge'
-            : strike.tick < 11
-              ? 'kratos-grab-throw-b'
-              : 'kratos-grab-slam-b'
-          : strikeFrameKey(strikePoseAt(STRIKES[strike.id], strike.tick));
-      player.setTexture(poseKey, 0);
-      player.setFlipX(strike.facing === -1);
-      player.setRotation(0);
-      player.setAlpha(1);
-      player.anims.timeScale = 1;
-      return;
-    }
-    if (simPlayer.grabPhase !== 'none' && !rolling) {
-      this.stopLoop();
-      const grabKey = this.selectGrabFrameKey(simPlayer);
-      player.setTexture(this.scene.textures.exists(grabKey) ? grabKey : PLAYER_KEY, 0);
-      player.setFlipX(facing === -1);
-      player.setRotation(0);
-      player.setAlpha(1);
-      player.anims.timeScale = 1;
-      return;
-    }
-    if (simPlayer.guardPhase !== 'none' && !rolling) {
-      this.stopLoop();
-      // Bloqueo (L1): sube la guardia, luego las dos espadas cruzadas al frente (D-50)
-      const guardKey = simPlayer.guardPhase === 'active' ? 'kratos-guard-b' : 'kratos-guard-a';
-      player.setTexture(this.scene.textures.exists(guardKey) ? guardKey : PLAYER_KEY, 0);
-      player.setFlipX(facing === -1);
-      player.setRotation(0);
-      player.setAlpha(1);
-      player.anims.timeScale = 1;
-      return;
-    }
-    if (isOpeningChest && !rolling) {
-      this.stopLoop();
-      player.setTexture(PLAYER_KEY, 0);
-      player.setFlipX(facing === -1);
-      player.setRotation(0);
-      player.setAlpha(1);
-      player.anims.timeScale = 1;
-      return;
-    }
-    if (rolling) {
-      this.stopLoop();
-      // Spread the roll frames evenly over the roll's ticks.
-      const step = Math.min(ROLL_KEYS.length - 1, Math.floor((simPlayer.rollTicks * ROLL_KEYS.length) / ROLL_TICKS));
-      player.setTexture(ROLL_KEYS[step], 0);
-      player.setFlipX(facing === -1);
+      player.setTexture(this.scene.textures.exists(key) ? key : PLAYER_KEY, 0);
+      player.setFlipX((strike?.facing ?? facing) === -1);
       player.setRotation(0);
       player.setAlpha(1);
       player.anims.timeScale = 1;
@@ -233,24 +179,11 @@ export class PlayerView {
     }
     player.setAlpha(1);
     player.setRotation(0);
-    if (!grounded) {
-      // Stop the run loop first: a playing animation would overwrite the texture.
-      this.stopLoop();
-      const rising = simPlayer.vy < 0;
-      const airKey = !rising ? AIR_FALL_KEY : simPlayer.jumpsUsed >= 2 ? AIR_DOUBLE_KEY : AIR_RISE_KEY;
-      player.setTexture(airKey, 0);
-      player.anims.timeScale = 1;
-      return;
-    }
     if (speed > CONFIG.player.run.idleSpeedThreshold) {
       this.playRun(speed, simPlayer.walking === true);
     } else {
       this.playLoop(IDLE_KEY);
     }
-  }
-
-  private selectGrabFrameKey(simPlayer: Readonly<EntityState>): string {
-    return kratosGrabFrameKey(simPlayer) ?? PLAYER_KEY;
   }
 
   private stopLoop(): void {

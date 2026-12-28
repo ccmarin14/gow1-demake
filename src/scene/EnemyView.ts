@@ -160,6 +160,7 @@ export class ArrowView {
   private readonly beam = new ArrowBeam();
   private colors = BEAM_COLORS.shot;
   private frame = 0;
+  private landing: Readonly<ArrowState> | null = null;
 
   constructor(scene: Phaser.Scene) {
     this.sprite = scene.add.image(0, 0, ARCHER_KEY).setDepth(20);
@@ -174,12 +175,15 @@ export class ArrowView {
     this.colors = arrow.reflected ? BEAM_COLORS.returned : BEAM_COLORS.shot;
     this.frame = frame;
     this.beam.follow(arrow);
+    if (arrow.touched) this.landing = arrow;
     this.draw();
   }
 
   /** The arrow is gone: puts its light out, tick by tick. False when nothing is left to draw. */
   fade(frame: number): boolean {
     this.sprite.setVisible(false);
+    if (this.landing) this.beam.land(this.landing);
+    this.landing = null;
     let left = frame >= this.frame;
     for (; left && this.frame < frame; this.frame += 1) left = this.beam.fade();
     this.draw();
