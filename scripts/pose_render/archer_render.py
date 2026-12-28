@@ -7,9 +7,11 @@ It runs `render.py` untouched, then builds the bow in world space from the posed
 always in the fist and a drawn string always reaches the fingers) and renders the same picture again.
 The pose may hold:
     "bow": {"pitch": deg}                     braced, aiming `pitch` degrees above the horizontal
+    "bow": {"at": [x, y, z], "pitch": deg}    the same, out of his hand (dropped)
     "bow": {"drawn": true}                    aimed from the string hand to the bow hand, arrow nocked
     "step_px": px                             the whole figure stands this far ahead, so a foot stays planted
-    "arrow_only": deg                         no archer, just an arrow at that pitch
+    "arrow_only": deg                         no archer, just an arrow at that pitch, its middle in the middle of the
+                                              canvas; "flame": 1 is the second beat of its fire
 Bow sizes come from `cfg["bow"]` (meters) and a pose may override any of them; `lift` is how far above the
 fist the arrow rests. It prints `ANCHORS`: grip, string hand and arrow tip on the canvas, before `--ground`.
 """
@@ -26,10 +28,17 @@ from mathutils import Vector
 RENDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "render.py")
 base: dict = {"__name__": "__main__", "__file__": RENDER}
 with open(RENDER, encoding="utf-8") as source:
-    exec(compile(source.read(), RENDER, "exec"), base)  # noqa: S102 (render.py is a top-level script)
+    # (its own picture is skipped: the one with the bow, below, would replace it)
+    code = source.read().replace("bpy.ops.render.render(write_still=True)", "pass")
+    if globals().get("LOADED"):  # archer_batch.py already opened the model
+        for step in ("bpy.ops.wm.read_factory_settings(use_empty=True)", 'bpy.ops.import_scene.gltf(filepath=cfg["model"])'):
+            assert step in code
+            code = code.replace(step, "pass")
+    exec(compile(code, RENDER, "exec"), base)  # noqa: S102 (render.py is a top-level script)
 
 scene, camera, armature, pose = base["scene"], base["camera_obj"], base["armature"], base["pose"]
 GRIP_AT = 1.1  # how far along the hand bone the fist closes on the wood; a pose may say `grip_at`
+ARROW = 0.88  # as long in flight as what is seen of it on the drawn bow
 canvas = base["cfg"]["frame"]
 
 
@@ -66,7 +75,7 @@ def palm(hand: str, along: float = GRIP_AT) -> Vector:
     return armature.matrix_world @ bone.head.lerp(bone.tail, along)
 
 
-def arrow(nock: Vector, direction: Vector, length: float) -> None:
+def arrow(nock: Vector, direction: Vector, length: float, flame: int = 0) -> None:
     along = direction.normalized()
     across = along.cross(Vector((1, 0, 0))).normalized()
     toward = Vector((-0.12, 0, 0))  # toward the camera: the shaft passes in front of the bow arm
@@ -77,11 +86,16 @@ def arrow(nock: Vector, direction: Vector, length: float) -> None:
         tube([nock + along * at - across * 0.045, nock + along * at + across * 0.045], [0.022] * 2, flat("feather", 0.6))
     tube([tip - along * 0.05, tip + along * 0.02, tip + along * 0.09], [0.05, 0.075, 0.02], flat("ember", 0.6))
     tube([tip - along * 0.03 + toward, tip + along * 0.055 + toward], [0.046, 0.042], flat("ember", 0.8))
+    if flame:  # the fire blown back along the shaft
+        up = Vector((0, 0, 1))
+        tube([tip + along * 0.04, tip - along * 0.12 + up * 0.04, tip - along * 0.3 + up * 0.1], [0.075, 0.06, 0.02], flat("ember", 0.6))
     anchors["tip"] = tip + along * 0.09
 
 
 def bow(spec: dict) -> None:
     grip, pull = palm("hand_l", spec.get("grip_at", GRIP_AT)), palm("hand_r", spec.get("pull_at", GRIP_AT))
+    if "at" in spec:  # it has left his hand
+        grip = Vector(spec["at"])
     drawn = spec.get("drawn", False)
     pitch = math.radians(spec.get("pitch", 0))
     forward = (grip - pull).normalized() if drawn else Vector((0, -math.cos(pitch), math.sin(pitch)))
@@ -113,9 +127,13 @@ if "arrow_only" in pose:
         thing.hide_render = thing.type in ("MESH", "CURVE")
     angle = math.radians(pose["arrow_only"])
     course = Vector((0, -math.cos(angle), math.sin(angle)))
-    arrow(Vector((0, 0, 1.2)) - course * 0.38, course, 0.72)
+    # (half a pixel up, so that a level shaft fills one row and not two halves)
+    middle = Vector((0, 0, camera.location.z + camera.data.ortho_scale / canvas["w"] / 2))
+    arrow(middle - course * (ARROW + 0.09) / 2, course, ARROW, pose.get("flame", 0))
 elif "bow" in pose:
     bow({**base["cfg"]["bow"], **pose["bow"]})
 seen = {name: world_to_camera_view(scene, camera, at) for name, at in anchors.items()}
+for name in ("ball_l", "ball_r", "neck_01", "pelvis"):
+    seen[name] = world_to_camera_view(scene, camera, armature.matrix_world @ armature.pose.bones[name].head)
 print("ANCHORS", json.dumps({name: [round(v.x * canvas["w"], 1), round((1 - v.y) * canvas["h"], 1)] for name, v in seen.items()}))
-bpy.ops.render.render(write_still=True)  # over the picture render.py just wrote
+bpy.ops.render.render(write_still=True)  # where render.py would have written it

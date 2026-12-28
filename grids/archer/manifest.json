@@ -20,6 +20,586 @@
       "state": "aim",
       "grounded": true,
       "png": "archer-aim-00"
+    },
+    {
+      "file": "draw-00.txt",
+      "state": "draw",
+      "grounded": true,
+      "png": "archer-draw-00",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "aim-d15.txt",
+      "state": "aim",
+      "grounded": true,
+      "png": "archer-aim-d15",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "aim-d30.txt",
+      "state": "aim",
+      "grounded": true,
+      "png": "archer-aim-d30",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "aim-d45.txt",
+      "state": "aim",
+      "grounded": true,
+      "png": "archer-aim-d45",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "aim-u15.txt",
+      "state": "aim",
+      "grounded": true,
+      "png": "archer-aim-u15",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "aim-u30.txt",
+      "state": "aim",
+      "grounded": true,
+      "png": "archer-aim-u30",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "aim-u45.txt",
+      "state": "aim",
+      "grounded": true,
+      "png": "archer-aim-u45",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "loose-a-00.txt",
+      "state": "loose",
+      "grounded": true,
+      "png": "archer-loose-a-00",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "loose-b-00.txt",
+      "state": "loose",
+      "grounded": true,
+      "png": "archer-loose-b-00",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "loose-a-d15.txt",
+      "state": "loose",
+      "grounded": true,
+      "png": "archer-loose-a-d15",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "loose-b-d15.txt",
+      "state": "loose",
+      "grounded": true,
+      "png": "archer-loose-b-d15",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "loose-a-d30.txt",
+      "state": "loose",
+      "grounded": true,
+      "png": "archer-loose-a-d30",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "loose-b-d30.txt",
+      "state": "loose",
+      "grounded": true,
+      "png": "archer-loose-b-d30",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "loose-a-d45.txt",
+      "state": "loose",
+      "grounded": true,
+      "png": "archer-loose-a-d45",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "loose-b-d45.txt",
+      "state": "loose",
+      "grounded": true,
+      "png": "archer-loose-b-d45",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "loose-a-u15.txt",
+      "state": "loose",
+      "grounded": true,
+      "png": "archer-loose-a-u15",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "loose-b-u15.txt",
+      "state": "loose",
+      "grounded": true,
+      "png": "archer-loose-b-u15",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "loose-a-u30.txt",
+      "state": "loose",
+      "grounded": true,
+      "png": "archer-loose-a-u30",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "loose-b-u30.txt",
+      "state": "loose",
+      "grounded": true,
+      "png": "archer-loose-b-u30",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "loose-a-u45.txt",
+      "state": "loose",
+      "grounded": true,
+      "png": "archer-loose-a-u45",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "loose-b-u45.txt",
+      "state": "loose",
+      "grounded": true,
+      "png": "archer-loose-b-u45",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "lower-00.txt",
+      "state": "lower",
+      "grounded": true,
+      "png": "archer-lower-00",
+      "size": {
+        "w": 80,
+        "h": 64
+      }
+    },
+    {
+      "file": "arrow-00-0.txt",
+      "state": "arrow",
+      "grounded": false,
+      "png": "archer-arrow-00-0"
+    },
+    {
+      "file": "arrow-00-1.txt",
+      "state": "arrow",
+      "grounded": false,
+      "png": "archer-arrow-00-1"
+    },
+    {
+      "file": "arrow-d15-0.txt",
+      "state": "arrow",
+      "grounded": false,
+      "png": "archer-arrow-d15-0"
+    },
+    {
+      "file": "arrow-d15-1.txt",
+      "state": "arrow",
+      "grounded": false,
+      "png": "archer-arrow-d15-1"
+    },
+    {
+      "file": "arrow-d30-0.txt",
+      "state": "arrow",
+      "grounded": false,
+      "png": "archer-arrow-d30-0"
+    },
+    {
+      "file": "arrow-d30-1.txt",
+      "state": "arrow",
+      "grounded": false,
+      "png": "archer-arrow-d30-1"
+    },
+    {
+      "file": "arrow-d45-0.txt",
+      "state": "arrow",
+      "grounded": false,
+      "png": "archer-arrow-d45-0"
+    },
+    {
+      "file": "arrow-d45-1.txt",
+      "state": "arrow",
+      "grounded": false,
+      "png": "archer-arrow-d45-1"
+    },
+    {
+      "file": "arrow-u15-0.txt",
+      "state": "arrow",
+      "grounded": false,
+      "png": "archer-arrow-u15-0"
+    },
+    {
+      "file": "arrow-u15-1.txt",
+      "state": "arrow",
+      "grounded": false,
+      "png": "archer-arrow-u15-1"
+    },
+    {
+      "file": "arrow-u30-0.txt",
+      "state": "arrow",
+      "grounded": false,
+      "png": "archer-arrow-u30-0"
+    },
+    {
+      "file": "arrow-u30-1.txt",
+      "state": "arrow",
+      "grounded": false,
+      "png": "archer-arrow-u30-1"
+    },
+    {
+      "file": "arrow-u45-0.txt",
+      "state": "arrow",
+      "grounded": false,
+      "png": "archer-arrow-u45-0"
+    },
+    {
+      "file": "arrow-u45-1.txt",
+      "state": "arrow",
+      "grounded": false,
+      "png": "archer-arrow-u45-1"
+    },
+    {
+      "file": "walk-00.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "archer-walk-00"
+    },
+    {
+      "file": "back-00.txt",
+      "state": "back",
+      "grounded": true,
+      "png": "archer-back-00"
+    },
+    {
+      "file": "walk-01.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "archer-walk-01"
+    },
+    {
+      "file": "back-01.txt",
+      "state": "back",
+      "grounded": true,
+      "png": "archer-back-01"
+    },
+    {
+      "file": "walk-02.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "archer-walk-02"
+    },
+    {
+      "file": "back-02.txt",
+      "state": "back",
+      "grounded": true,
+      "png": "archer-back-02"
+    },
+    {
+      "file": "walk-03.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "archer-walk-03"
+    },
+    {
+      "file": "back-03.txt",
+      "state": "back",
+      "grounded": true,
+      "png": "archer-back-03"
+    },
+    {
+      "file": "walk-04.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "archer-walk-04"
+    },
+    {
+      "file": "back-04.txt",
+      "state": "back",
+      "grounded": true,
+      "png": "archer-back-04"
+    },
+    {
+      "file": "walk-05.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "archer-walk-05"
+    },
+    {
+      "file": "back-05.txt",
+      "state": "back",
+      "grounded": true,
+      "png": "archer-back-05"
+    },
+    {
+      "file": "walk-06.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "archer-walk-06"
+    },
+    {
+      "file": "back-06.txt",
+      "state": "back",
+      "grounded": true,
+      "png": "archer-back-06"
+    },
+    {
+      "file": "walk-07.txt",
+      "state": "walk",
+      "grounded": true,
+      "png": "archer-walk-07"
+    },
+    {
+      "file": "back-07.txt",
+      "state": "back",
+      "grounded": true,
+      "png": "archer-back-07"
+    },
+    {
+      "file": "turn-00.txt",
+      "state": "turn",
+      "grounded": true,
+      "png": "archer-turn-00"
+    },
+    {
+      "file": "turn-01.txt",
+      "state": "turn",
+      "grounded": true,
+      "png": "archer-turn-01"
+    },
+    {
+      "file": "hit-00.txt",
+      "state": "hit",
+      "grounded": true,
+      "png": "archer-hit-00"
+    },
+    {
+      "file": "hit-01.txt",
+      "state": "hit",
+      "grounded": true,
+      "png": "archer-hit-01"
+    },
+    {
+      "file": "hit-02.txt",
+      "state": "hit",
+      "grounded": true,
+      "png": "archer-hit-02"
+    },
+    {
+      "file": "air-00.txt",
+      "state": "air",
+      "grounded": true,
+      "png": "archer-air-00"
+    },
+    {
+      "file": "air-01.txt",
+      "state": "air",
+      "grounded": true,
+      "png": "archer-air-01"
+    },
+    {
+      "file": "held-00.txt",
+      "state": "held",
+      "grounded": true,
+      "png": "archer-held-00"
+    },
+    {
+      "file": "held-01.txt",
+      "state": "held",
+      "grounded": true,
+      "png": "archer-held-01"
+    },
+    {
+      "file": "flip-00.txt",
+      "state": "flip",
+      "grounded": true,
+      "png": "archer-flip-00"
+    },
+    {
+      "file": "flip-01.txt",
+      "state": "flip",
+      "grounded": true,
+      "png": "archer-flip-01"
+    },
+    {
+      "file": "flip-02.txt",
+      "state": "flip",
+      "grounded": true,
+      "png": "archer-flip-02"
+    },
+    {
+      "file": "tumble-00.txt",
+      "state": "tumble",
+      "grounded": true,
+      "png": "archer-tumble-00"
+    },
+    {
+      "file": "tumble-01.txt",
+      "state": "tumble",
+      "grounded": true,
+      "png": "archer-tumble-01"
+    },
+    {
+      "file": "tumble-02.txt",
+      "state": "tumble",
+      "grounded": true,
+      "png": "archer-tumble-02"
+    },
+    {
+      "file": "tumble-03.txt",
+      "state": "tumble",
+      "grounded": true,
+      "png": "archer-tumble-03"
+    },
+    {
+      "file": "death-00.txt",
+      "state": "death",
+      "grounded": true,
+      "png": "archer-death-00",
+      "size": {
+        "w": 96,
+        "h": 56
+      }
+    },
+    {
+      "file": "death-01.txt",
+      "state": "death",
+      "grounded": true,
+      "png": "archer-death-01",
+      "size": {
+        "w": 96,
+        "h": 56
+      }
+    },
+    {
+      "file": "death-02.txt",
+      "state": "death",
+      "grounded": true,
+      "png": "archer-death-02",
+      "size": {
+        "w": 96,
+        "h": 56
+      }
+    },
+    {
+      "file": "death-03.txt",
+      "state": "death",
+      "grounded": true,
+      "png": "archer-death-03",
+      "size": {
+        "w": 96,
+        "h": 56
+      }
+    },
+    {
+      "file": "death-04.txt",
+      "state": "death",
+      "grounded": true,
+      "png": "archer-death-04",
+      "size": {
+        "w": 96,
+        "h": 56
+      }
+    },
+    {
+      "file": "death-05.txt",
+      "state": "death",
+      "grounded": true,
+      "png": "archer-death-05",
+      "size": {
+        "w": 96,
+        "h": 56
+      }
+    },
+    {
+      "file": "spawn-00.txt",
+      "state": "spawn",
+      "grounded": true,
+      "png": "archer-spawn-00"
+    },
+    {
+      "file": "spawn-01.txt",
+      "state": "spawn",
+      "grounded": true,
+      "png": "archer-spawn-01"
+    },
+    {
+      "file": "spawn-02.txt",
+      "state": "spawn",
+      "grounded": true,
+      "png": "archer-spawn-02"
+    },
+    {
+      "file": "spawn-03.txt",
+      "state": "spawn",
+      "grounded": true,
+      "png": "archer-spawn-03"
     }
   ]
 }

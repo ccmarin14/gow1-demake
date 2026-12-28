@@ -10,6 +10,544 @@
       "frame": 0,
       "pose": "aim-00.json",
       "planted": true
+    },
+    "draw-00": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "draw-00.json"
+    },
+    "aim-d15": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "aim-d15.json"
+    },
+    "aim-d30": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "aim-d30.json"
+    },
+    "aim-d45": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "aim-d45.json"
+    },
+    "aim-u15": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "aim-u15.json"
+    },
+    "aim-u30": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "aim-u30.json"
+    },
+    "aim-u45": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "aim-u45.json"
+    },
+    "loose-a-00": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "loose-a-00.json"
+    },
+    "loose-b-00": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "loose-b-00.json"
+    },
+    "loose-a-d15": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "loose-a-d15.json"
+    },
+    "loose-b-d15": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "loose-b-d15.json"
+    },
+    "loose-a-d30": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "loose-a-d30.json"
+    },
+    "loose-b-d30": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "loose-b-d30.json"
+    },
+    "loose-a-d45": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "loose-a-d45.json"
+    },
+    "loose-b-d45": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "loose-b-d45.json"
+    },
+    "loose-a-u15": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "loose-a-u15.json"
+    },
+    "loose-b-u15": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "loose-b-u15.json"
+    },
+    "loose-a-u30": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "loose-a-u30.json"
+    },
+    "loose-b-u30": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "loose-b-u30.json"
+    },
+    "loose-a-u45": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "loose-a-u45.json"
+    },
+    "loose-b-u45": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "loose-b-u45.json"
+    },
+    "lower-00": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "planted": true,
+      "size": [
+        80,
+        64
+      ],
+      "pose": "lower-00.json"
+    },
+    "arrow-00-0": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "ground": false,
+      "pose": "arrow-00-0.json"
+    },
+    "arrow-00-1": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "ground": false,
+      "pose": "arrow-00-1.json"
+    },
+    "arrow-d15-0": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "ground": false,
+      "pose": "arrow-d15-0.json"
+    },
+    "arrow-d15-1": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "ground": false,
+      "pose": "arrow-d15-1.json"
+    },
+    "arrow-d30-0": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "ground": false,
+      "pose": "arrow-d30-0.json"
+    },
+    "arrow-d30-1": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "ground": false,
+      "pose": "arrow-d30-1.json"
+    },
+    "arrow-d45-0": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "ground": false,
+      "pose": "arrow-d45-0.json"
+    },
+    "arrow-d45-1": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "ground": false,
+      "pose": "arrow-d45-1.json"
+    },
+    "arrow-u15-0": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "ground": false,
+      "pose": "arrow-u15-0.json"
+    },
+    "arrow-u15-1": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "ground": false,
+      "pose": "arrow-u15-1.json"
+    },
+    "arrow-u30-0": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "ground": false,
+      "pose": "arrow-u30-0.json"
+    },
+    "arrow-u30-1": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "ground": false,
+      "pose": "arrow-u30-1.json"
+    },
+    "arrow-u45-0": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "ground": false,
+      "pose": "arrow-u45-0.json"
+    },
+    "arrow-u45-1": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "ground": false,
+      "pose": "arrow-u45-1.json"
+    },
+    "walk-00": {
+      "action": "Walk_Loop",
+      "frame": 0,
+      "pose": "walk-00.json"
+    },
+    "back-00": {
+      "action": "Walk_Loop",
+      "frame": 0,
+      "pose": "back-00.json"
+    },
+    "walk-01": {
+      "action": "Walk_Loop",
+      "frame": 4,
+      "pose": "walk-01.json"
+    },
+    "back-01": {
+      "action": "Walk_Loop",
+      "frame": 28,
+      "pose": "back-01.json"
+    },
+    "walk-02": {
+      "action": "Walk_Loop",
+      "frame": 8,
+      "pose": "walk-02.json"
+    },
+    "back-02": {
+      "action": "Walk_Loop",
+      "frame": 24,
+      "pose": "back-02.json"
+    },
+    "walk-03": {
+      "action": "Walk_Loop",
+      "frame": 12,
+      "pose": "walk-03.json"
+    },
+    "back-03": {
+      "action": "Walk_Loop",
+      "frame": 20,
+      "pose": "back-03.json"
+    },
+    "walk-04": {
+      "action": "Walk_Loop",
+      "frame": 16,
+      "pose": "walk-04.json"
+    },
+    "back-04": {
+      "action": "Walk_Loop",
+      "frame": 16,
+      "pose": "back-04.json"
+    },
+    "walk-05": {
+      "action": "Walk_Loop",
+      "frame": 20,
+      "pose": "walk-05.json"
+    },
+    "back-05": {
+      "action": "Walk_Loop",
+      "frame": 12,
+      "pose": "back-05.json"
+    },
+    "walk-06": {
+      "action": "Walk_Loop",
+      "frame": 24,
+      "pose": "walk-06.json"
+    },
+    "back-06": {
+      "action": "Walk_Loop",
+      "frame": 8,
+      "pose": "back-06.json"
+    },
+    "walk-07": {
+      "action": "Walk_Loop",
+      "frame": 28,
+      "pose": "walk-07.json"
+    },
+    "back-07": {
+      "action": "Walk_Loop",
+      "frame": 4,
+      "pose": "back-07.json"
+    },
+    "turn-00": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "turn-00.json"
+    },
+    "turn-01": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "turn-01.json"
+    },
+    "hit-00": {
+      "action": "Hit_Chest",
+      "frame": 3,
+      "pose": "hit-00.json"
+    },
+    "hit-01": {
+      "action": "Hit_Chest",
+      "frame": 3,
+      "pose": "hit-01.json"
+    },
+    "hit-02": {
+      "action": "Hit_Chest",
+      "frame": 3,
+      "pose": "hit-02.json"
+    },
+    "air-00": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "air-00.json"
+    },
+    "air-01": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "air-01.json"
+    },
+    "held-00": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "held-00.json"
+    },
+    "held-01": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "held-01.json"
+    },
+    "flip-00": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "flip-00.json"
+    },
+    "flip-01": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "flip-01.json"
+    },
+    "flip-02": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "flip-02.json"
+    },
+    "tumble-00": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "tumble-00.json"
+    },
+    "tumble-01": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "tumble-01.json"
+    },
+    "tumble-02": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "tumble-02.json"
+    },
+    "tumble-03": {
+      "action": "Idle_Loop",
+      "frame": 0,
+      "pose": "tumble-03.json"
+    },
+    "death-00": {
+      "action": "Death01",
+      "frame": 8,
+      "size": [
+        96,
+        56
+      ],
+      "pose": "death-00.json"
+    },
+    "death-01": {
+      "action": "Death01",
+      "frame": 14,
+      "size": [
+        96,
+        56
+      ],
+      "pose": "death-01.json"
+    },
+    "death-02": {
+      "action": "Death01",
+      "frame": 19,
+      "size": [
+        96,
+        56
+      ],
+      "pose": "death-02.json"
+    },
+    "death-03": {
+      "action": "Death01",
+      "frame": 23,
+      "size": [
+        96,
+        56
+      ],
+      "pose": "death-03.json"
+    },
+    "death-04": {
+      "action": "Death01",
+      "frame": 30,
+      "size": [
+        96,
+        56
+      ],
+      "pose": "death-04.json"
+    },
+    "death-05": {
+      "action": "Death01",
+      "frame": 57,
+      "size": [
+        96,
+        56
+      ],
+      "pose": "death-05.json"
+    },
+    "spawn-00": {
+      "action": "Jump_Start",
+      "frame": 9,
+      "pose": "spawn-00.json"
+    },
+    "spawn-01": {
+      "action": "Jump_Loop",
+      "frame": 0,
+      "pose": "spawn-01.json"
+    },
+    "spawn-02": {
+      "action": "Jump_Land",
+      "frame": 5,
+      "pose": "spawn-02.json"
+    },
+    "spawn-03": {
+      "action": "Jump_Land",
+      "frame": 14,
+      "pose": "spawn-03.json"
     }
   }
 }

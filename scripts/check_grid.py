@@ -2,7 +2,8 @@
 """Validate the ASCII grids of a character and optionally regenerate its PNGs.
 
 Checks per grid (every frame in grids/<character>/manifest.json):
-    - exact canvas size declared in the manifest (`frame_size`)
+    - exact canvas size declared in the manifest (`frame_size`, or a per-frame `size` for a pose that does not fit in it:
+      it grows upwards and to both sides, so the ground row stays as far from the bottom)
     - every character exists in the manifest's palette (`palette`, or a per-frame `palette`)
     - grounded frames have opaque pixels on the ground row (`anchors.ground`)
     - the PNG in public/assets/characters/ equals the rasterized grid
@@ -25,10 +26,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ascii_to_png import TRANSPARENT, load_grid, load_palette, rasterize  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-def entries(manifest: dict) -> list[tuple[str, str, bool, str]]:
-    """(grid file, png key, grounded, palette_file) for each drawn frame."""
+def entries(manifest: dict) -> list[tuple[str, str, bool, str, dict]]:
+    """(grid file, png key, grounded, palette_file, size) for each drawn frame."""
     default_palette = manifest["palette"]
-    items: list[tuple[str, str, bool, str]] = []
+    items: list[tuple[str, str, bool, str, dict]] = []
     for frame in manifest["frames"]:
         if frame.get("drawn", True):
             items.append((
@@ -36,6 +37,7 @@ def entries(manifest: dict) -> list[tuple[str, str, bool, str]]:
                 frame["png"],
                 bool(frame.get("grounded", True)),
                 frame.get("palette", default_palette),
+                frame.get("size", manifest["frame_size"]),
             ))
     return items
 
@@ -50,8 +52,7 @@ def main() -> int:
     manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     png_dir_name = "ui" if args.character == "ui" else "characters"
     png_dir = ROOT / "public" / "assets" / png_dir_name
-    width, height = manifest["frame_size"]["w"], manifest["frame_size"]["h"]
-    ground = int(manifest["anchors"]["ground"])
+    under_ground = manifest["frame_size"]["h"] - int(manifest["anchors"]["ground"])
     palette_cache: dict[str, dict[str, str]] = {}
 
     def get_colors(palette_name: str) -> dict[str, str]:
@@ -66,7 +67,9 @@ def main() -> int:
         failures += 1
         print(f"FAIL {name}: {message}")
 
-    for file_name, png_key, grounded, pal_name in entries(manifest):
+    for file_name, png_key, grounded, pal_name, size in entries(manifest):
+        width, height = size["w"], size["h"]
+        ground = height - under_ground
         try:
             lines = load_grid(directory / file_name)
             image = rasterize(lines, get_colors(pal_name))
