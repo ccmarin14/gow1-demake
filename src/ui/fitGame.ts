@@ -16,6 +16,23 @@ export interface GameSize {
   height: number;
 }
 
+/** What the browser tells about its window (`window` itself fits). */
+export interface BrowserWindow {
+  innerWidth: number;
+  innerHeight: number;
+  visualViewport: { width: number; height: number; scale: number } | null;
+}
+
+/**
+ * The part of the page that can be seen, in CSS pixels. The bar of a phone browser takes height from it, and `100vh` does
+ * not know: a page that tall is cut at the bottom. Zooming in does not count as less room.
+ */
+export function visibleSpace({ innerWidth, innerHeight, visualViewport }: BrowserWindow): { width: number; height: number } {
+  if (!visualViewport) return { width: innerWidth, height: innerHeight };
+  const { width, height, scale } = visualViewport;
+  return { width: Math.min(innerWidth, Math.round(width * scale)), height: Math.min(innerHeight, Math.round(height * scale)) };
+}
+
 /** Room kept for the touch buttons at the sides, and for the test buttons under the game. */
 const THUMBS = { landscapeWidth: 300, landscapeHeight: 48, portraitWidth: 8, portraitHeight: 260 } as const;
 const LARGE_THUMBS = { ...THUMBS, landscapeWidth: 360, portraitHeight: 310 } as const;

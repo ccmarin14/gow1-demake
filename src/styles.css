@@ -103,7 +103,11 @@ p {
   }
 }
 
+/* `100vh` counts the bar of the browser as well: --visible-height (src/main.ts) is what can be seen. */
 body.has-touch-controls {
+  position: relative;
+  min-height: 0;
+  height: var(--visible-height, 100dvh);
   place-items: start center;
   overflow: hidden;
   touch-action: none;
@@ -136,9 +140,11 @@ body.has-touch-controls .test-controls button {
 }
 
 .touch-pad {
-  --touch-size: 44px;
+  /* never taller than the screen: five rows */
+  --touch-size: min(44px, calc((var(--visible-height, 100dvh) - 24px) / 5));
   --move-size: 40px;
-  position: fixed;
+  /* inside the body, which is what can be seen: `fixed` counts the bar of the browser too */
+  position: absolute;
   inset: auto 0 0 0;
   display: flex;
   justify-content: space-between;
@@ -149,7 +155,7 @@ body.has-touch-controls .test-controls button {
 
 /* Opciones, Botones: Grandes. Never wider than the page (six buttons) nor taller (five rows). */
 body.large-buttons .touch-pad {
-  --touch-size: min(54px, calc((100vw - 28px) / 6), calc((100vh - 24px) / 5));
+  --touch-size: min(54px, calc((100vw - 28px) / 6), calc((var(--visible-height, 100dvh) - 24px) / 5));
   --move-size: var(--touch-size);
 }
 
@@ -230,19 +236,22 @@ body.menu-open.has-touch-controls .test-controls {
 
 @media (orientation: landscape) {
   body.has-touch-controls { place-items: center; }
-  .touch-pad { inset: 0 0 0 0; }
+  .touch-pad { inset: 0 0 0 0; container-type: size; }
   /* The free corner above R1. */
   .touch-system {
     inset: max(4px, env(safe-area-inset-top)) 4px auto auto;
   }
 }
 
-/* A shorter screen leaves no room above R1: the corner over the movement buttons is always free. */
-@media (orientation: landscape) and (max-height: 345px) {
+/*
+ * A shorter screen leaves no room above R1: the corner over the movement buttons is always free. It asks the pad (4 px less
+ * than what can be seen) and not the page, whose height counts the bar of the browser.
+ */
+@container (max-height: 341px) {
   .touch-system { inset: max(4px, env(safe-area-inset-top)) auto auto 4px; }
 }
 
-@media (orientation: landscape) and (max-height: 414px) {
+@container (max-height: 410px) {
   body.large-buttons .touch-system { inset: max(4px, env(safe-area-inset-top)) auto auto 4px; }
 }
 

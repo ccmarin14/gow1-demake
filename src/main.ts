@@ -9,7 +9,7 @@ import {
 import { installTouchControls, setLargeTouchButtons, setTouchControlsHidden } from './input/touchControls';
 import { FrameMetrics } from './metrics';
 import { ShellScene } from './scene/ShellScene';
-import { RESIZE_MS, gameSize, sizeBetween, type GameSize } from './ui/fitGame';
+import { RESIZE_MS, gameSize, sizeBetween, visibleSpace, type GameSize } from './ui/fitGame';
 import { Simulation } from './sim/engine';
 import type { PresentationMetrics } from './sim/types';
 
@@ -78,8 +78,7 @@ shellScene.onSettings = (settings) => {
 
 function targetSize(): GameSize {
   return gameSize({
-    width: window.innerWidth,
-    height: window.innerHeight,
+    ...visibleSpace(window),
     touch: document.body.classList.contains('has-touch-controls'),
     menuOpen,
     largeButtons,
@@ -98,6 +97,8 @@ function showSize(size: GameSize): void {
 
 function fitIntegerScale(): void {
   cancelAnimationFrame(resizing);
+  // the page on a phone is as tall as what can be seen (styles.css)
+  document.documentElement.style.setProperty('--visible-height', `${visibleSpace(window).height}px`);
   showSize(targetSize());
 }
 
@@ -107,6 +108,10 @@ window.addEventListener('resize', fitIntegerScale);
 // Phones settle their viewport late (address bar, rotation): refit then too.
 window.addEventListener('load', fitIntegerScale);
 window.visualViewport?.addEventListener('resize', fitIntegerScale);
+// Turning the phone: some browsers tell before they know the new size, and never again.
+window.screen.orientation?.addEventListener('change', () => {
+  for (const ms of [0, 150, 400, 1000]) window.setTimeout(fitIntegerScale, ms);
+});
 
 installHarness({
   simulation,
