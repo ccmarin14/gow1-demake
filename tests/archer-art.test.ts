@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 
 import { CONFIG } from '../src/config';
 import { ARCHER_AIM_KEY, ARCHER_FRAME_KEYS, ARCHER_KEY, ASSETS } from '../src/assets/manifest';
-import { ArcherActor, STEP_PX, arrowSprite, glintAt, pitchName } from '../src/entities/archerArt';
+import { ArcherActor, ArrowBeam, BEAM_PX, STEP_PX, arrowSprite, glintAt, pitchName } from '../src/entities/archerArt';
 import { splitColumn, victimAnchorWorld, victimPose, tumbleFrame, ripHalvesOrigin } from '../src/scene/grabPose';
 import { World } from '../src/sim/world';
 import type { ArrowState, EntityState } from '../src/sim/types';
@@ -124,6 +124,82 @@ describe('the arrow in flight', () => {
       assert.ok(seen > 10);
     });
   }
+});
+
+describe('the beam of light of an arrow', () => {
+  const arrow = (ageTicks: number, over: Partial<ArrowState> = {}) =>
+    ({ id: 1, x: 400 - (CONFIG.enemy.archer.arrowSpeed * ageTicks) / 60, y: 100, vx: -CONFIG.enemy.archer.arrowSpeed, vy: 0, ageTicks, active: true, reflected: false, ...over }) as ArrowState;
+  const flown = (ticks: number, beam = new ArrowBeam()) => {
+    for (let age = 1; age <= ticks; age += 1) beam.follow(arrow(age));
+    return beam;
+  };
+
+  it('flies faster than it did, as far as it did, with the same damage and the same time to draw', () => {
+    const { arrowSpeed, arrowLifetimeTicks, arrowDamage } = CONFIG.enemy.archer;
+    assert.ok(arrowSpeed > 280 && arrowSpeed <= 280 * 1.25, 'a little faster');
+    assert.ok(Math.abs((arrowSpeed * arrowLifetimeTicks) / 60 - (280 * 65) / 60) < arrowSpeed / 60, 'the same reach');
+    assert.deepEqual([arrowDamage, aimTicks, shootTicks, recoveryTicks], [10, 24, 8, 24]);
+  });
+
+  it('grows out of the bow and stays behind the arrow, never longer than it should', () => {
+    let last = 0;
+    for (let ticks = 1; ticks <= 40; ticks += 1) {
+      const { x } = arrowSprite(arrow(ticks));
+      const slices = flown(ticks).slices();
+      assert.ok(slices.every((slice) => [slice.x, slice.y, slice.h].every(Number.isInteger)));
+      assert.ok(slices.every((slice) => slice.x >= Math.round(x) - 1 && slice.x <= Math.round(x) + BEAM_PX + 1), `${ticks}`);
+      const reach = Math.max(0, ...slices.map((slice) => slice.x - x));
+      assert.ok(reach >= last - 1);
+      last = reach;
+    }
+    assert.ok(last > BEAM_PX - 6);
+  });
+
+  it('is thick and bright at the arrow and thin and dark at its end', () => {
+    const slices = flown(30).slices().filter(({ tone }) => tone !== 'halo');
+    const near = slices.filter((slice) => slice.x < Math.min(...slices.map(({ x }) => x)) + 6);
+    const end = slices.filter((slice) => slice.x > Math.max(...slices.map(({ x }) => x)) - 6);
+    assert.ok(near.some(({ tone }) => tone === 'core') && !end.some(({ tone }) => tone === 'core'));
+    assert.ok(Math.max(...near.map(({ h }) => h)) > Math.max(...end.map(({ h }) => h)));
+  });
+
+  it('follows the arrow down and up as well', () => {
+    for (const slope of [1, -1]) {
+      const beam = new ArrowBeam();
+      for (let age = 17; age <= 40; age += 1) beam.follow(arrow(age, { x: 400 - 4 * age, y: 100 + slope * 4 * age, vx: -240, vy: slope * 240 }));
+      const far = beam.slices().reduce((a, b) => (b.x > a.x ? b : a));
+      assert.equal(Math.sign(100 + slope * 160 - far.y), slope);
+    }
+  });
+
+  it('starts again the other way when Kratos sends it back', () => {
+    const beam = flown(30);
+    const { x } = arrow(30);
+    for (let age = 31; age <= 34; age += 1) beam.follow(arrow(age, { x: x + 8 * (age - 30), vx: 510, reflected: true }));
+    assert.ok(beam.slices().every((slice) => slice.x <= Math.round(x + 32) + 1 && slice.x >= x));
+  });
+
+  it('goes out in a moment when the arrow is gone, and not at once', () => {
+    const beam = flown(30);
+    let ticks = 0;
+    let last = beam.slices().length;
+    while (beam.fade()) {
+      const now = beam.slices().length;
+      assert.ok(now < last);
+      last = now;
+      ticks += 1;
+      assert.ok(ticks < 20);
+    }
+    assert.ok(ticks >= 3);
+    assert.equal(beam.slices().length, 0);
+  });
+
+  it('does not change while the world stands still', () => {
+    const beam = flown(20);
+    const before = beam.slices();
+    beam.follow(arrow(20));
+    assert.deepEqual(beam.slices(), before);
+  });
 });
 
 describe('the archer on his feet', () => {

@@ -212,7 +212,7 @@ export function shotAt(enemy: Readonly<EntityState>, player: Readonly<EntityStat
 
 /**
  * Simulación y resolución física y de combate de las flechas activas:
- * - Movimiento balístico horizontal a 280 px/s.
+ * - Movimiento en línea recta a `arrowSpeed`.
  * - Evasión por rodada o invulnerabilidad post-daño (flecha atraviesa / se desactiva sin daño).
  * - Reflejo por Parry: invierte velocidad (x1.5), se vuelve proyectil aliado.
  * - Guardia activa: absorbe el impacto con 85% de mitigación (1-2 HP residual).

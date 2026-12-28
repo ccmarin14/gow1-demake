@@ -181,11 +181,11 @@ describe('an arrow against a closed seal', () => {
     const reach = (scenario: string, x: number): number => {
       const { world, kratos } = load(scenario);
       kratos().x = 30;
-      const arrow = world.spawnArrow(x, 100, 280);
+      const arrow = world.spawnArrow(x, 100, CONFIG.enemy.archer.arrowSpeed);
       while (arrow.active) world.step([]);
       return arrow.x;
     };
-    assert.ok(reach('deck', 600) > 880, 'past x 500 it lasts its 65 ticks');
+    assert.ok(reach('deck', 600) > 880, 'past x 500 it lasts its whole life');
     assert.ok(reach('deck', 1300) > 1440 && reach('deck', 1300) < 1470);
     assert.ok(reach('archer', 400) > 500 && reach('archer', 400) < 506);
   });

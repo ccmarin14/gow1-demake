@@ -454,9 +454,10 @@ export const CONFIG = {
       cooldownTicks: 70,
       /** The same up on a platform, where he is harder to reach. */
       postCooldownTicks: 210,
-      arrowSpeed: 280,
+      /** px/s. With the lifetime it sets the reach: about 305 px. */
+      arrowSpeed: 340,
       arrowDamage: 10,
-      arrowLifetimeTicks: 65,
+      arrowLifetimeTicks: 54,
       parryReflectSpeedMult: 1.5,
       parryStunTicks: 36,
     },

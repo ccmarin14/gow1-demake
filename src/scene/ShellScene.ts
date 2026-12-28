@@ -980,9 +980,10 @@ export class ShellScene extends Phaser.Scene {
     const simArrows = this.simulation.world.peekArrows();
     const activeIds = new Set(simArrows.filter((a) => a.active).map((a) => a.id));
 
-    for (const [id, rect] of this.arrowViews.entries()) {
-      if (!activeIds.has(id)) {
-        rect.destroy();
+    const { frame } = this.simulation.world;
+    for (const [id, view] of this.arrowViews.entries()) {
+      if (!activeIds.has(id) && !view.fade(frame)) {
+        view.destroy();
         this.arrowViews.delete(id);
       }
     }
@@ -994,7 +995,7 @@ export class ShellScene extends Phaser.Scene {
         view = new ArrowView(this);
         this.arrowViews.set(arrow.id, view);
       }
-      view.update(arrow);
+      view.update(arrow, frame);
     }
   }
 

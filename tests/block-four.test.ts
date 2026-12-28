@@ -138,12 +138,14 @@ describe('an archer on high ground', () => {
   it('gets his arrow back along the way it came when Kratos parries it', () => {
     const { world, kratos, archer } = archerUp(-100);
     const life = archer.hp;
+    // he raises his guard as many ticks before the arrow lands (14 px from him) whatever its speed
+    const near = 14 + (arrowSpeed / 60) * 2.6;
     kratos().facing = 1;
-    until(world, () => world.peekArrows().some(({ x }) => Math.abs(x - kratos().x) < 26));
+    until(world, () => world.peekArrows().some(({ x }) => Math.abs(x - kratos().x) < near));
     until(world, () => world.peekArrows().some(({ reflected }) => reflected), ['guard']);
     until(world, () => archer.hp < life);
     archer.hp = 5;
-    until(world, () => archer.aiState === 'death', ['guard'], () => { if (!world.peekArrows().some(({ x, reflected }) => !reflected && Math.abs(x - kratos().x) < 26)) world.step([]); });
+    until(world, () => archer.aiState === 'death', ['guard'], () => { if (!world.peekArrows().some(({ x, reflected }) => !reflected && Math.abs(x - kratos().x) < near)) world.step([]); });
     assert.equal(archer.isDead, true, 'dead for everybody, not only for the drawing');
   });
 

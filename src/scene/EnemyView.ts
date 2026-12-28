@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { ARCHER_KEY } from '../assets/manifest';
 import { CONFIG } from '../config';
-import { ArcherActor, arrowSprite, glintAt } from '../entities/archerArt';
+import { ArcherActor, ArrowBeam, arrowSprite, glintAt } from '../entities/archerArt';
+import type { BeamTone } from '../entities/archerArt';
 import { temperOf } from '../sim/temper';
 import type { ArrowState, EntityState } from '../sim/types';
 import { ownFrame, tumbleFrame, victimPose, victimTorn } from './grabPose';
@@ -144,34 +145,59 @@ export class ArcherView {
   }
 }
 
-/** Gold a parried arrow leaves behind: pixels of the trail and how far from its middle they start (px). */
-const TRAIL_COLOR = 0xffea00;
-const TRAIL = [12, 14, 16, 19, 22, 26];
+/** The light behind an arrow, from the ember of its head to the dark; gold once Kratos has sent it back. */
+const BEAM_COLORS: Record<'shot' | 'returned', Record<BeamTone, number>> = {
+  shot: { halo: 0xff8a2a, edge: 0xa83e24, body: 0xf08a34, core: 0xffe2b4 },
+  returned: { halo: 0xffd23a, edge: 0xb07a10, body: 0xffc81e, core: 0xffffff },
+};
+const HALO_ALPHA = 0.28;
 
-/** An arrow in flight, with a gold trail once Kratos has sent it back. */
+/** An arrow in flight and its beam of light, which outlives it for a moment. */
 export class ArrowView {
   private readonly sprite: Phaser.GameObjects.Image;
-  private readonly trail: Phaser.GameObjects.Graphics;
+  private readonly halo: Phaser.GameObjects.Graphics;
+  private readonly light: Phaser.GameObjects.Graphics;
+  private readonly beam = new ArrowBeam();
+  private colors = BEAM_COLORS.shot;
+  private frame = 0;
 
   constructor(scene: Phaser.Scene) {
     this.sprite = scene.add.image(0, 0, ARCHER_KEY).setDepth(20);
-    this.trail = scene.add.graphics().setDepth(19.9);
+    // the halo adds its light to the deck; the beam itself is solid pixels
+    this.halo = scene.add.graphics().setDepth(19.8).setBlendMode(Phaser.BlendModes.ADD);
+    this.light = scene.add.graphics().setDepth(19.9);
   }
 
-  update(arrow: Readonly<ArrowState>): void {
+  update(arrow: Readonly<ArrowState>, frame: number): void {
     const { key, flipX, x, y } = arrowSprite(arrow);
     this.sprite.setTexture(key).setFlipX(flipX).setPosition(Math.round(x), Math.round(y));
-    this.trail.clear();
-    if (!arrow.reflected) return;
-    const speed = Math.hypot(arrow.vx, arrow.vy) || 1;
-    this.trail.fillStyle(TRAIL_COLOR);
-    for (const behind of TRAIL) {
-      this.trail.fillRect(Math.round(x - (arrow.vx / speed) * behind), Math.round(y - (arrow.vy / speed) * behind), 2, 1);
+    this.colors = arrow.reflected ? BEAM_COLORS.returned : BEAM_COLORS.shot;
+    this.frame = frame;
+    this.beam.follow(arrow);
+    this.draw();
+  }
+
+  /** The arrow is gone: puts its light out, tick by tick. False when nothing is left to draw. */
+  fade(frame: number): boolean {
+    this.sprite.setVisible(false);
+    let left = frame >= this.frame;
+    for (; left && this.frame < frame; this.frame += 1) left = this.beam.fade();
+    this.draw();
+    return left;
+  }
+
+  private draw(): void {
+    this.halo.clear();
+    this.light.clear();
+    for (const { x, y, h, tone } of this.beam.slices()) {
+      const layer = tone === 'halo' ? this.halo : this.light;
+      layer.fillStyle(this.colors[tone], tone === 'halo' ? HALO_ALPHA : 1).fillRect(x, y, 1, h);
     }
   }
 
   destroy(): void {
     this.sprite.destroy();
-    this.trail.destroy();
+    this.halo.destroy();
+    this.light.destroy();
   }
 }

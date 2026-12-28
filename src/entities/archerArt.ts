@@ -167,3 +167,79 @@ export function arrowSprite(arrow: Readonly<ArrowState>): ArcherLook & { x: numb
     y: arrow.y + left * (tip[1] - (shotY / speed) * HALF_ARROW - RELEASE[1]),
   };
 }
+
+/** Longest the light behind an arrow gets, along its flight (px). */
+export const BEAM_PX = 58;
+/** How far along the beam each layer goes (0 the arrow, 1 the end) and how many pixels high it is. */
+const BEAM_LAYERS = [
+  { tone: 'halo', until: 0.8, from: 9, to: 3 },
+  { tone: 'edge', until: 1, from: 3, to: 1 },
+  { tone: 'body', until: 0.72, from: 3, to: 1 },
+  { tone: 'core', until: 0.42, from: 1, to: 1 },
+] as const;
+/** Over the last stretch the edge breaks into sparks: one pixel in three is missing, always the same ones of the deck. */
+const BROKEN_FROM = 0.72;
+/** Light lost from its end every tick once the arrow is gone (px). */
+const FADE_PX = 9;
+
+export type BeamTone = (typeof BEAM_LAYERS)[number]['tone'];
+/** A column of light: `h` pixels down from `y`. */
+export interface BeamSlice {
+  readonly x: number;
+  readonly y: number;
+  readonly h: number;
+  readonly tone: BeamTone;
+}
+
+/**
+ * The light an arrow leaves behind: it follows the way the arrow was drawn, hot and thick at the arrow, thin and broken into
+ * sparks at its end. Bottom layer first.
+ */
+export class ArrowBeam {
+  /** Where the arrow has been drawn, newest first. */
+  private path: { x: number; y: number }[] = [];
+  private age = -1;
+  private reflected = false;
+  private length = BEAM_PX;
+
+  follow(arrow: Readonly<ArrowState>): void {
+    if (arrow.ageTicks === this.age) return;
+    this.age = arrow.ageTicks;
+    if (arrow.reflected !== this.reflected) this.path = [];
+    this.reflected = arrow.reflected;
+    const { x, y } = arrowSprite(arrow);
+    this.path.unshift({ x, y });
+    while (this.path.length > 2 && Math.abs(this.path[this.path.length - 2].x - x) > BEAM_PX) this.path.pop();
+  }
+
+  /** One tick after the arrow is gone: the light runs into where it ended. False once there is none left. */
+  fade(): boolean {
+    this.length = Math.max(0, this.length - FADE_PX);
+    return this.slices().length > 0;
+  }
+
+  slices(): BeamSlice[] {
+    const columns: { x: number; y: number; at: number }[] = [];
+    let run = 0;
+    for (let i = 1; i < this.path.length && run < this.length; i += 1) {
+      const [a, b] = [this.path[i - 1], this.path[i]];
+      const [from, to] = [Math.round(a.x), Math.round(b.x)];
+      const stretch = Math.hypot(b.x - a.x, b.y - a.y);
+      for (let n = 0; n < Math.abs(to - from); n += 1) {
+        const k = n / Math.abs(to - from);
+        const at = (run + stretch * k) / BEAM_PX;
+        if (at * BEAM_PX < this.length) columns.push({ x: from + Math.sign(to - from) * n, y: a.y + (b.y - a.y) * k, at });
+      }
+      run += stretch;
+    }
+    return BEAM_LAYERS.flatMap(({ tone, until, from, to }) =>
+      columns
+        .filter(({ x, at }) => at < until && !(tone === 'edge' && at > BROKEN_FROM && ((x % 3) + 3) % 3 === 0))
+        .map(({ x, y, at }) => {
+          // odd heights, so that it stays centred on the arrow
+          const h = Math.round((from + (to - from) * (at / until) - 1) / 2) * 2 + 1;
+          return { x, y: Math.round(y) - (h - 1) / 2, h, tone };
+        }),
+    );
+  }
+}
