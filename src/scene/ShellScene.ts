@@ -31,6 +31,7 @@ import { SealLayer } from './SealLayer';
 import { grabImpactPoint, kratosGrabFrameKey, ripHalvesOrigin, tossHookWorld } from './grabPose';
 import { RipHalves } from './RipHalves';
 import { VfxLayer } from './VfxLayer';
+import { ParryClashLayer } from './ParryClashLayer';
 import { parryFeedbackCount } from './parryFeedback';
 import { RELEASE_LEAD_TICKS, RIP_LEAD_TICKS } from '../audio/blowSound';
 import { SoundManager } from '../audio/SoundManager';
@@ -98,6 +99,7 @@ export class ShellScene extends Phaser.Scene {
   vfxLayer!: VfxLayer;
   /** The chains and blades that tether the thrown soldier to Kratos for a moment after the Toss. */
   private tossChain!: TossChainLayer;
+  private parryClash!: ParryClashLayer;
   /** The two halves of a soldier torn in two by the Rip. */
   private ripHalves!: RipHalves;
   soundManager!: SoundManager;
@@ -166,6 +168,7 @@ export class ShellScene extends Phaser.Scene {
     });
     this.vfxLayer = new VfxLayer(this);
     this.tossChain = new TossChainLayer(this);
+    this.parryClash = new ParryClashLayer(this);
     this.orbLayer = new OrbLayer(this);
     this.sealLayer = new SealLayer(this);
     this.altarLayer = new AltarLayer(this);
@@ -290,6 +293,8 @@ export class ShellScene extends Phaser.Scene {
     if (this.endScreen.restarts(ended, this.inputManager.consumeTouch())) this.restartScene();
     const actions = this.menuFlow.open ? [] : this.menuFlow.filterActions(this.inputManager.poll());
     this.simulation.advance(delta, actions);
+    const pace = this.simulation.timeScale();
+    this.anims.globalTimeScale = pace;
     const reset = this.simulation.world.consumeResetNotice() || this.simulation.world.scenarioName !== this.renderedScenario;
     if (reset) this.redrawPlatforms();
     this.menuFlow.sync(); // the pause opens on the frame it is pressed
@@ -440,7 +445,14 @@ export class ShellScene extends Phaser.Scene {
       this.prevMagicPhase = caster.magicPhase;
 
       const { x, y } = player;
-      if (parryContact > 0) this.soundManager.playBlows([{ blow: 'counter', material: 'steel', x, y }]);
+      if (parryContact > 0) {
+        // the steel of the counter (D-66) and, under it, the weight of the clash
+        this.soundManager.playBlows([{ blow: 'counter', material: 'steel', x, y }]);
+        this.soundManager.playWorld([{ sound: 'parryClash', x }]);
+        const { ms, px } = CONFIG.vfx.parryClash.shake;
+        this.shakeCamera(ms, px / CONFIG.internal.width, true);
+        this.parryClash.strike(player);
+      }
       if (guardClashes > 0) this.soundManager.playBlows([{ blow: 'guard', material: 'steel', x, y }]);
     } else {
       this.prevMagicPhase = 'none';
@@ -448,11 +460,6 @@ export class ShellScene extends Phaser.Scene {
 
     if (this.vfxLayer) {
       if (player) {
-        // Detect parry trigger
-        for (let i = 0; i < parryContact; i += 1) {
-          this.vfxLayer.emitParryFlash(player.x + player.facing * 18, player.y - 18);
-        }
-
         // Feedback visceral de impacto en los agarres clásicos de GoW 1 (○ Pummel, △ Break, □ Throw, ○ Slam)
         const grabVictim = player.grabTargetId ? this.simulation.world.peekEntity(player.grabTargetId) : undefined;
         const impactAt = (
@@ -576,8 +583,10 @@ export class ShellScene extends Phaser.Scene {
         this.prevFxTicks = player.grabTicks;
       }
 
-      if (flowState !== 'paused') this.ripHalves.update(delta / 1000);
-      this.vfxLayer.update(delta / 1000, flowState === 'paused');
+      // what is only seen slows down with the game after a parry
+      if (flowState !== 'paused') this.ripHalves.update((delta / 1000) * pace);
+      this.vfxLayer.update((delta / 1000) * pace, flowState === 'paused', pace);
+      this.parryClash.update(delta, pace, flowState === 'paused');
     }
 
     if (this.simulation.world.consumeHydraDefeatNotice()) {

@@ -72,6 +72,7 @@ export const WORLD_RECORDINGS: Readonly<Record<WorldSound, Recording>> = {
   landHard: { starts: [0.04, 0.74, 1.44], seconds: 0.6, peaks: [0.219, 0.316, 0.223], onset: 0.05529 },
   roll: { starts: [0.04, 0.76, 1.48], seconds: 0.62, peaks: [0.147, 0.14, 0.145], onset: 0.05223 },
   guardUp: { starts: [0.04, 0.5, 0.96], seconds: 0.36, peaks: [0.12, 0.13, 0.138], onset: 0.05215 },
+  parryClash: { starts: [0.04, 1.64, 3.24], seconds: 1.5, peaks: [0.284, 0.305, 0.354], onset: 0.04867 },
   kratosHurt: { starts: [0.04, 0.64, 1.24, 1.84, 2.44, 3.04], seconds: 0.5, peaks: [0.298, 0.203, 0.187, 0.166, 0.199, 0.178], onset: 0.04571 },
   kratosDeath: { starts: [0.04], seconds: 1.9, peaks: [0.202], onset: 0.04165 },
   grabLunge: { starts: [0.04, 0.48, 0.92], seconds: 0.34, peaks: [0.147, 0.171, 0.156], onset: 0.04746 },

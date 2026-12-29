@@ -287,7 +287,8 @@ export class VfxLayer {
     });
   }
 
-  update(dt: number, isPaused: boolean = false): void {
+  /** `beat` is how much of a frame of the game goes by: less than 1 while a parry slows time. */
+  update(dt: number, isPaused: boolean = false, beat = 1): void {
     if (isPaused) {
       return;
     }
@@ -299,7 +300,7 @@ export class VfxLayer {
     // ========================================================
     // 1. UPDATE LIGHTNING
     // ========================================================
-    this.lightningTimer += 1;
+    this.lightningTimer += beat;
     if (this.lightningTimer >= this.nextLightningTick) {
       this.triggerLightning();
       this.lightningTimer = 0;
@@ -313,7 +314,7 @@ export class VfxLayer {
       const alphaRatio = this.flashTicks / Math.max(1, this.maxFlashTicks);
       const alpha = lightningCfg.flashAlpha * alphaRatio;
       this.lightningRect.setAlpha(alpha);
-      this.flashTicks -= 1;
+      this.flashTicks -= beat;
     } else {
       this.lightningRect.setAlpha(0);
     }
@@ -335,7 +336,7 @@ export class VfxLayer {
       const drop = this.drops[i];
 
       if (drop.splashing) {
-        drop.splashTicks -= 1;
+        drop.splashTicks -= beat;
         if (drop.splashTicks <= 0) {
           drop.splashing = false;
           drop.x = this.rnd() * (width + 60) - 30;
@@ -375,7 +376,7 @@ export class VfxLayer {
     // Render micro-splashes on the deck
     for (let i = this.splashes.length - 1; i >= 0; i -= 1) {
       const sp = this.splashes[i];
-      sp.ticks -= 1;
+      sp.ticks -= beat;
       if (sp.ticks <= 0) {
         this.splashes.splice(i, 1);
         continue;
@@ -397,7 +398,7 @@ export class VfxLayer {
 
     for (let i = this.sparks.length - 1; i >= 0; i -= 1) {
       const spk = this.sparks[i];
-      spk.life -= 1;
+      spk.life -= beat;
       if (spk.life <= 0) {
         this.sparks.splice(i, 1);
         continue;
@@ -420,7 +421,7 @@ export class VfxLayer {
 
     for (let i = this.parryFlashes.length - 1; i >= 0; i -= 1) {
       const pf = this.parryFlashes[i];
-      pf.ticks -= 1;
+      pf.ticks -= beat;
       if (pf.ticks <= 0) {
         this.parryFlashes.splice(i, 1);
         continue;
@@ -453,7 +454,7 @@ export class VfxLayer {
 
     for (let i = this.bloodParticles.length - 1; i >= 0; i -= 1) {
       const b = this.bloodParticles[i];
-      b.life -= 1;
+      b.life -= beat;
       if (b.life <= 0) {
         this.bloodParticles.splice(i, 1);
         continue;

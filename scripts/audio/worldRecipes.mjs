@@ -52,6 +52,15 @@ const KRATOS = {
     [0.045, 'plate', i, 0, { len: 0.12, st: -5, hp: 200, lp: 4500 }],
     [0.06, 'edge', i, -9, { len: 0.2, st: -7, hp: 500, lp: 7000, fadeOut: 0.8, decay: 0.05 }, -0.1],
     [0.02, 'chain', i, -6, { len: 0.16, st: -2, hp: 350, lp: 7000 }, 0.2]], -28],
+  // under the steel of the counter (`recipes.mjs`), which stays as it is: a deep blow, two long rings and the air that drags
+  parryClash: (i) => [1.5, [
+    [0, 'ram', i, 4, { len: 0.55, st: -6, lp: 220, fadeOut: 0.85 }],
+    [0, 'thump', i, 0, { len: 0.3, st: -6, lp: 1100 }],
+    [0, 'clash', i + 2, 2, { len: 0.3, st: -5, hp: 150, lp: 8000, fadeOut: 0.8 }],
+    [0.002, 'plate', i, -2, { len: 0.18, st: -7, hp: 120, lp: 4000 }],
+    [0, 'anvil', i + 4, 3, { len: 1.3, st: -7, hp: 220, lp: 8000, fadeOut: 0.9, decay: 0.34 }],
+    [0.004, 'anvil', i + 6, -3, { len: 1.1, st: 1, hp: 500, lp: 10000, fadeOut: 0.9, decay: 0.26 }],
+    [0.08, 'whoosh', i, -5, { len: 1, st: -14, lp: 900, fadeIn: 0.3, fadeOut: 0.6 }]], -16],
   // one voice for him: low, short and through his teeth
   kratosHurt: (i) => [0.5, [
     [0, 'hurtMan', i, 0, { len: 0.42, st: -3, hp: 90, lp: 7000, fadeOut: 0.6 }],

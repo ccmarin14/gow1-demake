@@ -1,13 +1,23 @@
 import { CONFIG } from '../config';
+import { parryGameTime, parryTimeAfterPress, parryTimeLength } from './parryTime';
 import type { GameAction, InputTrace } from './types';
 import { sortActions } from './types';
 import { World } from './world';
+
+/** What the player answers a parry with; the guard and walking are not an answer. */
+const ANSWERS: ReadonlySet<GameAction> = new Set<GameAction>([
+  'light-attack', 'heavy-attack', 'grab', 'jump', 'magic', 'counter', 'dodge', 'dodge-forward', 'dodge-back', 'dodge-left', 'dodge-right',
+]);
 
 export class Simulation {
   readonly world = new World();
 
   private accumulatorMicros = 0;
-  private parrySlowMicros = 0;
+  /** Real time since the last parry (us), or `null` when time goes at its pace. */
+  private parryClock: number | null = null;
+  /** A button pressed too early to bring time back: it does as soon as it can. */
+  private parryAnswered = false;
+  private pace = 1;
   private parrySlowPlayer: object | undefined;
   private slowInputs: GameAction[][] = [];
   private lastSlowInput: GameAction[] = [];
@@ -25,7 +35,8 @@ export class Simulation {
     const contacts = player?.parryContacts ?? 0;
     this.world.step(canonical);
     if (player && player === this.world.peekEntity('player') && (player.parryContacts ?? 0) > contacts) {
-      this.parrySlowMicros = 500_000;
+      this.parryClock = 0;
+      this.parryAnswered = false;
       this.parrySlowPlayer = player;
       this.lastSlowInput = [...canonical];
     }
@@ -39,19 +50,21 @@ export class Simulation {
       return 0;
     }
     if (this.parrySlowPlayer && this.parrySlowPlayer !== this.world.peekEntity('player')) {
-      this.parrySlowMicros = 0;
+      this.parryClock = null;
       this.parrySlowPlayer = undefined;
       this.slowInputs = [];
       this.lastSlowInput = [];
       this.carried = [];
     }
     const elapsed = Math.round(deltaMs * 1000);
-    const slowed = Math.min(elapsed, this.parrySlowMicros);
-    this.parrySlowMicros -= slowed;
-    this.accumulatorMicros += elapsed - slowed + Math.round(slowed / 4);
-    if (slowed > 0 || this.slowInputs.length > 0) {
+    const slowed = this.parryClock !== null;
+    const gained = this.passes(elapsed);
+    this.pace = gained / elapsed;
+    this.accumulatorMicros += gained;
+    if (slowed || this.slowInputs.length > 0) {
       const current = sortActions(actions);
       if (current.join('|') !== this.lastSlowInput.join('|')) {
+        if (current.some((action) => ANSWERS.has(action) && !this.lastSlowInput.includes(action))) this.parryAnswered = true;
         this.slowInputs.push([...current]);
         this.lastSlowInput = [...current];
       }
@@ -62,15 +75,11 @@ export class Simulation {
       this.accumulatorMicros >= CONFIG.sim.tickMicros &&
       ticks < CONFIG.sim.maxCatchUpTicks
     ) {
-      const before = this.parrySlowMicros;
+      const before = this.parryClock;
       this.fixedStep(this.slowInputs.shift() ?? (ticks === 0 ? first : actions));
       this.accumulatorMicros -= CONFIG.sim.tickMicros;
-      if (this.parrySlowMicros > before) {
-        const remaining = Math.max(0, this.accumulatorMicros);
-        const remainingSlow = Math.min(remaining, this.parrySlowMicros);
-        this.accumulatorMicros -= remainingSlow - Math.round(remainingSlow / 4);
-        this.parrySlowMicros -= remainingSlow;
-      }
+      // the blow was turned away on this tick: what is left of the frame is already slow
+      if (this.parryClock === 0 && before !== 0) this.accumulatorMicros = this.passes(Math.max(0, this.accumulatorMicros));
       ticks += 1;
     }
     this.carried = ticks === 0 ? first : [];
@@ -78,6 +87,22 @@ export class Simulation {
       this.accumulatorMicros = CONFIG.sim.maxAccumulatorMicros;
     }
     return ticks;
+  }
+
+  /** How fast the game went on the last frame, from 0 (stopped) to 1: the scene slows what is only seen with it. */
+  timeScale(): number {
+    return this.pace;
+  }
+
+  /** Game time that goes by in `real` us. */
+  private passes(real: number): number {
+    if (this.parryClock === null) return real;
+    if (this.parryAnswered) this.parryClock = parryTimeAfterPress(this.parryClock);
+    const end = parryTimeLength();
+    const from = this.parryClock;
+    const to = from + real;
+    this.parryClock = to >= end ? null : to;
+    return Math.round(parryGameTime(Math.min(to, end)) - parryGameTime(from)) + Math.max(0, to - end);
   }
 
   stepManual(frames: number, actions: readonly GameAction[] = []): void {
@@ -112,7 +137,8 @@ export class Simulation {
 
   resetClock(): void {
     this.accumulatorMicros = 0;
-    this.parrySlowMicros = 0;
+    this.parryClock = null;
+    this.pace = 1;
     this.parrySlowPlayer = undefined;
     this.slowInputs = [];
     this.lastSlowInput = [];
