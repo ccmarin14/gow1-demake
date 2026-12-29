@@ -57,7 +57,7 @@ export class Simulation {
       this.carried = [];
     }
     const elapsed = Math.round(deltaMs * 1000);
-    const slowed = this.parryClock !== null;
+    const slowed = this.parryClock !== null || this.world.isButtonAsked();
     const gained = this.passes(elapsed);
     this.pace = gained / elapsed;
     this.accumulatorMicros += gained;
@@ -96,7 +96,7 @@ export class Simulation {
 
   /** Game time that goes by in `real` us. */
   private passes(real: number): number {
-    if (this.parryClock === null) return real;
+    if (this.parryClock === null) return this.world.isButtonAsked() ? Math.round(real * CONFIG.enemy.hydra.finisher.speed) : real;
     if (this.parryAnswered) this.parryClock = parryTimeAfterPress(this.parryClock);
     const end = parryTimeLength();
     const from = this.parryClock;

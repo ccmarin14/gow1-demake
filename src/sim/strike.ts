@@ -1976,9 +1976,14 @@ function distSqToBox(x: number, y: number, minX: number, maxX: number, minY: num
   return dx * dx + dy * dy;
 }
 
+/** Half the size of what a blow can reach of him: everybody's, or the head of the Hydra. */
+function bodyOf(target: Readonly<EntityState>): { readonly halfWidth: number; readonly halfHeight: number } {
+  return target.kind === 'hydra' ? CONFIG.enemy.hydra.body : CONFIG.combat.target;
+}
+
 /** Whether the thick segment `a`-`b` (world px) touches the target's hurt box. */
 function segmentTouches(a: Vec2, b: Vec2, radius: number, target: EntityState): boolean {
-  const { halfWidth, halfHeight } = CONFIG.combat.target;
+  const { halfWidth, halfHeight } = bodyOf(target);
   const minX = target.x - halfWidth;
   const maxX = target.x + halfWidth;
   const minY = target.y - halfHeight * 2;
@@ -1996,7 +2001,7 @@ function segmentTouches(a: Vec2, b: Vec2, radius: number, target: EntityState): 
 
 /** Where the segment `a`-`b` meets the target's body: its point nearest to the middle of him, kept on the body. */
 function contactPoint(a: Vec2, b: Vec2, target: EntityState): Vec2 {
-  const { halfWidth, halfHeight } = CONFIG.combat.target;
+  const { halfWidth, halfHeight } = bodyOf(target);
   const abX = b[0] - a[0];
   const abY = b[1] - a[1];
   const along = ((target.x - a[0]) * abX + (target.y - halfHeight - a[1]) * abY) / (abX * abX + abY * abY || 1);
@@ -2264,7 +2269,6 @@ export function stepGroundFires(
   targets: readonly EntityState[],
   lift: boolean,
 ): { fires: GroundFireState[]; hits: EntityState[] } {
-  const { halfWidth, halfHeight } = CONFIG.combat.target;
   const hits: EntityState[] = [];
   const burning: GroundFireState[] = [];
   for (const fire of fires) {
@@ -2272,6 +2276,7 @@ export function stepGroundFires(
       if (target.isDead || target.aiState === 'death' || target.aiState === 'hydra_defeat' || fire.hits.includes(target.id)) {
         continue;
       }
+      const { halfWidth, halfHeight } = bodyOf(target);
       const standing = target.x + halfWidth >= fire.x0 && target.x - halfWidth <= fire.x1
         && target.y >= fire.y - fire.heightPx - 2 && target.y - halfHeight * 2 <= fire.y;
       if (!standing) continue;
@@ -2307,7 +2312,7 @@ export function strikeImpactTick(def: StrikeDef): number {
 
 /** Whether the target's hurt box overlaps the ground-impact box (world x range, ground y). */
 function impactTouches(minX: number, maxX: number, groundY: number, impact: StrikeImpact, target: EntityState): boolean {
-  const { halfWidth, halfHeight } = CONFIG.combat.target;
+  const { halfWidth, halfHeight } = bodyOf(target);
   return target.x + halfWidth >= minX && target.x - halfWidth <= maxX
     && target.y - halfHeight * 2 <= groundY && target.y >= groundY - impact.heightPx;
 }

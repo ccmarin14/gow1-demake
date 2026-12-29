@@ -60,6 +60,7 @@ interface Seen {
   hp: number;
   dead: boolean;
   step: string | null;
+  wounds: number;
 }
 
 /** `kratos-run-long-05` → `kratos-run-long:1`: which foot of which gait is down; null if he is not walking. */
@@ -139,7 +140,7 @@ export class WorldCues {
     const died = player.isDead && !before.isDead;
     if (player.hp < before.hp || died) {
       const shot = this.shotBy(view, player);
-      const bitten = view.targets.some((t) => t.kind === 'hydra' && (t.aiState === 'hydra_slam' || t.aiState === 'hydra_sweep'));
+      const bitten = view.targets.some((t) => t.kind === 'hydra' && !isDead(t));
       if (shot) this.say(view, 'arrowHitKratos', x);
       else if (!bitten) this.say(view, 'soldierWound', x);
       this.say(view, died ? 'kratosDeath' : 'kratosHurt', x, { delay: VOICE_DELAY });
@@ -165,6 +166,7 @@ export class WorldCues {
       const far = seen ? {} : { db: OUT_OF_SIGHT_DB };
       if (kind === 'hydra') {
         if (before) this.hearHydra(view, enemy, before);
+        else if (aiState === 'hydra_rise') this.say(view, 'hydraRoar', x);
         continue;
       }
       if (kind !== 'legionnaire' && kind !== 'archer') continue;
@@ -191,12 +193,14 @@ export class WorldCues {
     }
   }
 
-  private hearHydra(view: WorldView, { x, hp, aiState }: Readonly<EntityState>, before: Seen): void {
+  private hearHydra(view: WorldView, { x, hp, aiState, wounds = 0 }: Readonly<EntityState>, before: Seen): void {
     const turned = aiState !== before.aiState;
     if (turned && aiState === 'hydra_roar') this.say(view, 'hydraRoar', x);
+    // her jaws close where the bite ends
+    if (turned && before.aiState === 'hydra_bite') this.say(view, 'hydraSlam', x, { db: -5 });
     if (turned && aiState === 'hydra_sweep') this.say(view, 'hydraSweep', x);
     if (turned && aiState === 'hydra_defeat') this.say(view, 'hydraDefeat', x);
-    if (turned && aiState === 'hydra_stagger') {
+    if ((turned && aiState === 'hydra_stagger') || (wounds > before.wounds && aiState !== 'hydra_defeat')) {
       this.lastAt.delete('hydraHurt');
       this.say(view, 'hydraHurt', x);
     } else if (hp < before.hp && aiState !== 'hydra_defeat' && aiState !== 'hydra_roar') this.say(view, 'hydraHurt', x, { db: -6 });
@@ -273,7 +277,7 @@ export class WorldCues {
     this.flow = view.flow;
     this.enemies = new Map(view.targets.map((enemy) => {
       const frame = view.frameOf(enemy.id);
-      return [enemy.id, { aiState: enemy.aiState, hp: enemy.hp, dead: isDead(enemy), step: stepOf(frame) }];
+      return [enemy.id, { aiState: enemy.aiState, hp: enemy.hp, dead: isDead(enemy), step: stepOf(frame), wounds: enemy.wounds ?? 0 }];
     }));
     this.arrows = new Map(view.arrows.map((arrow) => [arrow.id, { arrow: { ...arrow }, heard: this.arrows.get(arrow.id)?.heard ?? false }]));
     this.collected = { ...view.collected };

@@ -500,15 +500,55 @@ export const CONFIG = {
       parryReflectSpeedMult: 1.5,
       parryStunTicks: 36,
     },
+    /**
+     * The boss of the hordes (`src/sim/hydra.ts`): a single head. Ticks at 60 Hz; distances from where the head waits
+     * (`x`, `y` of a warning: how far it moves back and up from there).
+     */
     hydra: {
       maxHp: 300,
-      slamDamage: 25,
-      sweepDamage: 20,
-      telegraphTicks: 30,
+      /** Fraction of her health at which she collapses the first time; from there on she is furious. */
+      halfAt: 0.5,
+      /** The head: what the blades reach and, until it has art, the box that is drawn. */
+      body: { halfWidth: 28, halfHeight: 36 },
+      kratosHalfWidth: 10,
+      /** How near her neck Kratos can get, and how far from it she reaches: the whole arena. */
+      keepOutPx: 36,
+      reachPx: 330,
+      risePx: 90,
+      riseTicks: 50,
+      idleTicks: 60,
+      idleTicksFury: 44,
+      returnTicks: 18,
+      telegraphTicks: 36,
+      telegraphTicksFury: 28,
+      /** She is still after a bite or a sweep, after a slam (0.75 s) and after an attack turned away with R1. */
+      spentTicks: 32,
       stuckTicks: 45,
-      staggerThresholdHp: 100,
-      staggerDurationTicks: 90,
-      slamImpactRadius: 40,
+      dazedTicks: 90,
+      bite: { warning: { x: 24, y: -8 }, lungeTicks: 10, damage: 15, climbPx: 90, coilTicks: 16, coilPx: 60 },
+      slam: { warning: { x: -20, y: -84 }, fallTicks: 8, damage: 25, radiusPx: 40, heightPx: 60, throwVy: -120 },
+      sweep: { warning: { x: 10, y: 44 }, speedPx: 7.5, damage: 20, clearPx: 28, restPx: 90, backTicks: 20 },
+      sinkFromTick: 24,
+      sinkTicks: 60,
+      finisher: {
+        /** She lies there 4 s waiting for Circle, this far from where she waits standing. */
+        promptTicks: 240,
+        fallPx: 84,
+        reachPx: 80,
+        standPx: 40,
+        /** Real time for each button: two at half her health, four to kill her. */
+        windowsMs: { half: [1000, 700], last: [1000, 900, 800, 700] },
+        /** Pace of the game while a button is asked for. */
+        speed: 0.5,
+        /** From one button landing to the next one showing. */
+        beatTicks: 12,
+        lastStabHoldTicks: 12,
+        woundDamage: 15,
+        failDamage: 16,
+        throwVx: 190,
+        throwVy: -190,
+        recoverFraction: 1 / 3,
+      },
       dropOrbs: { red: 15, green: 2, blue: 2 },
     },
   },
@@ -807,6 +847,8 @@ export const CONFIG = {
           scrollX: 960,
           // Ahead of him is the edge of the ship.
           seals: { left: 'open' as const },
+          /** Once the waves are over she comes out of the sea over the edge of the ship; the block is won when she falls. */
+          boss: { kind: 'hydra' as const, x: 1400, delayTicks: 90, endTicks: 90 },
           // An archer in each wave, on one side and the other: no platform is a safe place to stay.
           encounters: [
             {
@@ -915,7 +957,6 @@ export const CONFIG = {
     weaponArt: true,
     landingSquash: false,
     /** Placeholder box for the hydra until its art is drawn (px). */
-    hydraPlaceholder: { width: 56, height: 72 },
     /**
      * Enemies are neutral boxes the size of their hit area until their art is
      * drawn. A box turns `telegraphColor` while it winds up or aims, so the
@@ -924,6 +965,8 @@ export const CONFIG = {
     enemyPlaceholder: {
       legionnaireColor: 0x8a9bb0,
       telegraphColor: 0xfacc15,
+      /** The Hydra stuck, dazed or fallen: the moment to strike her. */
+      openColor: 0x6fc7a8,
       deadAlpha: 0.35,
     },
     playerShadow: { enabled: true, width: 36, height: 6, color: 0x000000, alpha: 0.35 },
@@ -956,14 +999,17 @@ export const CONFIG = {
       ghostPauseMs: 200,
       criticalHpThreshold: 25,
       depth: 100,
+      /** At the top, clear of the HUD of Kratos: on the floor it covered him and the sweep he has to jump over. */
       boss: {
-        x: 140,
-        y: 252,
+        x: 210,
+        y: 30,
         barWidth: 200,
         barHeight: 7,
-        name: 'LA HIDRA DE LERNA',
+        name: 'LA HIDRA DE CORAL',
       },
     },
+    /** The button of the Hydra's finisher (`FinisherLayer`). */
+    finisher: { depth: 26, radius: 18, abovePx: 46, ringPx: 24, lateFrom: 0.35, ringColor: 0xffd76a, lateColor: 0xe5342b },
     chest: {
       width: 24,
       height: 18,

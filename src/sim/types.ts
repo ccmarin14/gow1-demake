@@ -203,13 +203,18 @@ export interface EntityState {
     | 'aim'
     | 'shoot'
     | 'spawning'
+    | 'hydra_rise'
     | 'hydra_idle'
     | 'hydra_roar'
+    | 'hydra_bite'
+    | 'hydra_coil'
     | 'hydra_slam'
     | 'hydra_stuck'
     | 'hydra_sweep'
-    | 'hydra_hurt'
+    | 'hydra_spent'
+    | 'hydra_dazed'
     | 'hydra_stagger'
+    | 'hydra_held'
     | 'hydra_defeat';
   aiTicks: number;
   hp: number;
@@ -260,6 +265,23 @@ export interface EntityState {
   qteAction: GameAction | null;
   qteTicksLeft: number;
   qteMaxTicks: number;
+  /** Kratos, in the finisher of the Hydra: which of its buttons is next. */
+  qteStep?: number;
+  /** Hydra: where her head waits, where the state she is in took it from, and where she strikes. */
+  homeX?: number;
+  homeY?: number;
+  fromX?: number;
+  fromY?: number;
+  aimX?: number;
+  aimY?: number;
+  bitesLeft?: number;
+  /** Hydra: furious, since the first finisher. */
+  fury?: boolean;
+  /** Blows do not take a boss below this: from there on it is the finisher's. */
+  hpFloor?: number;
+  /** Hydra: stabs of the finisher taken, and the buttons of the last one. */
+  wounds?: number;
+  finisherOrder?: readonly GameAction[];
   dropThroughTicks: number;
   attackCooldownTicks: number;
   hurtInvulTicks: number;

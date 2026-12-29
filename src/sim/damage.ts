@@ -107,10 +107,10 @@ export function applyDamageToPlayer(
  * Damages an enemy hit by Kratos (magic or blades): subtracts `damage`, keeps
  * the longer hit reaction, stops foot soldiers in place and, at 0 HP, marks
  * the death (`death`, or `hydra_defeat` for the hydra). Returns whether the
- * hit killed it.
+ * hit killed it. A boss stops at its `hpFloor`: only its finisher goes further.
  */
 export function damageEnemy(target: EntityState, damage: number, stunTicks: number): boolean {
-  target.hp = Math.max(0, target.hp - damage);
+  target.hp = Math.max(Math.min(target.hp, target.hpFloor ?? 0), target.hp - damage);
   target.hitstunTicks = Math.max(target.hitstunTicks, stunTicks);
   if (target.kind !== 'hydra') {
     target.vx = 0;

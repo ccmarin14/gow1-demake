@@ -387,14 +387,8 @@ export class HudLayer {
       this.elements.push(gem);
     }
 
-    // 11. Barra de salud ornamental de Jefe (La Hidra de Lerna)
-    const bossCfg = CONFIG.presentation.hud.boss ?? {
-      x: 140,
-      y: 252,
-      barWidth: 200,
-      barHeight: 7,
-      name: 'LA HIDRA DE LERNA',
-    };
+    // 11. Barra de salud ornamental de Jefe
+    const bossCfg = CONFIG.presentation.hud.boss;
     const bx = bossCfg.x;
     const by = bossCfg.y;
     const bw = bossCfg.barWidth;
@@ -771,12 +765,12 @@ export class HudLayer {
       this.phoenixFeatherGems[i].setFillStyle(isLit ? 0x38bdf8 : 0x0c4a6e, isLit ? 1.0 : 0.35);
     }
 
-    // 10. Actualización de la barra ornamental de Jefe (La Hidra de Lerna)
+    // 10. Actualización de la barra ornamental de Jefe
     if (boss && boss.maxHp > 0) {
       const bHp = Math.max(0, boss.hp);
       const bMax = boss.maxHp;
-      const bw = CONFIG.presentation.hud.boss?.barWidth ?? 200;
-      const bh = CONFIG.presentation.hud.boss?.barHeight ?? 7;
+      const bw = CONFIG.presentation.hud.boss.barWidth;
+      const bh = CONFIG.presentation.hud.boss.barHeight;
 
       if (bHp > this.bossPrevHp) {
         this.bossGhostHp = bHp;

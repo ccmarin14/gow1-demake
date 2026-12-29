@@ -194,7 +194,7 @@ export function stepMagic(
       }
 
       const targetEffectiveX = target.kind === 'hydra'
-        ? Math.min(target.x, Math.max(target.x - 100, player.x))
+        ? Math.min(target.x + CONFIG.enemy.hydra.body.halfWidth, Math.max(target.x - CONFIG.enemy.hydra.body.halfWidth, player.x))
         : target.x;
       const dx = targetEffectiveX - player.x;
       // The wave is drawn at the feet (groundY = player.y), so the damage

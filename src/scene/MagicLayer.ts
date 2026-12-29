@@ -146,7 +146,7 @@ export class MagicLayer {
       const enemy = find(ids![i]);
       if (!enemy) continue;
       const hydra = enemy.kind === 'hydra';
-      const ex = Math.round(hydra ? Math.max(enemy.x - 100, Math.min(enemy.x, x + 60)) : enemy.x);
+      const ex = Math.round(enemy.x);
       const ey = Math.round(enemy.y);
       const since = lastShockAge(player, enemy.id);
       if (since !== null) drawElectrocuted(this.front, ex, ey, enemy.aiState === 'death' ? 16 : hydra ? 70 : 44, since, crackleSeed(tick, 11 + i));

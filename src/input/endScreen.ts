@@ -1,3 +1,4 @@
+import { CONFIG } from '../config';
 import type { CombatStats } from '../sim/types';
 import type { MenuDevice } from '../ui/menu/menuScreens';
 
@@ -17,11 +18,11 @@ export function endPrompts(device: MenuDevice, hasCheckpoint: boolean): { respaw
   };
 }
 
-/** What the victory screen tells of the fight: `hordes` for the level of the horde blocks, else the Hydra's. */
-export function victoryWords(stats: Readonly<CombatStats>, hordes: boolean): { title: string; count: string } {
+/** What the victory screen tells of the fight: `hordes` for the level of the horde blocks, `boss` if the Hydra ends it. */
+export function victoryWords(stats: Readonly<CombatStats>, hordes: boolean, boss = false): { title: string; count: string } {
   const chests = stats.totalChests > 0 ? `COFRES DESCUBIERTOS: ${stats.chestsOpened} / ${stats.totalChests}\n` : '';
   return {
-    title: hordes ? 'TODAS LAS HORDAS HAN CAÍDO' : 'LA HIDRA DE LERNA HA SIDO DERROTADA EN LA PROA',
+    title: hordes ? (boss ? 'LAS HORDAS Y LA HIDRA HAN CAÍDO' : 'TODAS LAS HORDAS HAN CAÍDO') : `${CONFIG.presentation.hud.boss.name} HA SIDO DERROTADA EN LA PROA`,
     count: `ENEMIGOS ABATIDOS: ${stats.totalKills}\nORBES ROJOS RECOLECTADOS: ${stats.redOrbs}\n${chests}\nRANGO DE COMBATE: ★ ${stats.rank} ★`,
   };
 }

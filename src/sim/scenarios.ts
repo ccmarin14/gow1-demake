@@ -28,6 +28,8 @@ export interface HordeBlock {
   readonly scrollX: number;
   readonly seals: ArenaSeals;
   readonly encounters: readonly Encounter[];
+  /** Comes `delayTicks` after the last wave, at `x`; the block is won `endTicks` after it falls. */
+  readonly boss?: { readonly kind: 'hydra'; readonly x: number; readonly delayTicks: number; readonly endTicks: number };
 }
 
 export interface Scenario {

@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { CONFIG } from '../src/config';
 import type { EntityState } from '../src/sim/types';
 import type { World } from '../src/sim/world';
-import { births, clearBlock, closed, enterBlockFour, enterBlockThree, killAll, living, load, steps, until } from './helpers/blocks';
+import { births, clearLastBlock, enterBlockFour, enterBlockThree, killAll, living, load, steps, until } from './helpers/blocks';
 
 const { arrowSpeed, aimTicks } = CONFIG.enemy.archer;
 const { blocks, platforms, endDelayTicks } = CONFIG.map.level1;
@@ -42,12 +42,11 @@ describe('block 4 of level1', () => {
 
   it('ends the level a moment after its last enemy falls, and only then', () => {
     const { world } = enterBlockFour();
-    clearBlock(world, () => assert.equal(world.getFlowState(), 'playing'));
-    until(world, () => !closed(world));
+    clearLastBlock(world, () => assert.equal(world.getFlowState(), 'playing'));
     assert.equal(world.getFlowState(), 'playing');
     const waited = until(world, () => world.getFlowState() === 'victory');
     assert.ok(Math.abs(waited - endDelayTicks) <= 1, `${waited}`);
-    assert.equal(world.getCombatStats().totalKills, 33);
+    assert.equal(world.getCombatStats().totalKills, 34, 'the hordes and the Hydra');
     world.step(['restart']);
     assert.equal(world.getFlowState(), 'playing');
     assert.equal(world.getActiveCheckpoint(), undefined, 'from the start of the ship');
@@ -55,8 +54,7 @@ describe('block 4 of level1', () => {
 
   it('does not end the level behind his back if he goes back to the block from the pause', () => {
     const { world } = enterBlockFour();
-    clearBlock(world);
-    until(world, () => !closed(world));
+    clearLastBlock(world);
     assert.equal(world.respawnAtCheckpoint(), true);
     steps(world, endDelayTicks * 2);
     assert.equal(world.getFlowState(), 'playing');
@@ -64,8 +62,7 @@ describe('block 4 of level1', () => {
 
   it('is not won by a Kratos whom the last arrow in the air kills', () => {
     const { world, kratos } = enterBlockFour();
-    clearBlock(world);
-    until(world, () => !closed(world));
+    clearLastBlock(world);
     Object.assign(kratos(), { hp: 5, hurtInvulTicks: 0 });
     world.spawnArrow(kratos().x + 30, kratos().y - 24, -arrowSpeed);
     until(world, () => kratos().isDead);

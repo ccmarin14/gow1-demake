@@ -53,7 +53,8 @@ describe('the victory screen', () => {
 
   it('of the Hydra says what it said', () => {
     const { title, count } = victoryWords({ ...stats, chestsOpened: 1, totalChests: 4 }, false);
-    assert.equal(title, 'LA HIDRA DE LERNA HA SIDO DERROTADA EN LA PROA');
+    assert.equal(title, 'LA HIDRA DE CORAL HA SIDO DERROTADA EN LA PROA');
+    assert.equal(victoryWords(stats, true, true).title, 'LAS HORDAS Y LA HIDRA HAN CAÍDO');
     assert.equal(count, 'ENEMIGOS ABATIDOS: 33\nORBES ROJOS RECOLECTADOS: 480\nCOFRES DESCUBIERTOS: 1 / 4\n\nRANGO DE COMBATE: ★ HÉROE DEL OLIMPO ★');
   });
 });

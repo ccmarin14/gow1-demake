@@ -284,6 +284,22 @@ Recorrido decidido, fiel al del primer *God of War*. **Respaldo:** *Original* (f
 - **Remate:** Kratos le clava las espadas en los ojos, la engancha por los dos lados de la boca y salta del mástil tirando de ella. Al lanzarse hacia adelante, la Hidra se atraviesa la cabeza con la pica.
 - **Depende de:** el agarre y los remates (BL-06, BL-07) y la cámara por zona (BL-23).
 
+### La jefa de las hordas (D-74)
+
+Una sola cabeza, distinta del combate de tres cabezas de arriba, que cierra el nivel de hordas en la proa. La mecánica se parece a la primera cabeza del original (muerde, se la bloquea o se rueda, se desploma y ○ abre el remate); el barrido y el cabezazo son de la segunda. El nombre, la escena y el aspecto son propios.
+
+| Ataque | Aviso | Cómo se evita | Qué abre |
+| --- | --- | --- | --- |
+| Mordisco (dos seguidos en la segunda mitad) | Se echa atrás y ruge | Bloquear, rodar o desviar con R1 | 0,5 s; 1,5 s si se desvía |
+| Cabezazo a la cubierta | Se alza | Rodar (la guardia de frente también lo detiene) | Queda clavada 0,75 s |
+| Barrido | Baja el cuello a la cubierta | Saltar (la guardia de frente también lo detiene) | 0,5 s al volver |
+
+- **Avisos:** 0,6 s; 0,47 s en la segunda mitad. La cabeza cambia de color: amarillo al avisar y verde cuando está expuesta.
+- **Vida:** 300. Ningún golpe la baja de la mitad ni la mata: ahí se desploma 4 s y espera ○. Si nadie lo pulsa, se levanta con un tercio de vida más.
+- **Remate:** 2 botones a la mitad (1 y 0,7 s) y 4 al final (1, 0,9, 0,8 y 0,7 s), con el juego a media velocidad. Son □, △, ○ y ✕ en un orden que cambia en cada intento. Fallar o tardar arroja a Kratos, le quita 16 de vida y le devuelve a ella un tercio de la suya.
+- **Si Kratos muere** después de que ella apareció, vuelve a la proa directo contra ella, sin repetir las tres oleadas.
+- **Aspecto previsto (sin hacer):** serpiente de mar vieja, con cresta de coral, percebes y arpones rotos; verde petróleo y hueso. En el remate, Kratos hunde una hoja en el cráneo, engancha la cadena a la borda y baja un rayo por ella.
+
 ### Enemigos, recolectables y guardado
 
 - **Enemigos (Usuario):** arpías, no-muertos con espada (legionario, §7), no-muertos con arco y la Hidra. No hay gorgonas, sirenas ni minotauros. Los marineros y los soldados moribundos no atacan.

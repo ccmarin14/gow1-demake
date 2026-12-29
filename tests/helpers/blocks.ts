@@ -47,6 +47,14 @@ export function clearBlock(world: World, seen: () => void = () => {}): void {
   until(world, () => world.peekWave()?.phase === 'complete', [], () => { killAll(world); seen(); });
 }
 
+/** The same in the last block, where the Hydra comes after the waves: she falls too, and the block opens. */
+export function clearLastBlock(world: World, seen: () => void = () => {}): void {
+  clearBlock(world, seen);
+  until(world, () => world.getHydra() !== undefined, [], seen);
+  killAll(world);
+  until(world, () => !closed(world), [], seen);
+}
+
 /** Who the block sends, killing each wave a while after it is out: wave and kind, x, life, and ticks since the wave began. */
 export function births(world: World): [string, number, number, number][] {
   const born: [string, number, number, number][] = [];

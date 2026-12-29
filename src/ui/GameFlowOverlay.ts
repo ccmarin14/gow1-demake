@@ -154,6 +154,7 @@ export class GameFlowOverlay {
     dt: number = 0.016,
     device: MenuDevice = 'keyboard',
     hordes = false,
+    boss = false,
   ): void {
     this.currentFlowState = flowState;
     this.pulseTimer += dt * 4;
@@ -164,7 +165,7 @@ export class GameFlowOverlay {
     this.gameOverContainer.setVisible(flowState === 'gameover');
 
     if (flowState === 'victory') {
-      const words = victoryWords(stats, hordes);
+      const words = victoryWords(stats, hordes, boss);
       this.victorySubText.setText(words.title);
       this.victoryStatsText.setText(words.count);
       this.victoryPromptText.setText(endPrompts(device, hasCheckpoint).victory).setAlpha(pulseAlpha);

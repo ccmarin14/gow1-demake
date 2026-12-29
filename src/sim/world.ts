@@ -18,7 +18,8 @@ import { stepLandingPose } from './landingPose';
 import { isRolling, startRoll, stepRoll } from './roll';
 import { isCounterCommitted, isGuarding, startCounter, startGuard, stepGuard } from './guard';
 import { stepLegionnaire } from './legionnaire';
-import { stepHydra } from './hydra';
+import { holdBeforeHydra, risingHydra, stepHydra } from './hydra';
+import { canFinishHydra, finisherPrompt, type FinisherEvent, type FinisherPrompt, startHydraFinisher, stepHydraFinisher } from './hydraFinisher';
 import { bufferMagicExit, canStartMagic, isCastingMagic, leaveMagic, ownsMagic, stepMagic } from './magic';
 import { startAirGrab } from './airGrab';
 import { bufferGrabExit, bufferGrabInput, isGrabbing, isLastStab, leaveGrab, releaseVictims, startGrab, stepGrab, tossSide } from './grab';
@@ -163,7 +164,10 @@ export class World {
   /** The restart button already took him back: until it is let go it does not also restart the level. */
   private restartSpent = false;
   private hydraSlamImpactNotice = false;
+  private finisherEvent: FinisherEvent = null;
   private hydraDefeatedNotice = false;
+  /** Kratos has got as far as the boss of its block: when he dies he comes back to it, not to the hordes. */
+  private bossReached = false;
   private resetNotice = false;
   private flowState: GameFlowState = 'playing';
   private pauseHeld = false;
@@ -446,6 +450,7 @@ export class World {
     this.entities = [kratos];
     this.targets = [];
     this.playerLastHp = kratos.hp;
+    if (index !== this.blockIndex) this.bossReached = false;
     this.blockIndex = index;
     this.endTicks = null;
     this.arenaManager = this.blockArenas[index];
@@ -516,7 +521,7 @@ export class World {
     if (!block || !this.arenaManager || this.arenaManager.isActive() || player.x < block.triggerX) return;
     if (block.needsMagic && !ownsMagic(player)) return;
     this.arenaManager.activate();
-    this.waveManager = new WaveManager(block.minX, block.encounters);
+    this.waveManager = new WaveManager(block.minX, this.bossReached ? [] : block.encounters);
     this.enteredBlock = this.blockIndex;
   }
 
@@ -529,9 +534,11 @@ export class World {
       if (this.endTicks <= 0) this.triggerVictory();
     }
     const fighting = this.arenaManager?.isActive() ?? false;
-    for (const arena of this.blockArenas) arena.step(arena === this.arenaManager ? waveState : null);
+    const fight = fighting ? this.stepBoss(waveState) : waveState;
+    for (const arena of this.blockArenas) arena.step(arena === this.arenaManager ? fight : null);
     if (fighting && !this.arenaManager?.isActive()) {
       this.blockIndex += 1;
+      this.bossReached = false;
       if (this.blockIndex === this.blocks.length) this.endTicks = CONFIG.map.level1.endDelayTicks;
       this.arenaManager = this.blockArenas[this.blockIndex] ?? null;
       this.waveManager = null;
@@ -540,6 +547,48 @@ export class World {
         this.altar = enterAltarPhase(this.altar, 'lit');
       }
     }
+  }
+
+  /** The waves of a block with a boss are over: it comes, and the block goes on until it has fallen. */
+  private stepBoss(waveState: WaveState | null): WaveState | null {
+    const boss = this.blocks[this.blockIndex]?.boss;
+    if (!boss || waveState?.phase !== 'complete') return waveState;
+    const hydra = this.getHydra();
+    if (hydra?.isDead && hydra.aiTicks >= boss.endTicks) return waveState;
+    if (!hydra && waveState.phaseTicks >= boss.delayTicks) {
+      const risen = risingHydra('hydra-boss', boss.x, CONFIG.map.level1.groundY);
+      this.entities.push(risen);
+      this.targets.push(risen);
+      this.bossReached = true;
+    }
+    return { ...waveState, phase: 'cleared' };
+  }
+
+  /** The Circle prompt over the fallen Hydra, or the button her finisher asks for. */
+  peekFinisherPrompt(): FinisherPrompt | null {
+    return finisherPrompt(this.peekEntity(PLAYER_ID), this.getHydra());
+  }
+
+  /** Whether the finisher waits for a button: the game goes slower meanwhile. */
+  isButtonAsked(): boolean {
+    return this.flowState === 'playing' && this.peekFinisherPrompt()?.kind === 'press';
+  }
+
+  /** What went on in the finisher since the last call, for the view. */
+  consumeFinisherEvent(): FinisherEvent {
+    const event = this.finisherEvent;
+    this.finisherEvent = null;
+    return event;
+  }
+
+  /** The weight of each stab of the finisher, and of the head that throws him off. */
+  private feelFinisher(event: FinisherEvent): void {
+    if (!event) return;
+    this.finisherEvent = event;
+    if (event === 'fail') return;
+    const { hitstop } = CONFIG.player.grab;
+    this.hitstopTicks = event === 'last-stab' ? hitstop.lastStab : hitstop.stab;
+    this.registerImpacts(1);
   }
 
   /**
@@ -922,6 +971,8 @@ export class World {
     this.blockArenas = [];
     this.blockIndex = 0;
     this.enteredBlock = null;
+    this.bossReached = false;
+    this.finisherEvent = null;
     this.altarPlace = scenario.altar ?? null;
     this.endTicks = null;
     this.altar = this.altarPlace && createAltar(this.altarPlace.x);
@@ -1332,6 +1383,15 @@ export class World {
           player.grabTargetId = null;
         }
         const hasJuggledAhead = this.airborneAhead(player);
+        // Circle on the head of the fallen Hydra: her finisher, whatever blow he is in the middle of.
+        const hydra = this.getHydra();
+        const wantsCircle = grabEdge || this.grabQueuedTicks > 0 || this.queuedBlow?.button === 'grab';
+        if (hydra && wantsCircle && !inHitstun && !rolling && !nowCastingMagic && player.grabPhase === 'none' && canFinishHydra(player, hydra)) {
+          this.dropBlow();
+          striking = false;
+          grabEdge = lightAttackEdge = heavyAttackPress = false;
+          startHydraFinisher(player, hydra, this.tick);
+        }
         // Circle just before landing grabs on the deck (with an enemy in the air it is the harpoon's).
         if (grabEdge && (!striking || airBlow) && !rolling && !player.grounded && !hasJuggledAhead && player.grabPhase === 'none') {
           this.queuedBlow = { button: 'grab', ticks: CONFIG.combat.feel.landingAttackBufferTicks };
@@ -1373,7 +1433,13 @@ export class World {
           this.comboGrace = null;
           grabStartedNow = startGrab(player, this.targets);
         }
-        if (player.grabPhase !== 'none') {
+        const finishing = hydra !== undefined && player.grabPhase !== 'none' && player.grabTargetId === hydra.id;
+        if (finishing) {
+          this.feelFinisher(stepHydraFinisher(player, hydra, pressedNow));
+          // what is pressed here is an answer: it does nothing else, not even as she throws him off
+          lightAttackEdge = heavyAttackPress = grabEdge = jumpEdge = dodgeEdge = false;
+          dodgePressed = undefined;
+        } else if (player.grabPhase !== 'none') {
           const followUpEdges: GameAction[] = [];
           if (!grabStartedNow) {
             if (lightAttackEdge) followUpEdges.push('light-attack');
@@ -1798,6 +1864,8 @@ export class World {
           }
         }
         this.holdAtSeals(player, playerFromX, marginX);
+        const boss = this.getHydra();
+        if (boss) holdBeforeHydra(player, boss, playerFromX);
       }
     }
 
@@ -1856,7 +1924,7 @@ export class World {
           if (hydraRes.orbsSpawned) {
             this.totalKills += 1;
             this.combatPoints += 250;
-            this.dropOrbs(target.x - 70, target.y - 30, CONFIG.enemy.hydra.dropOrbs);
+            this.dropOrbs(target.x, target.y - 30, CONFIG.enemy.hydra.dropOrbs);
             this.hydraDefeatedNotice = true;
           }
         }
@@ -2065,7 +2133,8 @@ export class World {
     if (this.flowState === 'playing') {
       const hydra = this.entities.find((e) => e.kind === 'hydra');
       // The level is won once the Hydra has fallen and her last orb has reached Kratos.
-      if (this.mapData && hydra && hydra.isDead && player && this.orbs.length === 0 && (player.x >= 1280 || hydra.aiTicks >= 30)) {
+      // (as the boss of a block, the block is the one that ends)
+      if (this.mapData && this.blocks.length === 0 && hydra && hydra.isDead && player && this.orbs.length === 0 && (player.x >= 1280 || hydra.aiTicks >= 30)) {
         this.triggerVictory();
       }
     }
@@ -2085,7 +2154,7 @@ export class World {
     const arenaState = this.arenaManager ? this.arenaManager.getState() : undefined;
     const player = this.peekEntity(PLAYER_ID);
     const qtePrompt =
-      player && player.grabPhase === 'finisher_qte' && player.grabTargetId && player.qteAction
+      player && player.grabTargetId && player.qteAction
         ? {
             targetId: player.grabTargetId,
             action: player.qteAction,
@@ -2102,7 +2171,7 @@ export class World {
           bossHp: hydra.hp,
           bossMaxHp: hydra.maxHp,
           bossState: hydra.aiState,
-          bossName: CONFIG.presentation.hud.boss?.name ?? 'LA HIDRA DE LERNA',
+          bossName: CONFIG.presentation.hud.boss.name,
         }
       : {};
     const payload = {
