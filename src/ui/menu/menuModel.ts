@@ -316,7 +316,7 @@ export interface OptionRow {
 
 const OPTION_ROWS: readonly OptionRow[] = [
   { id: 'effects', label: 'EFECTOS', description: 'Volumen de golpes, voces y magia.', max: 10 },
-  { id: 'ambience', label: 'AMBIENTE', description: 'Volumen de la tormenta y el mar.', max: 10 },
+  { id: 'ambience', label: 'AMBIENTE', description: 'Volumen de la música y la tormenta.', max: 10 },
   {
     id: 'shake',
     label: 'SACUDIDA',

@@ -11,7 +11,7 @@ export function readMono(path) {
 }
 
 /** Runs a second-order filter with normalised coefficients. */
-function filter(x, b0, b1, b2, a1, a2, a0 = 1) {
+export function filter(x, b0, b1, b2, a1, a2, a0 = 1) {
   const y = new Float32Array(x.length);
   let x1 = 0;
   let x2 = 0;
@@ -28,7 +28,7 @@ function filter(x, b0, b1, b2, a1, a2, a0 = 1) {
   return y;
 }
 
-function pass(x, type, hz, q) {
+export function pass(x, type, hz, q) {
   const w = (2 * Math.PI * hz) / SR;
   const c = Math.cos(w);
   const alpha = Math.sin(w) / 2 / q;
@@ -62,7 +62,7 @@ function envelope(x) {
 }
 
 /** Loudest momentary loudness (LUFS over 400 ms, K weighting) of some channels. */
-function loudness(channels) {
+export function loudness(channels) {
   const width = Math.round(SR * 0.4);
   const weighted = channels.map((x) => {
     const A = 10 ** (4 / 40);

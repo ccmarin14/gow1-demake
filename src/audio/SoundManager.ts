@@ -3,6 +3,7 @@ import type { ContactNotice } from '../sim/types';
 import type { StrikeId } from '../sim/strike';
 import type { AssetEntry } from '../assets/manifest';
 import { MAX_VOICES, RELEASE_LEAD_TICKS, RIP_LEAD_TICKS, playedBlows, swingSound, type BlowVoice, type Sound } from './blowSound';
+import { Music, type MusicLayer, type MusicMix } from './music';
 import { SampleBank, panAt, type Cue, type Held } from './samples';
 import { HELD_SOUNDS, STORM_BEDS, isStorm, type HeldSound, type WorldCue } from './worldSound';
 
@@ -17,6 +18,8 @@ export interface SoundStats {
   lastSound: Sound | null;
   /** Of those, how many came from their recording; the rest were synthesised. */
   recorded: Partial<Record<Sound, number>>;
+  /** Whether the music has loaded, and how loud each of its layers is asked to be. */
+  music: { ready: boolean; mix: MusicMix };
 }
 
 export type StrikeSoundProfile = 'light' | 'heavy' | 'air';
@@ -65,6 +68,7 @@ export class SoundManager {
   private lastSound: SoundStats['lastSound'] = null;
   private readonly recorded: SoundStats['recorded'] = {};
   private samples: SampleBank | null = null;
+  private music: Music | null = null;
   private moment = { at: -1, sounds: new Set<Sound>() };
   private readonly lastBlow = new Map<string, number>();
   private readonly holding = new Map<HeldSound, Held | null>();
@@ -99,6 +103,8 @@ export class SoundManager {
       this.ambienceGain = this.ctx.createGain();
       this.ambienceGain.connect(this.masterGain); // the mute key silences the storm too
       this.samples = new SampleBank(this.ctx, this.sfxGain, this.ambienceGain);
+      // with the storm: both are what surrounds the fight, and share their volume in Opciones
+      this.music = new Music(this.ctx, this.ambienceGain, 1 / CONFIG.audio.masterVolume);
       this.isReady = true;
 
       // Autoplay policy: a phone does not accept the finger going down, only its release, so it listens until one
@@ -130,6 +136,16 @@ export class SoundManager {
       // the storm grows as its files arrive, and never stops
       if ((STORM_BEDS as readonly string[]).includes(sound)) this.samples?.hold(sound, STORM_FADE_SECONDS);
     });
+  }
+
+  /** Loads the music, which starts by itself at the level that `playMusic` has asked for. */
+  async loadMusic(paths: Readonly<Record<MusicLayer, string>>): Promise<void> {
+    await this.music?.load(paths);
+  }
+
+  /** How loud each layer of the music has to be from now on. */
+  playMusic(mix: MusicMix): void {
+    this.music?.set(mix);
   }
 
   setView(scrollX: number): void {
@@ -173,6 +189,7 @@ export class SoundManager {
       sounds: { ...this.sounds },
       lastSound: this.lastSound,
       recorded: { ...this.recorded },
+      music: { ready: this.music?.ready ?? false, mix: this.music?.mix ?? { base: 0, combat: 0 } },
     };
   }
 
@@ -215,6 +232,7 @@ export class SoundManager {
 
   /** The blows that land on this frame, each by its attack and by what it meets. A rip is asked for `RIP_LEAD_TICKS` early. */
   playBlows(contacts: readonly ContactNotice[]): void {
+    if (contacts.length > 0) this.music?.duck();
     const cues = new Set<Synth>();
     const now = this.ctx?.currentTime ?? 0;
     for (const { sound, db, x, leads } of playedBlows(contacts)) {

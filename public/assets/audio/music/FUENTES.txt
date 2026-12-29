@@ -1,0 +1,11 @@
+FUENTES Y LICENCIAS DE LA MÚSICA (base.mp3 y combat.mp3)
+
+La pieza es original de este juego: su partitura está en scripts/audio/music/score.mjs. La tocan grabaciones de instrumentos y voces
+reales (172 tomas); no hay osciladores ni audio de ningún juego ni de ninguna otra obra.
+
+- Orquesta: VSCO 2 Community Edition, de Versilian Studios. CC0 1.0 (dominio público).
+  https://github.com/sgossner/VSCO-2-CE · https://creativecommons.org/publicdomain/zero/1.0/
+- Coro: epic-choir v1.0. CC BY 4.0, que obliga a este crédito:
+  Choir samples derived from VocalSet (Wilkins, Seetharaman, Wahl, Pardo 2018), CC BY 4.0,
+  https://doi.org/10.5281/zenodo.1442513 · https://github.com/thepok/epic-choir · https://creativecommons.org/licenses/by/4.0/
+  Cambios: voces elegidas, afinadas, recortadas y mezcladas con la orquesta.
