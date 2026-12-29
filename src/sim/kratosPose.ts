@@ -110,7 +110,7 @@ function spinFrameKey(t: number): string {
 
 /** What besides his own state decides how he is drawn. */
 export interface KratosActs {
-  readonly strike: Readonly<Pick<StrikeSnapshot, 'id' | 'tick' | 'facing'>> | null;
+  readonly strike: Readonly<Pick<StrikeSnapshot, 'id' | 'tick' | 'facing' | 'fromDeck'>> | null;
   readonly openingChest: boolean;
 }
 export const NO_ACTS: KratosActs = { strike: null, openingChest: false };
@@ -121,7 +121,8 @@ export function kratosFrameKey(player: Readonly<EntityState>, { strike, openingC
   if (strike) {
     // Strike body pose by phase (D-37); the weapon layer draws the blades.
     if (strike.id === 'harpoon' && player.grounded) {
-      if (strike.tick < 6) return 'kratos-grab-lunge';
+      // the arm up as the blade flies at him, then both pull him down
+      if (strike.tick < 6) return strike.fromDeck ? 'kratos-grab-slam-a' : 'kratos-grab-lunge';
       return strike.tick < 11 ? 'kratos-grab-throw-b' : 'kratos-grab-slam-b';
     }
     return `kratos-${strikePoseAt(STRIKES[strike.id], strike.tick)}`;

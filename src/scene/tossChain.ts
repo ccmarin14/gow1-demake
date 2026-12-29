@@ -201,7 +201,7 @@ function strand(a: Point, b: Point, wave: (u: number) => number, floorY: number)
 }
 
 /** A flame that streams from the blades: four flat bands, like the fire of the other strikes. */
-function drawFlame(g: PixelSink, at: Point, dir: Point, lengthPx: number): void {
+export function drawFlame(g: PixelSink, at: Point, dir: Point, lengthPx: number): void {
   const { edge, red, orange, white } = CONFIG.presentation.strikeArt.trail;
   const layers: Array<[number, number, number]> = [
     [edge, 1, 4],

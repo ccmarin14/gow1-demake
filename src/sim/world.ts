@@ -605,6 +605,18 @@ export class World {
     body.thrownDead = damageEnemy(body, CONFIG.player.grab.sealCrashDamage, CONFIG.enemy.legionnaire.knockdownTicks);
   }
 
+  /**
+   * Whether there is an enemy in the air ahead for Circle. From the deck the chain goes up only for one Kratos has put
+   * there (`juggle`: launched, thrown, or on the bounce of a slam), never for one who jumps, falls or is pushed.
+   */
+  private airborneAhead(player: Readonly<EntityState>): boolean {
+    return this.targets.some((t) => {
+      const ahead = (t.x - player.x) * player.facing;
+      return t.id !== player.id && !t.isDead && t.drivenDown !== 'falling' && ahead >= -12 && ahead <= 110 &&
+        (t.aiState === 'juggle' || (!player.grounded && !t.grounded));
+    });
+  }
+
   /** Whether the enemy he has just punched down is on the bounce under him, still out of reach of his hand. */
   private bouncesBelow(player: EntityState): boolean {
     const { reachPx, behindPx } = CONFIG.player.grab.air;
@@ -1112,18 +1124,7 @@ export class World {
       }
       if (this.strike && grabEdge) {
         const playerNow = this.entities.find((entity) => entity.id === PLAYER_ID);
-        const juggledNow = Boolean(
-          playerNow &&
-            this.targets.some(
-              (t) =>
-                t.id !== playerNow.id &&
-                !t.isDead &&
-                t.drivenDown !== 'falling' &&
-                (t.aiState === 'juggle' || !t.grounded) &&
-                (t.x - playerNow.x) * playerNow.facing >= -12 &&
-                (t.x - playerNow.x) * playerNow.facing <= 110,
-            ),
-        );
+        const juggledNow = playerNow !== undefined && this.airborneAhead(playerNow);
         if (juggledNow || this.strike.id === 'launcher' || this.strike.id === 'ascension') {
           queueChain(this.strike, steadyDirection, 'grab');
         } else if (!STRIKES[this.strike.id].air) {
@@ -1329,15 +1330,7 @@ export class World {
           player.grabTicks = 0;
           player.grabTargetId = null;
         }
-        const hasJuggledAhead = this.targets.some(
-          (t) =>
-            t.id !== player.id &&
-            !t.isDead &&
-            t.drivenDown !== 'falling' &&
-            (t.aiState === 'juggle' || !t.grounded) &&
-            (t.x - player.x) * player.facing >= -12 &&
-            (t.x - player.x) * player.facing <= 110,
-        );
+        const hasJuggledAhead = this.airborneAhead(player);
         // Circle just before landing grabs on the deck (with an enemy in the air it is the harpoon's).
         if (grabEdge && (!striking || airBlow) && !rolling && !player.grounded && !hasJuggledAhead && player.grabPhase === 'none') {
           this.queuedBlow = { button: 'grab', ticks: CONFIG.combat.feel.landingAttackBufferTicks };
@@ -1527,6 +1520,13 @@ export class World {
             if (grabAllowedForHarpoon) {
               queueChain(this.strike, steadyDirection, 'grab');
             }
+            // The launcher threw nobody up: there is nobody to spear, and Circle waits to be the plain grab.
+            const opens = strikeChainTicks(STRIKES[this.strike.id])?.opens ?? Infinity;
+            if (this.strike.id === 'launcher' && this.strike.queuedGrab && player.grounded && !hasJuggledAhead && this.strike.tick >= opens) {
+              this.strike.queued = false;
+              delete this.strike.queuedGrab;
+              this.grabQueuedTicks = 16;
+            }
             const next = chainStrike(this.strike, player, steadyDirection);
             if (next) {
               if (next.id === 'airTriangle' && this.tooLowForAirHeavy(player)) {
@@ -1552,6 +1552,7 @@ export class World {
         } else if (startedNow) {
           this.bounceWait = 0;
         }
+        if (this.strike?.id === 'harpoon' && startedNow && player.grounded) this.strike.fromDeck = true;
         if (caught || waits) {
           this.strike = null;
           this.comboGrace = null;

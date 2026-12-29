@@ -209,7 +209,9 @@ export function startGrab(player: EntityState, targets: readonly EntityState[]):
       target.isDead ||
       target.aiState === 'death' ||
       target.aiState === 'grabbed' ||
-      target.kind === 'hydra'
+      target.kind === 'hydra' ||
+      // whoever is in the air is not for the hand of the deck
+      !target.grounded
     ) {
       continue;
     }

@@ -6,6 +6,7 @@ import { airHookWorld, grabBladePoint, grabBladeAngle, kratosAnchorWorld, kratos
 import { getLegionnaireFrameKey } from '../src/scene/legionnaireFrames';
 import { TossChainMotion } from '../src/scene/tossChain';
 import { archerAt } from '../src/sim/scenarios';
+import { checksumOf } from '../src/sim/checksum';
 import { PLAYER_ID } from '../src/sim/types';
 import type { EntityState, GameAction } from '../src/sim/types';
 import { World } from '../src/sim/world';
@@ -82,6 +83,17 @@ describe('the air grab', () => {
       assert.equal(shots[deck].v.hp, 60 - air.stabDamage - air.punchDamage - air.slamDamage);
       assert.ok(shots.slice(deck).some((s) => s.v.y < FLOOR - 12), 'and he bounces off it');
     }
+  });
+
+  it('is, tick by tick, the one of GIF 50: what Circle does from the deck does not touch it (D-72)', () => {
+    const trace = ([1, -1] as const).flatMap((facing) => (['legionnaire', 'archer'] as const).flatMap((kind) => {
+      const { step } = start({ facing, kind, hp: 90 });
+      return Array.from({ length: 130 }, (_, i) => {
+        const { k, v } = step(i % 12 === 0 ? ['grab'] : []);
+        return [k.grabPhase, k.grabTicks, k.x, k.y, v.aiState, v.x, v.y, v.hp, v.drivenDown ?? ''].map((n) => (typeof n === 'number' ? Math.round(n * 100) : n));
+      });
+    }));
+    assert.equal(checksumOf(trace), '7ddacd85');
   });
 
   it('holds both in the air until the punch, and nobody can hit Kratos meanwhile', () => {

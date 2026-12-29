@@ -43,6 +43,7 @@ import type { FrameMetrics } from '../metrics';
 import type { Simulation } from '../sim/engine';
 import type { EntityState } from '../sim/types';
 import { PLAYER_ID } from '../sim/types';
+import { HarpoonUpMotion } from './harpoonUp';
 
 const ORB_SOUND = { red: 'orbRed', green: 'orbGreen', blue: 'orbBlue' } as const;
 
@@ -98,6 +99,7 @@ export class ShellScene extends Phaser.Scene {
   vfxLayer!: VfxLayer;
   /** The chains and blades that tether the thrown soldier to Kratos for a moment after the Toss. */
   private tossChain!: TossChainLayer;
+  private readonly harpoonUp = new HarpoonUpMotion();
   /** The two halves of a soldier torn in two by the Rip. */
   private ripHalves!: RipHalves;
   soundManager!: SoundManager;
@@ -619,7 +621,8 @@ export class ShellScene extends Phaser.Scene {
     const world = this.simulation.world;
     const strike = world.peekStrike();
     this.tossChain.update(player ?? null, (id) => world.peekEntity(id), this.playerView?.frameKey ?? '', world.frame, strike !== null);
-    this.playerView?.updateWeapon(isPlayerAlive ? player : null, strike, this.tossChain.bladesOut);
+    const harpoonUp = this.harpoonUp.update(player ?? null, strike, world.peekTargets(), this.playerView?.frameKey ?? '');
+    this.playerView?.updateWeapon(isPlayerAlive ? player : null, strike, this.tossChain.bladesOut, harpoonUp);
     this.playerView?.updateGroundFires(this.simulation.world.peekGroundFires());
     this.updateTargets(player);
     this.updateOrbs(player);

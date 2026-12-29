@@ -109,6 +109,8 @@ export interface StrikeSnapshot {
   facing: -1 | 1;
   /** Ids already hit by this strike. */
   hits: string[];
+  /** Harpoon only: Kratos threw it up from the deck. */
+  fromDeck?: true;
   /** The attack was pressed again early: the chained strike starts when its window opens. */
   queued: boolean;
   /** Direction held with the queued press: the next strike turns that way. */
@@ -188,6 +190,7 @@ export interface EntityState {
     | 'heavy_slash'
     | 'recover'
     | 'hitstun'
+    /** In the air because of Kratos: only his blows and throws set it, and Circle from the deck looks for it. */
     | 'juggle'
     | 'knockdown'
     | 'get_up'

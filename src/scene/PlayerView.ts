@@ -13,6 +13,7 @@ import { WeaponLayer } from '../entities/WeaponLayer';
 import { kratosFrameKey } from '../sim/kratosPose';
 import type { EntityState, GroundFireState, StrikeSnapshot } from '../sim/types';
 import { magicFrameKey, magicLiftPx, magicPoseStyle } from './magicPose';
+import type { HarpoonUpView } from './harpoonUp';
 
 /**
  * Presentation of the player: the Kratos sprite and its animation selection,
@@ -89,8 +90,8 @@ export class PlayerView {
     return this.sprite.texture.key;
   }
 
-  updateWeapon(player: Readonly<EntityState> | null, strike: Readonly<StrikeSnapshot> | null = null, bladesOut = false): void {
-    this.weaponLayer.update(player, this.sprite.texture.key, strike, bladesOut);
+  updateWeapon(player: Readonly<EntityState> | null, strike: Readonly<StrikeSnapshot> | null = null, bladesOut = false, harpoonUp: HarpoonUpView | null = null): void {
+    this.weaponLayer.update(player, this.sprite.texture.key, strike, bladesOut, harpoonUp);
   }
 
   /** Fire left burning on the ground by strikes (Plume). */
