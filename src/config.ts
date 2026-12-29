@@ -270,6 +270,38 @@ grab: {
    */
   harpoonBounceVy: 200,
   /**
+   * The air grab, with both in the air (`src/sim/airGrab.ts`): caught, stabbed in the chest, swung away on the chains,
+   * pulled back and punched down. What happens and in which order is the original's; the ticks, the distances and the
+   * damage are the team's choice. The stab, the punch and the deck add up to what the harpoon and the deck did.
+   */
+  air: {
+    /** Who his hand reaches: ahead, a little behind (he may have gone past him) and above or below (px). */
+    reachPx: 52,
+    behindPx: 12,
+    verticalReachPx: 44,
+    /** Longest a Circle waits for who has just bounced off the deck, until the two meet (ticks). */
+    bounceWaitTicks: 24,
+    /** Ticks until his hand closes on the neck, and how far ahead of Kratos he holds him (px). */
+    reachTicks: 5,
+    holdPx: 22,
+    stabTick: 11,
+    stabDamage: 6,
+    /** The swing: from `swingTick` until the fist meets him, `swingPx` away and back on an oval this high (px). */
+    swingTick: 17,
+    swingPx: 56,
+    swingHeightPx: 9,
+    punchTick: 35,
+    punchDamage: 4,
+    /** Speed he is punched down at (px/s); the deck takes `slamDamage` and bounces him. */
+    driveVy: 520,
+    slamDamage: 15,
+    /** Ticks after the punch from which a press cuts the follow-through, and the whole length without one. */
+    cancelTicks: 5,
+    ticks: 47,
+    /** Gravity on Kratos after the punch: he starts to drop slowly. */
+    fallGravity: 0.5,
+  },
+  /**
    * The impact grammar of the circle blows (game feel): every blow freezes the world (`hitstop`, ticks) and shakes the
    * camera (`shake`: ms and px of a 480 px screen) on the tick of the contact, on one scale shared by all of them,
    * punch < stab < Toss < Rip < slam (the killing stab is the accent of the pummel, between the Toss and the Rip).

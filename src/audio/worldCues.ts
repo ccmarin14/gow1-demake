@@ -129,7 +129,7 @@ export class WorldCues {
       this.say(view, 'guardUp', x);
     }
     if (player.grabPhase !== before.grabPhase) {
-      const reaches = player.grabPhase === 'whiff' || player.grabPhase === 'finisher_qte' || (player.grabPhase === 'hold' && before.grabPhase === 'none');
+      const reaches = player.grabPhase === 'whiff' || player.grabPhase === 'finisher_qte' || ((player.grabPhase === 'hold' || player.grabPhase === 'airgrab') && before.grabPhase === 'none');
       if (reaches) this.say(view, 'grabLunge', x);
     }
 

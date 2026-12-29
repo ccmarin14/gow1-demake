@@ -128,6 +128,7 @@ export class WeaponLayer {
       (player.grabPhase === 'floorhold' ||
         player.grabPhase === 'stab' ||
         player.grabPhase === 'finisher_qte' ||
+        (player.grabPhase === 'airgrab' && player.grabTicks >= CONFIG.player.grab.air.reachTicks && player.grabTicks < CONFIG.player.grab.air.swingTick) ||
         (player.grabPhase === 'throw' && player.grabTicks >= CONFIG.player.grab.toss.raiseFrom && player.grabTicks < CONFIG.player.grab.toss.releaseTick)) &&
       this.directions.keys.length > 0;
     const guarding =

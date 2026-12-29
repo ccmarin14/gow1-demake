@@ -4,7 +4,7 @@ import { crescentBands, fillPixelPolygon } from '../entities/strikeArt';
 import type { PixelSink } from '../entities/pixelBuffer';
 import { tossSide } from '../sim/grab';
 import type { EntityState } from '../sim/types';
-import { tossBehindKratos, tossChainLines, tossFirePath, tossHookWorld } from './grabPose';
+import { airHookWorld, onAirChains, tossBehindKratos, tossChainLines, tossFirePath, tossHookWorld } from './grabPose';
 
 /**
  * The chains of the Toss (user: the dashed white line was ugly and the stretch did not read). As in GoW 1, two iron
@@ -64,6 +64,7 @@ export class TossChainMotion {
   private motion: Motion | null = null;
 
   update({ player, victim, frameKey, frame }: TossChainInput): TossChainView | null {
+    if (onAirChains(player)) return this.onTheSwing(player, frameKey);
     const toss = CONFIG.player.grab.toss;
     const t = player.grabTicks;
     const out = player.grabPhase === 'throw' && t >= toss.liftFrom;
@@ -102,6 +103,26 @@ export class TossChainMotion {
       return null;
     }
     return m.phase === 'out' ? this.outward(player, frameKey, m, since) : this.returning(player, frameKey, m);
+  }
+
+  /** The air grab: the same chains hold him all the way out and back into the fist. */
+  private onTheSwing(player: Readonly<EntityState>, frameKey: string): TossChainView | null {
+    const hook = airHookWorld(player, player.grabTicks);
+    const grip = tossChainLines(player, frameKey, hook)[0]?.[0];
+    if (!grip) return null;
+    const { swingTick, punchTick } = CONFIG.player.grab.air;
+    const k = (player.grabTicks - swingTick) / (punchTick - swingTick);
+    // slack as he leaves and as he comes back, tight at the far end
+    const slack = 4 * Math.abs(Math.cos(Math.PI * k));
+    const wave = (side: number) => (u: number): number => side * slack * Math.sin(Math.PI * 2 * u - player.grabTicks * 0.6);
+    return {
+      strands: [strand(grip, hook, wave(-0.7), Infinity), strand(grip, hook, wave(1), Infinity)],
+      blades: bladesAt(hook, grip),
+      flame: { dir: unit(hook, grip), lengthPx: 8 + (player.grabTicks % 3) * 2 },
+      // the light runs along the chains as they snap tight and pull him back
+      glint: k >= 0.4 && k < 0.65 ? (k - 0.4) / 0.25 : null,
+      behind: false,
+    };
   }
 
   private outward(player: Readonly<EntityState>, frameKey: string, m: Motion, since: number): TossChainView | null {

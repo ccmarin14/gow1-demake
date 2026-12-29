@@ -495,6 +495,25 @@ export class ShellScene extends Phaser.Scene {
           // when a choice made during the lunge starts its blow on that very tick
           shake('latch');
           this.soundManager.playWorld([{ sound: 'grabClamp', x: player.x }]);
+        } else if (crosses(['airgrab'], grab.air.reachTicks)) {
+          // The air grab: hand on the neck, blade in the chest, out on the chains and the fist that sends him down
+          // (the deck is a slam of the simulation, like the harpoon's)
+          shake('latch');
+          this.soundManager.playWorld([{ sound: 'grabClamp', x: player.x }]);
+        } else if (crosses(['airgrab'], grab.air.stabTick)) {
+          shake('stab');
+          const [ix, iy] = impactAt('punch', 18, -20);
+          this.vfxLayer.emitBloodSpurt(ix, iy, player.facing, 16);
+          this.vfxLayer.emitCombatSparks(ix, iy, 4, true);
+          this.soundManager.playBlows([{ blow: 'stab', material: 'flesh', x: ix, y: iy }]);
+        } else if (crosses(['airgrab'], grab.air.swingTick)) {
+          this.soundManager.playSwing('harpoon', 'light', player.x);
+        } else if (crosses(['airgrab'], grab.air.punchTick)) {
+          shake('toss');
+          const [ix, iy] = [player.x + player.facing * 14, player.y - 20];
+          this.vfxLayer.emitParryFlash(ix, iy);
+          this.vfxLayer.emitBloodSpurt(ix, iy, player.facing, 14);
+          this.soundManager.playBlows([{ blow: 'punch', material: 'flesh', x: ix, y: iy }]);
         } else if (crosses(['pummel'], 4)) {
           // Puñetazo con la víctima sujeta en alto (Grab 1 - TAP ○ REPEATEDLY)
           shake('punch');

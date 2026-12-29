@@ -7,6 +7,7 @@ import KRATOS_ANCHORS from '../assets/kratos-anchors.json' with { type: 'json' }
 import ARCHER_ANCHORS from '../assets/archer-anchors.json' with { type: 'json' };
 import LEGIONNAIRE_ANCHORS from '../assets/legionnaire-anchors.json' with { type: 'json' };
 import { CONFIG } from '../config';
+import { airSwing } from '../sim/airGrab';
 import { isLastStab, tossSide } from '../sim/grab';
 import { kratosGrabFrameKey, stabOutFrom } from '../sim/kratosPose';
 import { tossCircle } from '../sim/tossSpin';
@@ -135,6 +136,11 @@ export function grabBladeAngle(player: Readonly<EntityState>): number {
     const { raiseFrom, stabTick } = CONFIG.player.grab.toss;
     return t < stabTick ? lerp(up, 25, (t - raiseFrom) / Math.max(1, stabTick - raiseFrom)) : 25;
   }
+  if (player.grabPhase === 'airgrab') {
+    // the same thrust in the air: raised behind his head, then down into the chest
+    const { reachTicks, stabTick } = CONFIG.player.grab.air;
+    return t < stabTick ? lerp(up, 20, (t - reachTicks) / (stabTick - reachTicks)) : 52;
+  }
   if (player.grabPhase === 'floorhold') return lerp(out, up, t / FLOOR_RAISE_TICKS);
   if (player.grabPhase === 'stab') {
     // the swing: one tick halfway down, then in
@@ -241,22 +247,12 @@ function soldierPose(player: Readonly<EntityState>, enemy: Readonly<EntityState>
         const at = placeByAnchor('pelvis', tossHookWorld(player, t), key, flip);
         return { ...at, depth: tossBehindKratos(player) ? DEPTH_BEHIND_HAND : DEPTH_FRONT };
       }
-      const pose = attachedToHand(player, enemy, textureKey, flipX, [GRIP_PX, 0]);
-      // When Kratos changes pose his hand jumps; the soldier follows it over the next ticks instead of in one
-      const frameAt = (tick: number): string | null => kratosGrabFrameKey({ ...player, grabTicks: tick });
-      const frame = frameAt(t);
-      let since = 0;
-      while (since < TOSS_FOLLOW_TICKS - 1 && t - since - 1 >= 0 && frameAt(t - since - 1) === frame) since += 1;
-      let { x, y } = pose;
-      if (since < TOSS_FOLLOW_TICKS - 1 && t - since - 1 >= 0) {
-        const before = attachedToHand(player, enemy, textureKey, flipX, [GRIP_PX, 0], frameAt(t - since - 1));
-        const k = (since + 1) / TOSS_FOLLOW_TICKS;
-        x = before.x + (pose.x - before.x) * k;
-        y = before.y + (pose.y - before.y) * k;
-      }
+      const pose = followingHand(player, enemy, textureKey, flipX);
       // a bent soldier stands at Kratos' side: never below the floor
-      return { ...pose, x, y: Math.min(y, player.y), depth: t >= grab.toss.stabTick ? DEPTH_FRONT : pose.depth };
+      return { ...pose, y: Math.min(pose.y, player.y), depth: t >= grab.toss.stabTick ? DEPTH_FRONT : pose.depth };
     }
+    case 'airgrab':
+      return airGrabPose(player, enemy, flipX);
     case 'break': {
       // Rip: lifted overhead, pulled to the chest and stretched across both hands; at `ripTick` he is torn in two
       // (the halves are drawn by RipHalves, the body is hidden by `ripped`)
@@ -448,6 +444,81 @@ function attachedToHand(
   const x = hand[0] + f * offset[0] - vf * (neck[0] - CANVAS_W / 2);
   const y = hand[1] + offset[1] - (neck[1] - CANVAS_H);
   return { x, y, textureKey, flipX, depth: DEPTH_BEHIND_HAND };
+}
+
+/** By the neck from Kratos' hand; when he changes pose it jumps, and the soldier follows it over the next ticks. */
+function followingHand(player: Readonly<EntityState>, enemy: Readonly<EntityState>, textureKey: string, flipX: boolean): VictimPose {
+  const t = player.grabTicks;
+  const pose = attachedToHand(player, enemy, textureKey, flipX, [GRIP_PX, 0]);
+  const frameAt = (tick: number): string | null => kratosGrabFrameKey({ ...player, grabTicks: tick });
+  const frame = frameAt(t);
+  let since = 0;
+  while (since < TOSS_FOLLOW_TICKS - 1 && t - since - 1 >= 0 && frameAt(t - since - 1) === frame) since += 1;
+  if (since >= TOSS_FOLLOW_TICKS - 1 || t - since - 1 < 0) return pose;
+  const before = attachedToHand(player, enemy, textureKey, flipX, [GRIP_PX, 0], frameAt(t - since - 1));
+  const k = (since + 1) / TOSS_FOLLOW_TICKS;
+  return { ...pose, x: before.x + (pose.x - before.x) * k, y: before.y + (pose.y - before.y) * k };
+}
+
+/** The soldier punched down out of the air: head first, the way he left Kratos' fist. */
+const DRIVEN_KEY = 'legionnaire-flip-01';
+
+/** What he shows until he is lying on the deck for good: head first, and stretched out once he has bounced. */
+export function drivenKey(enemy: Readonly<EntityState>): string {
+  return enemy.drivenDown === 'bounced' ? 'legionnaire-flip-00' : DRIVEN_KEY;
+}
+
+/** The air grab: from where he was to the hand, bent over the blade, stretched on the chains, and down off the fist. */
+function airGrabPose(player: Readonly<EntityState>, enemy: Readonly<EntityState>, flipX: boolean): VictimPose | null {
+  const { reachTicks, stabTick, swingTick, punchTick } = CONFIG.player.grab.air;
+  const t = player.grabTicks;
+  // (let go he falls on his own: the simulation has him)
+  if (enemy.aiState !== 'grabbed') return null;
+  if (t < reachTicks) {
+    const hung = attachedToHand(player, enemy, HELD_FRAMES[0], flipX, [GRIP_PX, 0]);
+    const k = t / reachTicks;
+    return {
+      ...hung,
+      x: enemy.x + (hung.x - enemy.x) * k,
+      y: enemy.y + (hung.y - enemy.y) * k,
+      textureKey: k < 0.5 ? (enemy.y < player.y ? 'legionnaire-juggle-01' : HELD_FRAMES[1]) : HELD_FRAMES[0],
+      depth: DEPTH_FRONT,
+    };
+  }
+  if (t < swingTick) {
+    const pose = followingHand(player, enemy, t < stabTick ? HELD_FRAMES[0] : HELD_FRAMES[1], flipX);
+    return { ...pose, depth: t < stabTick ? pose.depth : DEPTH_FRONT };
+  }
+  const k = (t - swingTick) / (punchTick - swingTick);
+  const key = k < AIR_BENT ? HELD_FRAMES[1] : k < AIR_TURN ? 'legionnaire-flip-00' : DRIVEN_KEY;
+  return { ...placeByAnchor('pelvis', airHookWorld(player, t), key, flipX), depth: DEPTH_FRONT };
+}
+
+/** Fractions of the swing: until here he is still bent over the blade, and from here he comes back head down. */
+const AIR_BENT = 0.12;
+const AIR_TURN = 0.8;
+
+/** The soldier's waist in the air swing, where the blades are stuck and the chains end (world px). */
+export function airHookWorld(player: Readonly<EntityState>, t: number): Point {
+  const { swingTick, punchTick } = CONFIG.player.grab.air;
+  const f = player.facing === -1 ? -1 : 1;
+  const waistOf = (pose: VictimPose): Point => victimAnchorWorld(pose, 'pelvis') ?? [pose.x, pose.y];
+  const held = { x: 0, y: 0, textureKey: HELD_FRAMES[1], flipX: f === 1, depth: 0 };
+  const neck = victimAnchorWorld(held, 'neck') ?? [0, 0];
+  const waist = waistOf(held);
+  const hand = kratosAnchorWorld(player, 'kratos-airtri-c', 'farHand') ?? [player.x, player.y];
+  const from: Point = [hand[0] + f * GRIP_PX + waist[0] - neck[0], hand[1] + waist[1] - neck[1]];
+  // he comes back to where the simulation lets him go, already head down
+  const to = waistOf({ ...held, x: player.x + f * CONFIG.player.grab.air.holdPx, y: player.y, textureKey: DRIVEN_KEY });
+  const k = smoothstep((t - swingTick) / (punchTick - swingTick));
+  const swing = airSwing(t);
+  return [from[0] + (to[0] - from[0]) * k + f * swing.x, from[1] + (to[1] - from[1]) * k + swing.y];
+}
+
+/** True while the soldier is on the chains of the air grab. */
+export function onAirChains(player: Readonly<EntityState>): boolean {
+  const { swingTick, punchTick } = CONFIG.player.grab.air;
+  return player.grabPhase === 'airgrab' && player.grabTicks >= swingTick && player.grabTicks < punchTick;
 }
 
 const smoothstep = (k: number): number => {

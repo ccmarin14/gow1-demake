@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { stepAirGrab } from './airGrab';
 import { applyDamageToPlayer, damageEnemy } from './damage';
 import { temperOf } from './temper';
 import type { EntityState, GameAction } from './types';
@@ -52,9 +53,11 @@ export function bufferGrabInput(player: EntityState, inputActions: readonly Game
  * cuts the follow-through short; null in every other phase. Earlier presses are the player mashing the choice.
  */
 function exitWindow(player: Readonly<EntityState>): { keepFrom: number; openFrom: number } | null {
-  const { toss, ripTick, ripCancelTicks } = CONFIG.player.grab;
+  const { toss, ripTick, ripCancelTicks, air } = CONFIG.player.grab;
   if (player.grabPhase === 'throw') return { keepFrom: toss.releaseTick - toss.snapTicks, openFrom: toss.releaseTick + toss.cancelTicks };
   if (player.grabPhase === 'break') return { keepFrom: ripTick, openFrom: ripTick + ripCancelTicks };
+  // the swing gives time to press the next one, so it is kept from the start of the pull
+  if (player.grabPhase === 'airgrab') return { keepFrom: (air.swingTick + air.punchTick) / 2, openFrom: air.punchTick + air.cancelTicks };
   return null;
 }
 
@@ -338,6 +341,13 @@ export function stepGrab(
   }
 
   player.vx = 0;
+
+  if (player.grabPhase === 'airgrab') {
+    result.targetId = player.grabTargetId;
+    result.damageDealt = stepAirGrab(player, targets);
+    result.hit = result.damageDealt > 0;
+    return result;
+  }
 
   // 2. Fase de QTE de Remate Contextual (BL-07, ESE-01)
   if (player.grabPhase === 'finisher_qte') {

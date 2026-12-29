@@ -131,7 +131,8 @@ describe('the contacts the simulation reports', () => {
   it('the Harpoon is told in two contacts: it bites the body and slams it on the deck', () => {
     const { world, kratos, foe } = facing();
     Object.assign(kratos(), { y: 200, vy: 0, grounded: false });
-    Object.assign(foe, { x: 716, y: 205, vy: 0, grounded: false, aiState: 'juggle' });
+    // farther than Kratos' hand reaches in the air
+    Object.assign(foe, { x: kratos().x + kratos().facing * (CONFIG.player.grab.air.reachPx + 14), y: 205, vy: 0, grounded: false, aiState: 'juggle' });
     const all = seen(world, 90, (i) => (i === 0 ? ['grab'] : []));
     assert.deepEqual(all.map((c) => c.blow), ['harpoon', 'harpoonSlam']);
     assert.equal(all[1].material, 'wood');
