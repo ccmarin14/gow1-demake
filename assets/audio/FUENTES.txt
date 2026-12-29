@@ -1,39 +1,125 @@
-FUENTES Y LICENCIAS DE LOS GOLPES GRABADOS (blows/*.mp3)
+FUENTES Y LICENCIAS DE LOS SONIDOS GRABADOS (blows/*.mp3 y world/*.mp3)
 
-Los golpes salen de grabaciones reales, recortadas, afinadas y mezcladas por scripts/audio/build.mjs. No hay osciladores, ruido
+Todos los sonidos salen de grabaciones reales, recortadas, afinadas y mezcladas por scripts/audio/build.mjs. No hay osciladores, ruido
 generado ni audio de ningún juego.
 
-Las 30 grabaciones usadas son CC0 1.0 (dominio público): https://creativecommons.org/publicdomain/zero/1.0/
+Las 89 grabaciones usadas son CC0 1.0 (dominio público): https://creativecommons.org/publicdomain/zero/1.0/
 Permite usarlas, modificarlas y publicarlas, también en un juego comercial, sin obligación de dar crédito.
 La licencia es la que declara la ficha de cada colección en Internet Archive. Las de USC Cinema / Sunset Editorial las subió una
 cuenta de Internet Archive; no se comprobó por otra vía la cesión de derechos.
 
+- BELLGong-Blue Snowball Microphone, CU_Metal, Ringing, Various_The Designer's Choice_GNRL1.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Bells
+- BELLMisc-Blue Snowball Microphone, CU_Meditation Chime, Ring_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Bells
+- CREABeast_Roars, Demonic_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Creatures
+- DSGNWhsh-CU_Swoosh, Huge, Windy_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Designed
+- ELECArc-Samsung Galaxy Smartphone, CU_Tesla Coil, Sparking, Bursts_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Electricity
+- ELECMisc-MCU_Electrical Arcs, Sparks, Zaps_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Electricity
 - GOREBlood_Water Bottle Spilling Hard, Bloody, Splash, Splat_Nicholas Judy_TDC.wav
   Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Gore
 - GOREBone-Blue Snowball Microphone, MCU_Breaking Bones, Simulated Using Celery Sticks_Nicholas Judy_TDC.wav
   Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Gore
 - GOREBone-Samsung Galaxy Smartphone, CU_Breaking Bones, Flesh Crunching_Nicholas Judy_TDC.wav
   Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Gore
+- HORNTrad-Samsung Galaxy Smartphone, CU_Viking War_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Horns
+- MAGPoof-Samsung Galaxy Smartphone, CU_Fire_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Magic
+- MUSCChim-Tascam DR05, CU_Wind Chimes, Large, Pentatonic, Ringing_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Musical
+- MUSCPerc-Blue Snowball Microphone, CU_Desktop Drums, Big Drum, Hits, Bangs, Soft, Hard_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Musical
+- RAINWood-Samsung Galaxy Smartphone, CU_Heavy_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Rain
 - ROCKCrsh-Samsung Galaxy Smartphone, CU_Small Stones, Kicked, X4_Nicholas Judy_TDC.wav
   Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Rocks
+- SWSH-Blue Snowball Microphone, CU_Swishes, Big, Low_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Swooshes
+- SWSH-Samsung Galaxy Smartphone, MCU_Cloth, Swoosh_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Swooshes
+- THUN-Samsung Galaxy Smartphone, CU_Lightning, Big, Strike, Thunder, Boom, Rumble_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Weather
+- THUN-Samsung Galaxy Smartphone, CU_Lightning, Strike, Booming Thunder Roll_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Weather
+- THUN-Samsung Galaxy Smartphone, CU_Passing Thunder_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Weather
+- THUN-Samsung Galaxy Smartphone, CU_Thunder Crash, Loud, Distant Rain_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Weather
+- THUN-Samsung Galaxy Smartphone, CU_Thunder, Sharp, Crackle_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Weather
+- R28-03-Large Wood Ship Creaking.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Creaks
+- R16-08-Men Grunting and Growling.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Crowds_Men
+- R26-04-Castle Door or Gate.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Doors
+- R09-48-Huge Explosion with Wood and Sand Debris.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Explosions
 - R15-14-Soft Punches.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Fights
 - R19-27-Big Fight Punches.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Fights
+- R09-72-Lighting of Torch.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Fire
+- R27-33-Torch Pulled Back and Forth.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Fire
+- R18-34-Drag Body Across Floor.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Foley_Props_2
+- R25-12-Large Plucked Bow on Wood.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Foley_Props_3
+- R26-06-Large Wood Object Put onto Wood Floor.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Foley_Props_3
+- R26-07-Large Wooden Object Dragged on Wood Floor.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Foley_Props_3
+- R26-10-Shaking Heavy Cloth.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Foley_Props_3
 - R26-19-Foley Chains.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Foley_Props_4
 - R26-23-Smashing Wood on Wall.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Foley_Props_4
+- R27-04-Knives Hit and Slide.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Foley_Props_4
 - R27-09-Sticks or Bones Break.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Foley_Props_4
+- R27-43-Metal Gear Rattles on Army.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Foley_Props_5
+- R10-09-Heavy Boots on Wooden Floor.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Footsteps_1
+- R10-14-Quick Steps on Wooden Floor.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Footsteps_1
+- R10-24-Footsteps on Wooden Floor.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Footsteps_1
+- R19-07-Footsteps on wood with Leather.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Footsteps_4
+- R22-31-Footsteps Wood Floor with Creaks.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Footsteps_4
 - R27-18-Axe Hits Wood Door.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Impacts
 - R16-33-Chains Dragging.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Metal
 - R27-37-Metal Clanks and Hits.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Metal
+- R03-03-Cold Wind on Ship.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Nature_Wind
+- R27-28-Big Cold Winter Wind.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Nature_Wind
 - R26-21-Metal Hand Tools on Stone.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Tools
+- R19-16-Male Grunts.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Voices_Men_2
+- R26-08-Man Grunts and Strains.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Voices_Men_2
+- R15-58-Zombies Moaning.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Voices_Mixed
+- R23-08-Splashing on Deck.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Water_1
+- R25-03-Four Big Ocean Waves.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Water_2
 - R26-27-Sword Whooshes.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Weapons_Swords
 - R26-30-Sword Stabs or Scrapes.wav
@@ -48,18 +134,50 @@ cuenta de Internet Archive; no se comprobó por otra vía la cesión de derechos
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Weapons_Swords
 - R28-04-Sword Hits ans Slides.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/Red_Library_Weapons_Swords
+- CREADino_Large alligator hiss; twice_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_CREATURES
+- CREADrgn_Two dragons scream_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_CREATURES
+- CREAHmn-WEREWOLF_Werewolf growls; grunts_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_CREATURES
+- CREAHmn_Mutant whispering; deep & growling_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_CREATURES
+- CREAMnstr_Deep throated growls of a big cat slowed_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_CREATURES
+- CREAMnstr_Monster Growls and roars; slowed animal growl_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_CREATURES
 - DIRTMvmt_Falling rock & dirt debris_CS_USC.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_DIRT_SAND
+- ELECBuzz_Tesla coil hum_CHS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_ELECTRICITY
 - FGHTBf_Two body falls on wood_CS_USC.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_FIGHT
 - FGHTImpt_Body hits; boxing punches; very noisy_CS_USC.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_FIGHT
+- FIREWhsh_Flare whoosh_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_FIRE
 - METLImpt_Metal hits against metal; foley_CS_USC.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_METAL
 - METLImpt_Shooting gallery or anvil_CS_USC.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_METAL
+- NATDAval_Rocks falling_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_NATURAL_DISASTER
 - ROCKCrsh_Heavy stone falling onto stone_CS_USC.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_ROCKS
+- WATRSurf_Surf; medium distance; loopable_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_WATER
+- WEAPArro_Arrow being shot into hard wood_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_WEAPONS
+- WEAPArro_Five arrows whoosh by_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_WEAPONS
+- WEAPArro_Hard arrow thuds into soft wood_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_WEAPONS
+- WEAPArro_Shooting arrows from bow; indoors_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_WEAPONS
+- WEAPArro_Shooting person with arrow_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_WEAPONS
+- WEAPBow_Cross bow load and shot_CS_USC.wav
+  USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_WEAPONS
 - WEAPSwrd_Hitting large object with sword_CS_USC.wav
   USC Cinema / Sunset Editorial Collection. https://archive.org/details/SSE_Library_WEAPONS
 - WOODImpt_Battering ram bangs against heavy door_CS_USC.wav
