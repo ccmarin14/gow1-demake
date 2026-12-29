@@ -44,8 +44,6 @@ import type { Simulation } from '../sim/engine';
 import type { EntityState } from '../sim/types';
 import { PLAYER_ID } from '../sim/types';
 
-const ORB_SOUND = { red: 'orbRed', green: 'orbGreen', blue: 'orbBlue' } as const;
-
 export class ShellScene extends Phaser.Scene {
   private inputManager!: InputManager;
   private readonly endScreen = new EndScreen();
@@ -699,6 +697,7 @@ export class ShellScene extends Phaser.Scene {
       frameOf: (id) => this.enemyViews.get(id)?.frameKey,
       arrows: world.peekArrows(),
       orbs: world.peekOrbs(),
+      collected: world.peekOrbsCollected(),
       chests: world.peekChests(),
       altar: world.peekAltar(),
       seals: world.peekSeals(),
@@ -969,8 +968,7 @@ export class ShellScene extends Phaser.Scene {
   /** The orbs, the glint they leave on Kratos and the sound of the ones that got to him. */
   private updateOrbs(player: Readonly<EntityState> | null): void {
     const { world } = this.simulation;
-    const arrived = this.orbLayer.update(world.peekOrbs(), world.peekOrbsCollected(), player, this.cameras.main.scrollX, world.frame);
-    if (arrived) this.soundManager.playWorld([{ sound: ORB_SOUND[arrived], x: player?.x }]);
+    this.orbLayer.update(world.peekOrbs(), world.peekOrbsCollected(), player, this.cameras.main.scrollX, world.frame);
   }
 
   private updateArrows(): void {

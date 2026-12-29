@@ -250,28 +250,43 @@ const HORDES = {
     [0.05, 'poof', 0, -6, { len: 0.7, st: -5, lp: 900, fadeOut: 0.8 }]], -22],
 };
 
-/** The pull of an orb: a few bars of bronze that rise, higher or lower by its colour, over a breath. */
-const orb = (i, st, len) => [
-  [0, 'chimes', i, 0, { len: len * 0.95, st: st + [0, 2, -1, 1, 3, -2][i % 6], hp: 300, lp: 13000, fadeIn: 0.003, fadeOut: 0.8 }],
-  [0, 'poof', 0, -10, { len: Math.min(0.2, len * 0.7), st: 6 + (i % 3), hp: 80, lp: 900, fadeOut: 0.8 }]];
+/** What reaches Kratos when the orbs do: one gust of air, with a soft body and no note. `st` places it and `air` (dB) is its hiss. */
+const gust = (i, st, air) => [
+  [0, 'torch', i, 3, { len: 0.5, st: st + 1, glide: -3, hp: 110, lp: 700, fadeIn: 0.04, fadeOut: 0.75 }],
+  [0.01, 'gust', 0, 1, { len: 0.52, st: st + 9 + (i % 3), glide: -4, hp: 1100, lp: 1800, fadeIn: 0.05, fadeOut: 0.75 }],
+  [0, 'hiss', i, air, { len: 0.6, st: st - 1 + (i % 2), glide: -2, hp: 3900, lp: 9000, fadeIn: 0.05, fadeOut: 0.8 }]];
 
 const REWARDS = {
-  orbAppear: (i) => [0.7, [
-    [0, 'chimes', i, 0, { len: 0.66, st: -1, hp: 300, lp: 12000, fadeIn: 0.02, fadeOut: 0.7 }, 0.15],
-    [0, 'poof', 0, -8, { len: 0.3, st: 3 - i, lp: 700, fadeOut: 0.8 }]], -30],
-  orbRed: (i) => [0.3, orb(i, 0, 0.3), -32],
-  orbGreen: (i) => [0.9, orb(i, -5, 0.9), -27.5],
-  orbBlue: (i) => [0.9, [...orb(i, 4, 0.9), [0.01, 'spark', i, -14, { len: 0.3, st: 0, hp: 900, lp: 12000 }, 0.15]], -27.5],
-  // held for two seconds: the lid gives a little at a time
-  chestForce: (i) => [2.1, [
-    [0, 'hull', i, 0, { len: 2.05, st: 3, glide: 3, hp: 120, lp: 6000, fadeIn: 0.1, fadeOut: 0.12 }],
-    ...[0.05, 0.5, 0.95, 1.35, 1.7].map((t, k) => [t, 'creakStep', i + k, -5 + k / 2, { len: 0.36, st: -4 + k, hp: 250, lp: 5000, fadeIn: 0.04, fadeOut: 0.5 }, k % 2 ? 0.12 : -0.12]),
-    [0, 'grind', 0, -10, { len: 2, st: -4, hp: 60, lp: 1500, fadeIn: 0.2, fadeOut: 0.15 }]], -26],
-  chestOpen: (i) => [1.9, [
-    [0, 'gate', i, 0, { len: 0.45, st: 3, hp: 90, lp: 5000, fadeOut: 0.7 }],
-    [0, 'creakStep', i, -5, { len: 0.4, st: -1, hp: 200, lp: 6000, fadeOut: 0.6 }],
-    [0.16, 'chimes', 2 + i, -1, { len: 1.7, st: -2, hp: 250, lp: 12000, fadeIn: 0.04, fadeOut: 0.6 }],
-    [0.14, 'bowl', 0, -5, { len: 1.7, st: -2, hp: 150, lp: 8000, fadeOut: 0.6 }]], -21.5],
+  // held while they are in the air: a breath that grows, one for them all
+  orbFlight: (i) => [2.4, [
+    [0, 'serpent', i, 0, { len: 2.4, st: -4, glide: 3, hp: 2300, lp: 5200, fadeIn: 0.7, fadeOut: 0.5 }],
+    [0, 'gust', 0, -6, { len: 1.6, st: 4 + i, hp: 1000, lp: 3500, fadeIn: 0.5, fadeOut: 0.5 }]], -40],
+  orbRed: (i) => [0.65, gust(i, 0, -2), -32],
+  // life is a softer and lower breath; magic, one with a spark in it
+  orbGreen: (i) => [0.75, [
+    ...gust(i, -4, -9),
+    [0.02, 'windBed', 1, -4, { len: 0.7, st: 5, glide: 3, hp: 450, lp: 1100, fadeIn: 0.12, fadeOut: 0.7 }]], -31.5],
+  orbBlue: (i) => [0.7, [
+    ...gust(i, 3, 0),
+    [0.02, 'arc', i, -7, { len: 0.5, st: -3, glide: 2, hp: 1500, lp: 6500, fadeIn: 0.05, fadeOut: 0.8 }]], -31.5],
+  // held for two seconds: he strains just before the lid gives
+  chestForce: (i) => [2.05, [
+    [1.02, 'grunt', i, 0, { len: 0.42, st: -3, hp: 120, lp: 2600, fadeIn: 0.03, fadeOut: 0.7 }]], -33],
+  // the lid: one hard clank that rings, and the latch that drops after it
+  chestOpen: (i) => [0.9, [
+    [0, 'gate', i, 0, { len: 0.3, st: 3, hp: 70, lp: 2400, fadeOut: 0.8 }],
+    [0, 'thump', i + 3, -3, { len: 0.2, st: 0, hp: 60, lp: 500, fadeOut: 0.8 }],
+    [0, 'clash', i, -1, { len: 0.2, st: -2, hp: 500, lp: 12000, fadeOut: 0.8 }],
+    [0, 'anvil', i, -4, { len: 0.7, st: 2, hp: 3500, lp: 12000, decay: 0.12, fadeOut: 0.8 }],
+    [0.28, 'sheath', 2, -9, { len: 0.18, st: 2, glide: -5, hp: 2500, lp: 9000, fadeOut: 0.8 }, 0.12],
+    [0.3, 'thump', i, -7, { len: 0.18, st: 0, hp: 70, lp: 900, fadeOut: 0.7 }]], -23],
+  // what comes out of it: the air swells twice over a rumble, and then reaches him all at once
+  chestOrbs: (i) => [3, [
+    [0.4, 'roll', 2, -1, { len: 1.8, st: 2, hp: 55, lp: 190, fadeIn: 1.1, fadeOut: 0.25 }],
+    [0.42, 'serpent', i, 0, { len: 0.8, st: -5, glide: 2, hp: 2300, lp: 5200, fadeIn: 0.4, fadeOut: 0.5 }, -0.1],
+    [0.95, 'serpent', i + 1, 1, { len: 1, st: -4, glide: 3, hp: 2300, lp: 5600, fadeIn: 0.5, fadeOut: 0.4 }, 0.1],
+    [0.45, 'windBed', 1, -6, { len: 1.5, st: 2, glide: 4, hp: 180, lp: 1500, fadeIn: 0.8, fadeOut: 0.3 }],
+    ...gust(i, 0, -2).map(([at, bank, take, db, options]) => [1.85 + at, bank, take, db + 4, { ...options, len: options.len * 1.8 }])], -27],
 };
 
 const MOMENTS = {
@@ -349,11 +364,11 @@ const LOOPS = {
 /** Takes of each sound; the rest have 3. What is heard over and over has more, and what is heard once in a while, fewer. */
 const TAKES = {
   stepRun: 6, stepWalk: 6, stepSoldier: 5, archerStep: 4, archerBack: 4, kratosHurt: 6, soldierGroan: 4, soldierDeath: 5, soldierWound: 4,
-  arrowHitDeck: 6, magicCrackle: 4, orbRed: 6, menuMove: 4, stormThunder: 5,
+  arrowHitDeck: 6, magicCrackle: 4, orbRed: 4, menuMove: 4, stormThunder: 5,
   // of the cries only the first is plainly a man's
   kratosDeath: 1,
-  hydraSweep: 2, hydraDefeat: 1, magicDenied: 2, altarLight: 1, altarGift: 1, sealClose: 2, sealOpen: 2, orbAppear: 3,
-  chestForce: 2, chestOpen: 2, youDied: 1, restart: 2, checkpoint: 1, victory: 1, menuRefuse: 2, menuThunder: 1, magicThunder: 3,
+  hydraSweep: 2, hydraDefeat: 1, magicDenied: 2, altarLight: 1, altarGift: 1, sealClose: 2, sealOpen: 2, orbFlight: 2,
+  chestForce: 2, chestOpen: 2, chestOrbs: 2, youDied: 1, restart: 2, checkpoint: 1, victory: 1, menuRefuse: 2, menuThunder: 1, magicThunder: 3,
 };
 
 const DRIVE = 1.25;

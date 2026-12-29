@@ -20,8 +20,8 @@ export class OrbLayer {
   }
 
   /**
-   * Draws the orbs around the camera. Returns the colour of the orb that got to Kratos since the last call (for its
-   * sound), or null: health and mana before red when several came together.
+   * Draws the orbs around the camera, and the glint of the one that got to Kratos since the last call: health and mana
+   * before red when several came together.
    */
   update(
     orbs: readonly Readonly<OrbState>[],
@@ -29,7 +29,7 @@ export class OrbLayer {
     player: Readonly<EntityState> | null,
     cameraX: number,
     frame: number,
-  ): OrbState['type'] | null {
+  ): void {
     let arrived: OrbState['type'] | null = null;
     for (const type of ['red', 'blue', 'green'] as const) {
       if (collected[type] > this.seen[type]) arrived = type;
@@ -46,7 +46,6 @@ export class OrbLayer {
       else drawOrbGlint(this.layer, this.glint.type, player.x, player.y - magicLiftPx(player) - CONFIG.economy.orbs.chestPx, age);
     }
     this.layer.flush();
-    return arrived;
   }
 
   destroy(): void {

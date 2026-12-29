@@ -1,5 +1,6 @@
 import { CONFIG } from '../config';
 import type { AltarState } from '../sim/altar';
+import type { OrbCounts } from '../sim/orbs';
 import type { SealState } from '../sim/seal';
 import type { StrikeId } from '../sim/strike';
 import type { ArrowState, ChestState, EntityState, GameFlowState, OrbState, WaveState } from '../sim/types';
@@ -22,6 +23,8 @@ export interface WorldView {
   frameOf: (id: string) => string | undefined;
   arrows: readonly Readonly<ArrowState>[];
   orbs: readonly Readonly<OrbState>[];
+  /** Orbs that have reached Kratos since the start, by colour. */
+  collected: Readonly<OrbCounts>;
   chests: readonly Readonly<ChestState>[];
   altar: Readonly<AltarState> | null;
   seals: readonly Readonly<SealState>[];
@@ -38,8 +41,11 @@ const SOFT_LANDING = 60;
 const ARROW_NEAR = 60;
 /** Ticks before the same sound may start again, for what many do at once. */
 const GAPS: Partial<Record<WorldSound, number>> = {
-  stepSoldier: 5, archerStep: 5, archerBack: 5, soldierGroan: 9, soldierDeath: 5, soldierAppear: 12, orbAppear: 10, hydraHurt: 90, arrowBeam: 4,
+  stepSoldier: 5, archerStep: 5, archerBack: 5, soldierGroan: 9, soldierDeath: 5, soldierAppear: 12, hydraHurt: 90, arrowBeam: 4,
+  // a group of orbs comes in within this: it is one gust, not one for each
+  orbRed: 45, orbGreen: 45, orbBlue: 45,
 };
+const ORB_SOUND = { red: 'orbRed', green: 'orbGreen', blue: 'orbBlue' } as const;
 /** The voice comes just after the blow that causes it. */
 const VOICE_DELAY = 0.04;
 /** His last cry is heard before the defeat. */
@@ -76,7 +82,7 @@ export class WorldCues {
   private magicPhase: EntityState['magicPhase'] = 'none';
   private enemies = new Map<string, Seen>();
   private arrows = new Map<string, { arrow: ArrowState; heard: boolean }>();
-  private orbs = new Set<string>();
+  private collected: Readonly<OrbCounts> = { red: 0, green: 0, blue: 0 };
   private chests = new Map<string, ChestState['state']>();
   private altar: AltarState['phase'] | null = null;
   private seals: SealState['phase'][] = [];
@@ -243,11 +249,15 @@ export class WorldCues {
     if (view.altar?.phase === 'lit' && this.altar === 'asleep') this.say(view, 'altarLight', view.altar.x);
     if (view.altar?.phase === 'giving' && this.altar === 'lit') this.say(view, 'altarGift', view.altar.x);
 
-    const born = view.orbs.find((orb) => !this.orbs.has(orb.id));
-    if (born) this.say(view, 'orbAppear', born.x);
+    for (const type of ['red', 'green', 'blue'] as const) {
+      if (view.collected[type] > this.collected[type]) this.say(view, ORB_SOUND[type], playerX);
+    }
 
     const opened = view.chests.find((chest) => chest.state === 'open' && this.chests.has(chest.id) && this.chests.get(chest.id) !== 'open');
-    if (opened) this.say(view, 'chestOpen', opened.x);
+    if (opened) {
+      this.say(view, 'chestOpen', opened.x);
+      if (opened.type === 'red_orbs') this.say(view, 'chestOrbs', opened.x);
+    }
   }
 
   private hearFlow(view: WorldView): void {
@@ -262,6 +272,7 @@ export class WorldCues {
     const set = (sound: HeldSound, on: boolean): void => void (on ? this.held.add(sound) : this.held.delete(sound));
     set('magicHum', playing && view.player !== null && view.magicPhase === 'active');
     set('chestForce', playing && view.chests.some((chest) => chest.state === 'opening'));
+    set('orbFlight', playing && view.player?.isDead === false && view.orbs.some((orb) => !orb.absorbed));
   }
 
   private remember(view: WorldView): void {
@@ -277,7 +288,7 @@ export class WorldCues {
       return [enemy.id, { aiState: enemy.aiState, hp: enemy.hp, dead: isDead(enemy), step: stepOf(frame), turning: isTurning(frame) }];
     }));
     this.arrows = new Map(view.arrows.map((arrow) => [arrow.id, { arrow: { ...arrow }, heard: this.arrows.get(arrow.id)?.heard ?? false }]));
-    this.orbs = new Set(view.orbs.map((orb) => orb.id));
+    this.collected = { ...view.collected };
     this.chests = new Map(view.chests.map((chest) => [chest.id, chest.state]));
     this.altar = view.altar?.phase ?? null;
     this.seals = view.seals.map((seal) => seal.phase);

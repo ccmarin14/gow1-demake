@@ -18,7 +18,7 @@ function listen() {
   const cues = new WorldCues();
   let view: WorldView = {
     tick: 0, flow: 'playing', reset: false, player: player(), magicPhase: 'none', playerFrame: 'kratos-idle-00', strike: null,
-    targets: [], frameOf: () => undefined, arrows: [], orbs: [], chests: [], altar: null, seals: [], wave: null, groundY: 262, centerX: 240,
+    targets: [], frameOf: () => undefined, arrows: [], orbs: [], collected: { red: 0, green: 0, blue: 0 }, chests: [], altar: null, seals: [], wave: null, groundY: 262, centerX: 240,
   };
   cues.update(view);
   cues.update(view);
@@ -136,8 +136,26 @@ describe('what the place sounds like', () => {
     show({ chests: [chest] });
     assert.ok(!held.has('chestForce'));
     show({ chests: [{ ...chest, state: 'opening' }] });
-    assert.deepEqual(show({ chests: [{ ...chest, state: 'open' }] }), ['chestOpen']);
+    assert.deepEqual(show({ chests: [{ ...chest, state: 'open' }] }), ['chestOpen', 'chestOrbs']);
     assert.ok(!held.has('chestForce'));
+    const eye = { ...chest, id: 'c2', type: 'gorgon_eye' } as const;
+    show({ chests: [eye] });
+    assert.deepEqual(show({ chests: [{ ...eye, state: 'open' }] }), ['chestOpen'], 'no orbs come out of this one');
+  });
+
+  it('a group of orbs is one breath while it flies and one gust when it gets to Kratos', () => {
+    const { show, held } = listen();
+    const orb = { id: 'o1', type: 'red', x: 300, y: 240, vx: 0, vy: 0, value: 5, ageTicks: 0, hangTicks: 20, swing: 0, absorbed: false } as const;
+    const second = { ...orb, id: 'o2' };
+    assert.deepEqual(show({ orbs: [orb, second] }), [], 'nothing rings as they come out');
+    assert.ok(held.has('orbFlight'));
+    assert.deepEqual(show({ orbs: [second], collected: { red: 1, green: 0, blue: 0 } }, 20), ['orbRed']);
+    assert.ok(held.has('orbFlight'));
+    assert.deepEqual(show({ orbs: [], collected: { red: 2, green: 0, blue: 0 } }, 18), [], 'the same gust');
+    assert.ok(!held.has('orbFlight'));
+    assert.deepEqual(show({ collected: { red: 3, green: 1, blue: 1 } }, 60), ['orbRed', 'orbGreen', 'orbBlue']);
+    show({ orbs: [orb], player: player({ isDead: true, hp: 0 }) });
+    assert.ok(!held.has('orbFlight'), 'they wait for nobody');
   });
 
   it('a world that has just been loaded has nothing to tell', () => {
@@ -160,6 +178,7 @@ it('a real horde block sounds as it starts: the soldiers rise, the seals close a
     heard.push(...cues.update({
       tick: world.frame, flow: world.getFlowState(), reset: world.consumeResetNotice() || world.frame === 0, player: kratos, magicPhase: kratos.magicPhase,
       playerFrame: '', strike: null, targets: world.peekTargets(), frameOf: () => undefined, arrows: world.peekArrows(), orbs: world.peekOrbs(),
+      collected: world.peekOrbsCollected(),
       chests: world.peekChests(), altar: world.peekAltar(), seals: world.peekSeals(), wave: world.peekWave(),
       groundY: CONFIG.map.level1.groundY, centerX: kratos.x,
     }).map(({ sound }) => sound));
