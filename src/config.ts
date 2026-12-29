@@ -82,6 +82,8 @@ vertical: {
   airJumpSpeed: 273,
   maxFallSpeed: 560,
   coyoteMs: 80,
+  /** Ticks Kratos is drawn crouched as he lands, if nothing is pressed: it holds back no button. */
+  landingPoseTicks: 9,
   jumpBufferMs: 100,
   // Total upward impulses available before touching ground again. `2` keeps
   // the ground jump and adds one air jump (double jump) on a fresh press.

@@ -53,6 +53,8 @@ export const WALK_KEYS: readonly string[] = Array.from({ length: 8 }, (_, i) => 
 /** Airborne blockout poses (D-34): knees tucked while rising, open while falling. */
 export const AIR_RISE_KEY = 'kratos-air-00';
 export const AIR_FALL_KEY = 'kratos-air-01';
+/** Crouched as he lands from a jump or a fall. */
+export const LAND_KEY = 'kratos-land-a';
 /** Double jump: arms thrust down, knees tucked, as if pushing off the air. */
 export const AIR_DOUBLE_KEY = 'kratos-air-02';
 /** Poseidon's Rage frame: Ki-like arms raised while he resists the shock. */
@@ -103,6 +105,7 @@ export const PLAYER_FRAME_KEYS: readonly string[] = [
   AIR_RISE_KEY,
   AIR_FALL_KEY,
   AIR_DOUBLE_KEY,
+  LAND_KEY,
   ...ROLL_KEYS,
   ...STRIKE_KEYS,
   ...GRAB_KEYS,

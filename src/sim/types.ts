@@ -179,6 +179,8 @@ export interface EntityState {
   legionnaireBlocks?: number;
   /** Ticks left of elastic landing impact absorption; 0 = normal presentation. */
   landingTicks: number;
+  /** Ticks left of Kratos drawn crouched after landing (`stepLandingPose`). */
+  crouchTicks?: number;
   aiState:
     | 'idle'
     | 'patrol'

@@ -113,6 +113,7 @@
     "walk-04": { "action": "Walk_Loop", "frame": 16, "pose": "walk-04.json", "ground": true },
     "walk-05": { "action": "Walk_Loop", "frame": 20, "pose": "walk-05.json", "ground": true },
     "walk-06": { "action": "Walk_Loop", "frame": 24, "pose": "walk-06.json", "ground": true },
-    "walk-07": { "action": "Walk_Loop", "frame": 28, "pose": "walk-07.json", "ground": true }
+    "walk-07": { "action": "Walk_Loop", "frame": 28, "pose": "walk-07.json", "ground": true },
+    "land-a": { "action": "Idle_Loop", "frame": 0, "pose": "land-a.json", "ground": true }
   }
 }

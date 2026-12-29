@@ -104,6 +104,7 @@ export function respawnAtCheckpoint(
   player.qteTicksLeft = 0;
   player.qteMaxTicks = 0;
   player.landingTicks = 0;
+  player.crouchTicks = 0;
 
   if (savedData) {
     player.maxHp = Math.max(player.maxHp, savedData.maxHp);
