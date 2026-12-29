@@ -1608,7 +1608,7 @@ export class World {
               : dodgePressed === 'dodge-left' ? -1
                 : dodgePressed === 'dodge-right' ? 1
                   : wantsLeft === wantsRight ? 0 : wantsRight ? 1 : -1;
-          startRoll(player, rollDirection as -1 | 0 | 1);
+          startRoll(player, rollDirection as -1 | 0 | 1, dodgePressed === 'dodge-back');
         }
         stepRoll(player);
         const nowRolling = isRolling(player);
