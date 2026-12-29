@@ -1,10 +1,10 @@
 import { CONFIG } from '../config';
 import type { ContactNotice } from '../sim/types';
 import type { StrikeId } from '../sim/strike';
-import { STORM_LEVEL, startStorm } from './ambience';
 import type { AssetEntry } from '../assets/manifest';
 import { MAX_VOICES, RELEASE_LEAD_TICKS, RIP_LEAD_TICKS, playedBlows, swingSound, type BlowVoice, type Sound } from './blowSound';
-import { SampleBank, panAt, type Cue } from './samples';
+import { SampleBank, panAt, type Cue, type Held } from './samples';
+import { HELD_SOUNDS, STORM_BEDS, isStorm, type HeldSound, type WorldCue } from './worldSound';
 
 export interface SoundStats {
   playCounts: Record<string, number>;
@@ -36,6 +36,8 @@ const REPEAT_DB = -3;
 /** The blades cut the air just after the attack starts. */
 const SWING_DELAY = 0.02;
 const RELEASE_DB = 5;
+const STORM_FADE_SECONDS = 2;
+const HELD_FADE_SECONDS = 0.05;
 
 export class SoundManager {
   private ctx: AudioContext | null = null;
@@ -44,7 +46,6 @@ export class SoundManager {
   private ambienceGain: GainNode | null = null;
   private muted = false;
   private isReady = false;
-  private magicHum: { osc: OscillatorNode; gain: GainNode } | null = null;
 
   private readonly playCounts: Record<string, number> = {
     strikeHit: 0,
@@ -53,20 +54,10 @@ export class SoundManager {
     strikeHitAir: 0,
     strikeWhoosh: 0,
     parry: 0,
-    magicThunder: 0,
-    magicHum: 0,
-    magicCrackle: 0,
-    hydraRoar: 0,
-    hydraSlam: 0,
-    orbAbsorb: 0,
-    chestOpen: 0,
-    victoryFanfare: 0,
     stab: 0,
     boneBreak: 0,
     throwRelease: 0,
     slamImpact: 0,
-    grabWhoosh: 0,
-    grabClamp: 0,
   };
   private lastPlayed: string | null = null;
   private totalPlayed = 0;
@@ -76,6 +67,7 @@ export class SoundManager {
   private samples: SampleBank | null = null;
   private moment = { at: -1, sounds: new Set<Sound>() };
   private readonly lastBlow = new Map<string, number>();
+  private readonly holding = new Map<HeldSound, Held | null>();
   /** Left edge of the camera, to place each blow on its side. */
   private viewX = 0;
 
@@ -104,12 +96,10 @@ export class SoundManager {
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.setValueAtTime(CONFIG.audio.sfxVolume, this.ctx.currentTime);
       this.sfxGain.connect(this.masterGain);
-      this.samples = new SampleBank(this.ctx, this.sfxGain);
-
-      this.isReady = true;
       this.ambienceGain = this.ctx.createGain();
       this.ambienceGain.connect(this.masterGain); // the mute key silences the storm too
-      startStorm(this.ctx, this.ambienceGain, STORM_LEVEL);
+      this.samples = new SampleBank(this.ctx, this.sfxGain, this.ambienceGain);
+      this.isReady = true;
 
       // Autoplay policy: a phone does not accept the finger going down, only its release, so it listens until one
       // gesture works
@@ -134,9 +124,12 @@ export class SoundManager {
     }
   }
 
-  /** Loads the recorded blows behind the game; until one is ready its synthesised sound plays. */
+  /** Loads the recordings behind the game. Until one is ready a blow has its synthesised sound, and the rest is silent. */
   async loadRecordings(entries: readonly AssetEntry[]): Promise<void> {
-    await this.samples?.load(entries);
+    await this.samples?.load(entries, (sound) => {
+      // the storm grows as its files arrive, and never stops
+      if ((STORM_BEDS as readonly string[]).includes(sound)) this.samples?.hold(sound, STORM_FADE_SECONDS);
+    });
   }
 
   setView(scrollX: number): void {
@@ -245,6 +238,33 @@ export class SoundManager {
     this.playStrikeHit('heavy', RELEASE_LEAD_TICKS / 60);
   }
 
+  /** Everything that is not a blow. Without its recording there is no sound. */
+  playWorld(cues: readonly WorldCue[]): void {
+    // before the first gesture nothing is heard, and what is asked for then would all sound at once with it
+    const asleep = this.ctx?.state === 'suspended';
+    for (const { sound, x, db, delay } of cues) {
+      if (asleep && !sound.startsWith('menu')) continue;
+      this.tell(sound);
+      this.playRecording(sound, { db, delay, pan: x === undefined || isStorm(sound) ? 0 : panAt(x, this.viewX) });
+    }
+  }
+
+  /** What has to be sounding now, for as long as it is in `wanted`. */
+  holdWorld(wanted: ReadonlySet<HeldSound>): void {
+    for (const sound of Object.keys(HELD_SOUNDS) as HeldSound[]) {
+      const holding = this.holding.get(sound);
+      if (wanted.has(sound) && holding === undefined) {
+        this.tell(sound);
+        const held = this.samples?.hold(sound, HELD_FADE_SECONDS) ?? null;
+        if (held) this.recorded[sound] = (this.recorded[sound] ?? 0) + 1;
+        this.holding.set(sound, held);
+      } else if (!wanted.has(sound) && holding !== undefined) {
+        holding?.stop(HELD_SOUNDS[sound]);
+        this.holding.delete(sound);
+      }
+    }
+  }
+
   private playSynth(cue: Synth): void {
     switch (cue) {
       case 'slam': this.playSlamImpact(); return;
@@ -257,7 +277,7 @@ export class SoundManager {
   }
 
   // ========================================================
-  // PROCEDURAL SOUND GENERATORS (Web Audio API)
+  // SYNTHESISED BLOWS, only for when a recording is not there
   // ========================================================
 
   playStrikeWhoosh(profile: StrikeSoundProfile): void {
@@ -457,276 +477,6 @@ export class SoundManager {
       gain.connect(this.sfxGain);
       osc.start(now);
       osc.stop(now + 0.24);
-    } catch {}
-  }
-
-  /** Outstretched arm swish during grab lunge in empty air (E1 Whiff). */
-  playGrabWhoosh(): void {
-    this.recordSound('grabWhoosh');
-    if (!this.ctx || !this.sfxGain || this.muted) return;
-
-    try {
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(320, now);
-      osc.frequency.exponentialRampToValueAtTime(140, now + 0.09);
-      gain.gain.setValueAtTime(0.25, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(now);
-      osc.stop(now + 0.09);
-    } catch {}
-  }
-
-  /** Meaty grip sound when Kratos locks hand onto victim's throat (E2 Lunge & Grab). */
-  playGrabClamp(): void {
-    this.recordSound('grabClamp');
-    if (!this.ctx || !this.sfxGain || this.muted) return;
-
-    try {
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(180, now);
-      osc.frequency.exponentialRampToValueAtTime(50, now + 0.08);
-      gain.gain.setValueAtTime(0.5, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(now);
-      osc.stop(now + 0.08);
-    } catch {}
-  }
-
-  playMagicThunder(): void {
-    this.recordSound('magicThunder');
-    if (!this.ctx || !this.sfxGain || this.muted) return;
-
-    try {
-      const now = this.ctx.currentTime;
-
-      // Low rumble under the bolt impact.
-      const rumble = this.ctx.createOscillator();
-      const rumbleGain = this.ctx.createGain();
-      rumble.type = 'sine';
-      rumble.frequency.setValueAtTime(85, now);
-      rumble.frequency.exponentialRampToValueAtTime(32, now + 0.45);
-      rumbleGain.gain.setValueAtTime(0.5, now);
-      rumbleGain.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
-      rumble.connect(rumbleGain);
-      rumbleGain.connect(this.sfxGain);
-      rumble.start(now);
-      rumble.stop(now + 0.48);
-
-      // Filtered noise gives the strike a crack instead of a clean tone.
-      this.playMagicNoise(now, 0.3, 1200, 'lowpass', 0.24);
-      this.playMagicNoise(now, 0.09, 2600, 'highpass', 0.18);
-    } catch {}
-  }
-
-  /** Soft electric buzz while the bolt sustains; one voice, not a new node per tick. */
-  startMagicHum(): void {
-    this.recordSound('magicHum');
-    if (!this.ctx || !this.sfxGain || this.muted || this.magicHum) return;
-
-    try {
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const filter = this.ctx.createBiquadFilter();
-      const gain = this.ctx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(58, now);
-      osc.frequency.linearRampToValueAtTime(74, now + 0.9);
-      filter.type = 'bandpass';
-      filter.frequency.setValueAtTime(180, now);
-      filter.Q.value = 0.7;
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.05, now + 0.15);
-      osc.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(now);
-      this.magicHum = { osc, gain };
-    } catch {}
-  }
-
-  stopMagicHum(): void {
-    if (!this.magicHum || !this.ctx) return;
-    const { osc, gain } = this.magicHum;
-    this.magicHum = null;
-    try {
-      const now = this.ctx.currentTime;
-      gain.gain.cancelScheduledValues(now);
-      gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
-      osc.stop(now + 0.2);
-    } catch {}
-  }
-
-  /** Short crackle when the ground wave reaches an enemy. */
-  playMagicCrackle(): void {
-    this.recordSound('magicCrackle');
-    if (!this.ctx || !this.sfxGain || this.muted) return;
-
-    try {
-      this.playMagicNoise(this.ctx.currentTime, 0.14, 1800, 'highpass', 0.2);
-    } catch {}
-  }
-
-  private playMagicNoise(
-    start: number,
-    duration: number,
-    frequency: number,
-    filterType: 'lowpass' | 'highpass',
-    volume: number,
-  ): void {
-    const ctx = this.ctx;
-    const sfxGain = this.sfxGain;
-    if (!ctx || !sfxGain) return;
-
-    const frames = Math.max(1, Math.floor(ctx.sampleRate * duration));
-    const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < frames; i += 1) {
-      const decay = 1 - i / frames;
-      data[i] = (Math.random() * 2 - 1) * decay;
-    }
-
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    const filter = ctx.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.setValueAtTime(frequency, start);
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(volume, start);
-    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
-    source.connect(filter);
-    filter.connect(gain);
-    gain.connect(sfxGain);
-    source.start(start);
-    source.stop(start + duration);
-  }
-
-  playHydraRoar(): void {
-    this.recordSound('hydraRoar');
-    if (!this.ctx || !this.sfxGain || this.muted) return;
-
-    try {
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(45, now);
-      osc.frequency.linearRampToValueAtTime(75, now + 0.3);
-      osc.frequency.exponentialRampToValueAtTime(30, now + 0.6);
-
-      gain.gain.setValueAtTime(0.45, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
-
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(now);
-      osc.stop(now + 0.62);
-    } catch {}
-  }
-
-  playHydraSlam(): void {
-    this.recordSound('hydraSlam');
-    if (!this.ctx || !this.sfxGain || this.muted) return;
-
-    try {
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(90, now);
-      osc.frequency.exponentialRampToValueAtTime(25, now + 0.35);
-
-      gain.gain.setValueAtTime(0.6, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(now);
-      osc.stop(now + 0.38);
-    } catch {}
-  }
-
-  playOrbAbsorb(type: 'red' | 'green' | 'blue' = 'red'): void {
-    this.recordSound('orbAbsorb');
-    if (!this.ctx || !this.sfxGain || this.muted) return;
-
-    try {
-      const now = this.ctx.currentTime;
-      const baseFreq = type === 'green' ? 659.25 : type === 'blue' ? 783.99 : 523.25;
-
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(baseFreq, now);
-      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.5, now + 0.12);
-
-      gain.gain.setValueAtTime(0.25, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(now);
-      osc.stop(now + 0.14);
-    } catch {}
-  }
-
-  playChestOpen(): void {
-    this.recordSound('chestOpen');
-    if (!this.ctx || !this.sfxGain || this.muted) return;
-
-    try {
-      const now = this.ctx.currentTime;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
-
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(140, now);
-      osc.frequency.linearRampToValueAtTime(320, now + 0.25);
-
-      gain.gain.setValueAtTime(0.3, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(now);
-      osc.stop(now + 0.28);
-    } catch {}
-  }
-
-  playVictoryFanfare(): void {
-    this.recordSound('victoryFanfare');
-    if (!this.ctx || !this.sfxGain || this.muted) return;
-
-    try {
-      const now = this.ctx.currentTime;
-      const chord = [261.63, 329.63, 392.00, 523.25]; // C major chord
-
-      for (let i = 0; i < chord.length; i += 1) {
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(chord[i], now);
-
-        gain.gain.setValueAtTime(0.2, now);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.75);
-
-        osc.connect(gain);
-        gain.connect(this.sfxGain);
-        osc.start(now);
-        osc.stop(now + 0.75);
-      }
     } catch {}
   }
 

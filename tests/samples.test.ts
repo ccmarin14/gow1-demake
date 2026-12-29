@@ -4,10 +4,11 @@ import { afterEach, describe, it } from 'node:test';
 
 import { ASSETS } from '../src/assets/manifest';
 import { MAX_VOICES, blowSound, swingSound } from '../src/audio/blowSound';
-import { RECORDINGS } from '../src/audio/recordings';
+import { BLOW_RECORDINGS, RECORDINGS, WORLD_RECORDINGS } from '../src/audio/recordings';
 import { nextTake, panAt } from '../src/audio/samples';
 import { SoundManager } from '../src/audio/SoundManager';
 import { CONFIG } from '../src/config';
+import { STORM_BEDS, WORLD_SOUND_NAMES } from '../src/audio/worldSound';
 import { STRIKES, type StrikeId } from '../src/sim/strike';
 import type { Blow, ContactNotice, Material } from '../src/sim/types';
 
@@ -22,6 +23,7 @@ const PAIRS: [Blow, readonly Material[]][] = [
   ['counter', ['steel']], ['guard', ['steel']],
 ];
 
+interface Loop { key: string; from: number; to: number; stopped: number | null }
 interface Started { key: string; at: number; offset: number; duration: number; gain: FakeParam; pan: number[] }
 
 class FakeParam {
@@ -38,6 +40,7 @@ class FakeParam {
 function fakeAudio({ delay = 0, missing = [] as string[], broken = [] as string[] } = {}) {
   const started: Started[] = [];
   const oscillators: number[] = [];
+  const loops: Loop[] = [];
   const contexts: FakeContext[] = [];
   const node = (extra: object = {}) => ({
     gain: new FakeParam(), frequency: new FakeParam(), Q: new FakeParam(), detune: new FakeParam(), playbackRate: new FakeParam(),
@@ -62,10 +65,16 @@ function fakeAudio({ delay = 0, missing = [] as string[], broken = [] as string[
       const source: any = node({
         buffer: null,
         start(at = 0, offset = 0, duration = 0) {
-          if (!source.buffer?.key) return; // the storm
-          const splitter = source.outputs[0];
-          const pan = splitter.outputs.map((g: any) => g.gain.value);
-          started.push({ key: source.buffer.key, at, offset, duration, gain: splitter.outputs[0].outputs[0].outputs[0].gain, pan });
+          if (source.loop) {
+            const loop: Loop = { key: source.buffer.key, from: source.loopStart, to: source.loopEnd, stopped: null };
+            source.stop = (when: number) => { loop.stopped = when; };
+            loops.push(loop);
+            return;
+          }
+          // one channel goes straight to its two sides, two go through the splitter
+          const sides = source.buffer.numberOfChannels === 1 ? source.outputs : source.outputs[0].outputs;
+          const pan = sides.map((g: any) => g.gain.value);
+          started.push({ key: source.buffer.key, at, offset, duration, gain: sides[0].outputs[0].outputs[0].gain, pan });
         },
       });
       return source;
@@ -79,7 +88,7 @@ function fakeAudio({ delay = 0, missing = [] as string[], broken = [] as string[
       const { onset, starts, seconds, peaks } = RECORDINGS[key as keyof typeof RECORDINGS]!;
       const data = new Float32Array(Math.ceil((starts.at(-1)! + seconds + 0.2) * this.sampleRate));
       data.fill(Math.max(...peaks), Math.round((onset + delay) * this.sampleRate));
-      const buffer = { key, sampleRate: this.sampleRate, numberOfChannels: 2, length: data.length, getChannelData: () => data };
+      const buffer = { key, sampleRate: this.sampleRate, numberOfChannels: key in WORLD_RECORDINGS ? 1 : 2, length: data.length, getChannelData: () => data };
       done(buffer);
       return Promise.resolve(buffer);
     }
@@ -93,7 +102,7 @@ function fakeAudio({ delay = 0, missing = [] as string[], broken = [] as string[
     if (missing.includes(key)) return { ok: false, status: 404 };
     return { ok: true, arrayBuffer: async () => new TextEncoder().encode(key).buffer };
   };
-  return { started, oscillators, contexts };
+  return { started, oscillators, loops, contexts };
 }
 
 const realFetch = globalThis.fetch;
@@ -105,7 +114,6 @@ afterEach(() => {
 async function ready(options?: Parameters<typeof fakeAudio>[0]) {
   const audio = fakeAudio(options);
   const sound = new SoundManager();
-  audio.oscillators.length = 0; // the swell of the storm
   await sound.loadRecordings(ASSETS.audio);
   return { ...audio, sound, ctx: audio.contexts[0] };
 }
@@ -127,10 +135,17 @@ describe('the recorded blows', () => {
     }
   });
 
-  it('the folder has only registered files, under 1.5 MB, and their licences next to them', () => {
-    const files = readdirSync('public/assets/audio/blows');
-    assert.deepEqual(files.sort(), ASSETS.audio.map(({ key }) => `${key}.mp3`).sort());
-    assert.ok(files.reduce((sum, file) => sum + statSync(`public/assets/audio/blows/${file}`).size, 0) < 1.5e6);
+  it('the folders have only registered files, small, and their licences next to them', () => {
+    const size = (folder: string, limit: number, keys: readonly string[]) => {
+      const files = readdirSync(`public/assets/audio/${folder}`);
+      assert.deepEqual(files.sort(), keys.map((key) => `${key}.mp3`).sort());
+      const paths = files.map((file) => `assets/audio/${folder}/${file}`);
+      for (const path of paths) assert.ok(ASSETS.audio.some((entry) => entry.path === path), `${path} is not registered`);
+      assert.ok(paths.reduce((sum, path) => sum + statSync(`public/${path}`).size, 0) < limit, `${folder} weighs too much`);
+    };
+    size('blows', 1.5e6, Object.keys(BLOW_RECORDINGS));
+    size('world', 1.8e6, WORLD_SOUND_NAMES);
+    assert.equal(ASSETS.audio.length, Object.keys(RECORDINGS).length);
     const licences = readFileSync('public/assets/audio/FUENTES.txt', 'utf8');
     assert.match(licences, /CC0 1\.0/);
     assert.doesNotMatch(licences, /\/home\//);
@@ -181,7 +196,6 @@ describe('the recorded blows', () => {
 
     const early = fakeAudio();
     const before = new SoundManager();
-    early.oscillators.length = 0;
     before.playSwing('square1');
     assert.equal(early.oscillators.length, 1);
     assert.deepEqual(before.getStats().recorded, {});
@@ -279,14 +293,87 @@ describe('the mix of the recorded blows', () => {
   });
 });
 
+describe('the other recorded sounds', () => {
+  it('play at the level they were mixed at, on their side, and never synthesised', async () => {
+    const { started, oscillators, sound } = await ready();
+    sound.playWorld([{ sound: 'jump', x: 400 }, { sound: 'soldierGroan', x: 240, db: -5, delay: 0.04 }]);
+    assert.deepEqual(started.map((s) => s.key), ['jump', 'soldierGroan']);
+    near(heard(started[0]), 0);
+    near(heard(started[1]), -5);
+    near(started[1].at, 0.04, 0.001);
+    assert.ok(started[0].pan[1] > 1 && started[0].pan[0] < 1);
+    assert.equal(started[1].pan.length, 2);
+    assert.equal(oscillators.length, 0);
+    assert.deepEqual(sound.getStats().recorded, { jump: 1, soldierGroan: 1 });
+  });
+
+  it('without their file there is silence, not an oscillator', async () => {
+    const { started, oscillators, sound } = await ready({ missing: ['jump', 'magicHum'] });
+    sound.playWorld([{ sound: 'jump' }]);
+    sound.holdWorld(new Set(['magicHum']));
+    sound.holdWorld(new Set());
+    assert.equal(started.length + oscillators.length, 0);
+  });
+
+  it('nothing is kept for later while the browser has the sound asleep, except the menu that wakes it', async () => {
+    const { started, sound, ctx } = await ready();
+    ctx.state = 'suspended';
+    sound.playWorld([{ sound: 'stepRun' }, { sound: 'menuChoose' }]);
+    assert.deepEqual(started.map((s) => s.key), ['menuChoose']);
+  });
+
+  it('the storm goes round without end through the volume of the ambience, and its thunder too', async () => {
+    const { loops, started, sound } = await ready();
+    assert.deepEqual(loops.map((l) => l.key).sort(), [...STORM_BEDS].sort());
+    for (const { key, from, to, stopped } of loops) {
+      const { starts, seconds } = WORLD_RECORDINGS[key as (typeof STORM_BEDS)[number]];
+      near(to - from, seconds, 1e-9);
+      assert.equal(from, starts[0]);
+      assert.equal(stopped, null);
+    }
+    sound.playWorld([{ sound: 'stormThunder' }]);
+    near(db(started[0].gain.value * CONFIG.audio.masterVolume), 0);
+    // and it takes no room from a blow
+    sound.playBlows([hit('triangle', 'flesh')]);
+    near(heard(started[1]), 0);
+  });
+
+  it('what is held starts once, and goes when it is let go', async () => {
+    const { loops, started, sound, ctx } = await ready();
+    loops.length = 0;
+    for (let i = 0; i < 3; i += 1) sound.holdWorld(new Set(['magicHum', 'chestForce']));
+    assert.deepEqual(loops.map((l) => l.key), ['magicHum']);
+    assert.deepEqual(started.map((s) => s.key), ['chestForce']);
+    ctx.currentTime = 1;
+    sound.holdWorld(new Set());
+    assert.ok(loops[0].stopped! > 1 && loops[0].stopped! < 1.5);
+    assert.equal(started[0].gain.targets.at(-1)!.value, 0);
+    sound.holdWorld(new Set(['magicHum']));
+    assert.equal(loops.length, 2);
+  });
+
+  it('a fast combo leaves a long sound at half, it does not erase it', async () => {
+    const { started, sound, ctx } = await ready();
+    sound.playWorld([{ sound: 'hydraRoar' }]);
+    for (let i = 1; i <= 5; i += 1) {
+      ctx.currentTime = i * 0.2;
+      sound.playBlows([hit('square1', 'flesh')]);
+    }
+    near(started[0].gain.targets.at(-1)!.value / started[0].gain.value, 0.5, 0.001);
+  });
+});
+
 describe('the script that builds them', () => {
   it('makes the takes the table says, and every recording it uses is credited', async () => {
     const { SOUNDS } = await import('../scripts/audio/recipes.mjs' as string);
+    const { WORLD_SOUNDS } = await import('../scripts/audio/worldRecipes.mjs' as string);
     const sources = await import('../scripts/audio/sources.mjs' as string);
-    const made = SOUNDS.map(({ name, takes }: { name: string; takes: [number][] }) => [name, takes.length, takes[0][0]]);
+    const worldSources = await import('../scripts/audio/worldSources.mjs' as string);
+    const made = [...SOUNDS, ...WORLD_SOUNDS].map(({ name, takes, loop }: { name: string; takes?: [number][]; loop?: [number] }) => [name, takes?.length ?? 1, (takes?.[0] ?? loop!)[0]]);
     assert.deepEqual(made, Object.entries(RECORDINGS).map(([name, { starts, seconds }]) => [name, starts.length, seconds]));
+    assert.deepEqual(WORLD_SOUNDS.map(({ name }: { name: string }) => name).sort(), [...WORLD_SOUND_NAMES].sort());
     const licences = readFileSync('public/assets/audio/FUENTES.txt', 'utf8');
-    const used: { path: string }[] = Object.values(sources.RECORDINGS);
+    const used: { path: string }[] = [...Object.values(sources.RECORDINGS), ...Object.values(worldSources.WORLD_RECORDINGS)] as { path: string }[];
     for (const { path } of used) assert.ok(licences.includes(path.split('/').at(-1)!), `${path} is not credited`);
     assert.ok(licences.includes(`Las ${used.length} grabaciones`));
   });

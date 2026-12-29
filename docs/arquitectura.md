@@ -39,7 +39,7 @@ La simulación no sabe nada de Phaser ni del audio: dice **dónde está cada ent
 | `ArcherView` (`src/scene/EnemyView.ts`) y `src/entities/archerArt.ts` | El arquero: `ArcherActor` elige el cuadro según su estado y recuerda lo que la simulación no guarda (distancia caminada, giro, aterrizaje, muerte); `ArrowView` dibuja la flecha. Los anclajes del cuello, la cintura y la punta de la flecha salen de `src/assets/archer-anchors.json`. |
 | `src/input/endScreen.ts` | Textos y toque de las pantallas de victoria y derrota. |
 | `src/sim/altar.ts`, `src/scene/AltarLayer.ts`, `src/entities/altarArt.ts` | El altar que da la *Ira de Poseidón* en `level1`. `ownsMagic` (`src/sim/magic.ts`) dice si Kratos la tiene; lo leen el HUD y los menús. |
-| `src/audio/` | `blowSound.ts` (qué suena con cada ataque y material, y a qué nivel), `recordings.ts` (tabla generada de las tomas grabadas), `samples.ts` (carga en segundo plano, turno de las tomas y mezcla de las grabaciones), `ambience.ts` (tormenta de fondo), `SoundManager.ts` (reproducción, respaldo sintetizado, volúmenes y contadores). |
+| `src/audio/` | `blowSound.ts` (qué suena con cada ataque y material, y a qué nivel), `worldSound.ts` (los demás sonidos), `worldCues.ts` (qué suena al cambiar el estado del mundo entre dos cuadros de pantalla), `recordings.ts` (tabla generada de las tomas grabadas), `samples.ts` (carga en segundo plano, turno de las tomas y mezcla de las grabaciones), `SoundManager.ts` (reproducción, respaldo sintetizado, volúmenes y contadores). |
 | `src/dev/harness.ts` | `window.__GOW8B` en desarrollo (`snapshot`, `loadScenario`, `reset`, `step`, `advance`, `metrics`). |
 
 ## Reglas de separación

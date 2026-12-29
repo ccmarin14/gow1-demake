@@ -91,8 +91,8 @@ function loudness(channels) {
 /** Banks with no contact to line up with. */
 const FREE = ['whoosh'];
 
-/** Mixes recipes with the recordings that `read(id)` gives; `used` gathers the ones it needed. */
-export function createMixer(banks, read) {
+/** Mixes recipes with the recordings that `read(id)` gives; `free` names more banks without a contact, and `used` gathers the recordings it needed. */
+export function createMixer(banks, read, free = []) {
   const used = new Set();
   const recordings = new Map();
   const slices = new Map();
@@ -118,7 +118,7 @@ export function createMixer(banks, read) {
 
     const from = Math.round((second - 0.01) * SR);
     let contact = 0;
-    if (!FREE.includes(bank)) {
+    if (!FREE.includes(bank) && !free.includes(bank)) {
       const e = envelope(x.slice(from, from + 0.09 * SR));
       let steepest = -1;
       for (let k = 5; k < e.length - 6; k += 1) {
@@ -187,5 +187,16 @@ export function createMixer(banks, read) {
     return channels.map((x) => x.map((v) => v * gain));
   }
 
-  return { mix, used };
+  /** A recipe that starts again where it ends: its last `fade` seconds, mixed past the end, come in under its start. */
+  function loop([seconds, layers, level], drive, fade) {
+    const n = Math.round(seconds * SR);
+    const over = Math.round(fade * SR);
+    return mix([seconds + fade, layers, level], drive).map((x) => Float32Array.from({ length: n }, (_, k) => {
+      if (k >= over) return x[k];
+      const angle = ((k / over) * Math.PI) / 2;
+      return x[k] * Math.sin(angle) + x[n + k] * Math.cos(angle);
+    }));
+  }
+
+  return { mix, loop, used };
 }

@@ -1,7 +1,10 @@
 import { CONFIG } from '../config';
 import type { AssetEntry } from '../assets/manifest';
 import type { Sound } from './blowSound';
-import { RECORDINGS, type Recording } from './recordings';
+import { RECORDINGS, WORLD_RECORDINGS, type Recording } from './recordings';
+import { isStorm } from './worldSound';
+
+const isWorldSound = (sound: Sound): boolean => sound in WORLD_RECORDINGS;
 
 /** How a recorded sound is asked for. */
 export interface Cue {
@@ -21,12 +24,22 @@ interface Voice {
   level: number;
   peak: number;
   ends: number;
+  /** Of a sound that is not a blow: how loud what is left of it still gets, from each `STEP` on. */
+  rest?: { from: number; peaks: Float32Array };
+  /** Level that no blow takes it under. */
+  floor: number;
+}
+
+/** A sound that lasts until it is let go. */
+export interface Held {
+  stop(seconds: number): void;
 }
 
 interface Loaded {
   buffer: AudioBuffer;
   /** Seconds that the decoder has added at the start of the file. */
   shift: number;
+  rests?: Float32Array[];
 }
 
 /** Files that are fetched and decoded at the same time. */
@@ -34,6 +47,8 @@ const LOADS = 4;
 /** What a new blow leaves of the ones before it, and the time constant of the fall (s). */
 const DUCKED = 0.5;
 const DUCK_SECONDS = 0.012;
+/** Detail (s) with which the end of a sound is known. */
+const STEP = 0.05;
 /** Highest the recordings may add up to at the output: what is left is for the storm and the other effects. */
 const CEILING = 0.9;
 /** Farthest a blow goes to one side: a fight is in front, never at one ear. */
@@ -63,6 +78,18 @@ function delayOf(buffer: AudioBuffer, { peaks, onset }: Recording): number {
   return 0;
 }
 
+/** The highest that `data` reaches from each `STEP` to its end. */
+function restOf(data: Float32Array, rate: number, start: number, seconds: number): Float32Array {
+  const peaks = new Float32Array(Math.ceil(seconds / STEP) + 1);
+  for (let step = peaks.length - 2; step >= 0; step -= 1) {
+    let top = peaks[step + 1];
+    const end = Math.min(data.length, Math.round((start + Math.min(seconds, (step + 1) * STEP)) * rate));
+    for (let i = Math.max(0, Math.round((start + step * STEP) * rate)); i < end; i += 1) top = Math.max(top, Math.abs(data[i]));
+    peaks[step] = top;
+  }
+  return peaks;
+}
+
 /** The recorded sounds: they load behind the game, and until one is ready `play` says no. */
 export class SampleBank {
   private readonly loaded = new Map<Sound, Loaded>();
@@ -74,10 +101,11 @@ export class SampleBank {
   constructor(
     private readonly ctx: AudioContext,
     private readonly output: AudioNode,
+    private readonly ambience: AudioNode,
   ) {}
 
-  /** Fetches and decodes a few files at a time. One that fails is left out: its synthesised sound stays. */
-  async load(entries: readonly AssetEntry[]): Promise<void> {
+  /** Fetches and decodes a few files at a time. One that fails is left out: a blow keeps its synthesised sound. */
+  async load(entries: readonly AssetEntry[], onReady: (sound: Sound) => void = () => {}): Promise<void> {
     const queue = [...entries];
     const work = async (): Promise<void> => {
       for (let entry = queue.shift(); entry && this.ctx.state !== 'closed'; entry = queue.shift()) {
@@ -88,10 +116,15 @@ export class SampleBank {
           const answer = await fetch(entry.path);
           if (!answer.ok) continue;
           const buffer = await this.decode(await answer.arrayBuffer());
-          this.loaded.set(sound, { buffer, shift: delayOf(buffer, recording) });
+          const shift = recording.loop ? 0 : delayOf(buffer, recording);
+          const rests = isWorldSound(sound) && !recording.loop
+            ? recording.starts.map((start) => restOf(buffer.getChannelData(0), buffer.sampleRate, start + shift, recording.seconds))
+            : undefined;
+          this.loaded.set(sound, { buffer, shift, rests });
         } catch {
-          // no recording: the synthesised sound plays
+          continue; // no recording: a blow has its synthesised sound, and the rest is silent
         }
+        onReady(sound);
       }
     };
     await Promise.all(Array.from({ length: LOADS }, work));
@@ -110,10 +143,53 @@ export class SampleBank {
   }
 
   /** Plays the next take of `sound`; false if its recording is not there. */
-  play(sound: Sound, { db = 0, pan = 0, delay = 0, ducks = false }: Cue = {}): boolean {
+  play(sound: Sound, cue: Cue = {}): boolean {
+    return this.start(sound, cue) !== null;
+  }
+
+  /** Plays `sound` until it is let go: it goes round if its recording does. */
+  hold(sound: Sound, fadeIn: number): Held | null {
     const loaded = this.loaded.get(sound);
     const recording = RECORDINGS[sound];
-    if (!loaded || !recording) return false;
+    if (!loaded || !recording) return null;
+    if (!recording.loop) return this.start(sound);
+    const { ctx } = this;
+    const storm = isStorm(sound);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(this.designed(storm), ctx.currentTime + fadeIn);
+    const source = ctx.createBufferSource();
+    source.buffer = loaded.buffer;
+    source.loop = true;
+    // the file repeats the seam at both ends, so the silence a decoder adds is never inside
+    source.loopStart = recording.starts[0];
+    source.loopEnd = recording.starts[0] + recording.seconds;
+    source.connect(gain);
+    gain.connect(storm ? this.ambience : this.output);
+    source.start(ctx.currentTime, recording.starts[0]);
+    return this.held(source, gain.gain);
+  }
+
+  private held(source: AudioBufferSourceNode, gain: AudioParam): Held {
+    return {
+      stop: (seconds) => {
+        const now = this.ctx.currentTime;
+        gain.cancelScheduledValues(now);
+        gain.setTargetAtTime(0, now, seconds / 4);
+        source.stop(now + seconds * 1.5);
+      },
+    };
+  }
+
+  /** The mix is made at the output; the volumes of the game are taken away here and put back by its gain nodes. */
+  private designed(storm: boolean): number {
+    return 1 / (CONFIG.audio.masterVolume * (storm ? 1 : CONFIG.audio.sfxVolume));
+  }
+
+  private start(sound: Sound, { db = 0, pan = 0, delay = 0, ducks = false }: Cue = {}): Held | null {
+    const loaded = this.loaded.get(sound);
+    const recording = RECORDINGS[sound];
+    if (!loaded || !recording) return null;
 
     const { ctx } = this;
     const start = ctx.currentTime + delay;
@@ -124,13 +200,15 @@ export class SampleBank {
     this.voices = this.voices.filter((voice) => voice.ends > ctx.currentTime);
     if (ducks) {
       for (const voice of this.voices) {
-        voice.level *= DUCKED;
+        voice.level = Math.max(voice.floor, voice.level * DUCKED);
         voice.gain.setTargetAtTime(voice.level, start, DUCK_SECONDS);
       }
     }
-    // The mix was approved at the output; the volumes of the game are taken away here and put back by its gain nodes
-    const designed = 1 / (CONFIG.audio.masterVolume * CONFIG.audio.sfxVolume);
-    const others = this.voices.reduce((sum, voice) => sum + voice.level * voice.peak, 0) / designed;
+    // The storm is far under the ceiling and has its own volume: it neither takes room nor needs it
+    const storm = isStorm(sound);
+    const designed = this.designed(storm);
+    const left = ({ rest, peak: top }: Voice): number => (rest ? rest.peaks[Math.max(0, Math.floor((start - rest.from) / STEP))] ?? 0 : top);
+    const others = storm ? 0 : this.voices.reduce((sum, voice) => sum + voice.level * left(voice), 0) / designed;
     const room = Math.max(0.1, CEILING / Math.max(1, this.volume) - others);
     const level = Math.min(10 ** (db / 20), room / peak) * designed;
 
@@ -145,14 +223,23 @@ export class SampleBank {
     [Math.cos(angle), Math.sin(angle)].forEach((side, channel) => {
       const node = ctx.createGain();
       node.gain.setValueAtTime(side * Math.SQRT2, ctx.currentTime);
-      split.connect(node, channel);
+      if (loaded.buffer.numberOfChannels === 1) source.connect(node);
+      else split.connect(node, channel);
       node.connect(merge, 0, channel);
     });
-    source.connect(split);
+    if (loaded.buffer.numberOfChannels > 1) source.connect(split);
     merge.connect(gain);
-    gain.connect(this.output);
+    gain.connect(storm ? this.ambience : this.output);
     source.start(start, Math.max(0, recording.starts[take] + loaded.shift), recording.seconds);
-    this.voices.push({ gain: gain.gain, level, peak, ends: start + recording.seconds });
-    return true;
+    if (!storm) {
+      const peaks = loaded.rests?.[take];
+      this.voices.push({
+        gain: gain.gain, level, peak, ends: start + recording.seconds,
+        rest: peaks && { from: start, peaks },
+        // a fast combo must not erase a roar or the thunder of the magic: one blow or ten leave them at half
+        floor: peaks ? level * DUCKED : 0,
+      });
+    }
+    return this.held(source, gain.gain);
   }
 }

@@ -1,4 +1,5 @@
-import { RECORDINGS } from '../audio/recordings';
+import { BLOW_RECORDINGS } from '../audio/recordings';
+import { WORLD_SOUND_NAMES, soundsAtTheTitle, type WorldSound } from '../audio/worldSound';
 import { PLAYER_SPRITE_HEIGHT, PLAYER_SPRITE_WIDTH } from '../config';
 import { STRIKES } from '../sim/strike';
 import { SHEET_KEYS } from '../ui/menu/menuArt';
@@ -168,6 +169,8 @@ export const SEAL_LION_KEYS = {
   struck: 'seal-lion-struck',
 } as const;
 
+const worldEntry = (key: WorldSound) => ({ key, path: `assets/audio/world/${key}.mp3`, type: 'audio' as const });
+
 export const ASSETS: Record<AssetDomain, readonly AssetEntry[]> = {
   characters: [
     characterSheet(STATIC_KEY, `assets/characters/${STATIC_KEY}.png`),
@@ -194,8 +197,13 @@ export const ASSETS: Record<AssetDomain, readonly AssetEntry[]> = {
     ...SHEET_KEYS.map((key) => ({ key, path: `assets/ui/${key}.png` })),
   ],
   fx: [...Object.values(SEAL_LION_KEYS), ...Object.values(ALTAR_KEYS)].map((key) => ({ key, path: `assets/fx/${key}.png` })),
-  // The recorded blows (`scripts/audio/build.mjs`), by the names of `src/audio/blowSound.ts`
-  audio: Object.keys(RECORDINGS).map((key) => ({ key, path: `assets/audio/blows/${key}.mp3`, type: 'audio' as const })),
+  // The recorded sounds (`scripts/audio/build.mjs`), by the names of `src/audio/blowSound.ts` and `worldSound.ts`; they load
+  // in this order: what the title needs, the blows and the rest
+  audio: [
+    ...WORLD_SOUND_NAMES.filter(soundsAtTheTitle).map(worldEntry),
+    ...Object.keys(BLOW_RECORDINGS).map((key) => ({ key, path: `assets/audio/blows/${key}.mp3`, type: 'audio' as const })),
+    ...WORLD_SOUND_NAMES.filter((name) => !soundsAtTheTitle(name)).map(worldEntry),
+  ],
   data: [],
 };
 

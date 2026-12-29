@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { STORM_LEVEL } from '../src/audio/ambience';
 import { SoundManager } from '../src/audio/SoundManager';
 
 /** A page whose audio only wakes inside a gesture the browser accepts, like a phone's. */
@@ -107,7 +106,7 @@ function mixer(): { sound: SoundManager; level: (from: FakeGain | null) => numbe
 it('turns the effects and the ambience up and down apart, and the mute key still silences both', () => {
   const { sound, level, gains, restore } = mixer();
   try {
-    const storm = gains.find((node) => node.gain.value === STORM_LEVEL)!;
+    const storm = gains[2]; // after the master and the effects
     const whoosh = () => {
       const from = gains.length;
       sound.playStrikeWhoosh('light');
@@ -116,7 +115,7 @@ it('turns the effects and the ambience up and down apart, and the mute key still
     const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ~ ${expected}`);
     const today = { effects: whoosh(), storm: level(storm) };
     near(today.effects, 0.7 * 0.85);
-    near(today.storm, 0.7 * STORM_LEVEL);
+    near(today.storm, 0.7);
     sound.setVolumes({ effects: 0.5, ambience: 2 });
     near(whoosh(), today.effects * 0.5);
     near(level(storm), today.storm * 2);

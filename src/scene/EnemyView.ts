@@ -38,6 +38,11 @@ export class EnemyView {
       .setDepth(1);
   }
 
+  /** Texture key of the frame it shows now. */
+  get frameKey(): string {
+    return this.sprite.texture.key;
+  }
+
   update(enemy: Readonly<EntityState>, player?: Readonly<EntityState> | null): void {
     const blockedRecovery = enemy.aiState === 'recover' && enemy.blockedSlash ? enemy : null;
     // A display update can advance past the early recovery ticks in one step.
@@ -110,6 +115,11 @@ export class ArcherView {
     this.shadow = scene.add.ellipse(0, 0, width, height, color, alpha).setDepth(-0.1);
     this.sprite = scene.add.sprite(0, 0, ARCHER_KEY).setOrigin(0.5, 1).setDepth(1);
     this.glint = scene.add.graphics().setDepth(1.1);
+  }
+
+  /** Texture key of the frame it shows now. */
+  get frameKey(): string {
+    return this.sprite.texture.key;
   }
 
   update(archer: Readonly<EntityState>, player: Readonly<EntityState> | null, frame: number): void {

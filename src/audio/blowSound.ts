@@ -1,5 +1,6 @@
 import type { Blow, ContactNotice, Material } from '../sim/types';
 import type { StrikeId } from '../sim/strike';
+import type { WorldSound } from './worldSound';
 
 /** The voice of an attack: its weight and its shape. */
 export type SwingVoice = 'light' | 'sixth' | 'heavy' | 'launcher' | 'air' | 'airHeavy' | 'plume';
@@ -11,7 +12,7 @@ export type BlowSound = `${BlowVoice}-${Material}`;
 export type SwingSound = `swing-${SwingVoice}` | 'harpoonChain';
 
 /** Everything that has a recording. */
-export type Sound = BlowSound | SwingSound;
+export type Sound = BlowSound | SwingSound | WorldSound;
 
 /** Most blows that sound on the same frame. */
 export const MAX_VOICES = 3;

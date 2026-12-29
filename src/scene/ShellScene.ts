@@ -34,6 +34,8 @@ import { VfxLayer } from './VfxLayer';
 import { parryFeedbackCount } from './parryFeedback';
 import { RELEASE_LEAD_TICKS, RIP_LEAD_TICKS } from '../audio/blowSound';
 import { SoundManager } from '../audio/SoundManager';
+import { WorldCues } from '../audio/worldCues';
+import { MENU_SOUND } from '../audio/worldSound';
 import { isLastStab } from '../sim/grab';
 import { isCastingMagic } from '../sim/magic';
 import { STRIKES } from '../sim/strike';
@@ -41,6 +43,8 @@ import type { FrameMetrics } from '../metrics';
 import type { Simulation } from '../sim/engine';
 import type { EntityState } from '../sim/types';
 import { PLAYER_ID } from '../sim/types';
+
+const ORB_SOUND = { red: 'orbRed', green: 'orbGreen', blue: 'orbBlue' } as const;
 
 export class ShellScene extends Phaser.Scene {
   private inputManager!: InputManager;
@@ -101,11 +105,9 @@ export class ShellScene extends Phaser.Scene {
   private prevLegionnaireBlocks = 0;
   private prevParryPlayer: object | null = null;
   private prevMagicPhase = 'none';
-  private prevHydraState = 'none';
-  private prevOpenChestsCount = 0;
-  private prevFlowState = 'playing';
+  private readonly worldCues = new WorldCues();
+  private prevLightning = false;
   private prevStrike: object | null = null;
-  private prevGrabPhase = 'none';
   /** Last grab phase and tick the impact effects saw: they fire on the tick that CROSSES the impact tick, once. */
   private prevFxPhase = 'none';
   private prevFxTicks = 0;
@@ -283,14 +285,13 @@ export class ShellScene extends Phaser.Scene {
 
   update(_time: number, delta: number): void {
     this.metrics.record(delta);
-    if (this.simulation.world.scenarioName !== this.renderedScenario || this.simulation.world.consumeResetNotice()) {
-      this.redrawPlatforms();
-    }
     this.updateMenus(delta);
     const ended = !this.menuFlow.open && ['gameover', 'victory'].includes(this.simulation.world.getFlowState());
     if (this.endScreen.restarts(ended, this.inputManager.consumeTouch())) this.restartScene();
     const actions = this.menuFlow.open ? [] : this.menuFlow.filterActions(this.inputManager.poll());
     this.simulation.advance(delta, actions);
+    const reset = this.simulation.world.consumeResetNotice() || this.simulation.world.scenarioName !== this.renderedScenario;
+    if (reset) this.redrawPlatforms();
     this.menuFlow.sync(); // the pause opens on the frame it is pressed
     const flowState = this.simulation.world.getFlowState();
     const menuView = this.menuFlow.view();
@@ -388,9 +389,7 @@ export class ShellScene extends Phaser.Scene {
       if (this.vfxLayer) {
         this.vfxLayer.emitCombatSparks(hydra ? hydra.x - 70 : 380, 262, 12);
       }
-      if (this.soundManager) {
-        this.soundManager.playHydraSlam();
-      }
+      this.soundManager.playWorld([{ sound: 'hydraSlam', x: hydra?.x }]);
     }
 
     this.soundManager?.setView(this.cameras.main.scrollX);
@@ -432,60 +431,19 @@ export class ShellScene extends Phaser.Scene {
     const contacts = this.simulation.world.consumeContacts();
     if (contacts.length > 0) this.soundManager?.playBlows(contacts);
 
-    if (this.soundManager) {
-      if (player && caster) {
-        // Thunder fires when the sky bolt lands, not while Kratos is charging.
-        if (caster.magicPhase === 'active' && this.prevMagicPhase !== 'active') {
-          this.soundManager.playMagicThunder();
-          this.soundManager.startMagicHum();
-          const { ms, px } = CONFIG.vfx.magicWave.landingShake;
-          this.shakeCamera(ms, px / CONFIG.internal.width, true);
-        }
-        if (caster.magicPhase === 'none' && this.prevMagicPhase !== 'none') {
-          this.soundManager.stopMagicHum();
-        }
-        this.prevMagicPhase = caster.magicPhase;
-
-        // Parry sound
-        const { x, y } = player;
-        if (parryContact > 0) this.soundManager.playBlows([{ blow: 'counter', material: 'steel', x, y }]);
-        if (guardClashes > 0) this.soundManager.playBlows([{ blow: 'guard', material: 'steel', x, y }]);
-
-        // Sonidos de agarre: Whiff (E1) y Enganche (E2)
-        if (player.grabPhase !== this.prevGrabPhase) {
-          if (player.grabPhase === 'whiff') {
-            this.soundManager.playGrabWhoosh();
-          } else if ((player.grabPhase === 'hold' && this.prevGrabPhase === 'none') || player.grabPhase === 'finisher_qte') {
-            // Solo el enganche suena: volver a la sujeción entre puñetazos no repite el zumbido
-            this.soundManager.playGrabWhoosh();
-          }
-        }
-        this.prevGrabPhase = player.grabPhase;
-      } else {
-        this.soundManager.stopMagicHum();
-        this.prevMagicPhase = 'none';
+    if (player && caster) {
+      // The screen shakes when the bolt lands, not while Kratos is charging.
+      if (caster.magicPhase === 'active' && this.prevMagicPhase !== 'active') {
+        const { ms, px } = CONFIG.vfx.magicWave.landingShake;
+        this.shakeCamera(ms, px / CONFIG.internal.width, true);
       }
+      this.prevMagicPhase = caster.magicPhase;
 
-      // Hydra roar sound
-      if (hydra) {
-        if (hydra.aiState === 'hydra_roar' && this.prevHydraState !== 'hydra_roar') {
-          this.soundManager.playHydraRoar();
-        }
-        this.prevHydraState = hydra.aiState;
-      }
-
-      // Chest opened sound
-      const openChests = this.simulation.world.peekChests().filter((c) => c.state === 'open').length;
-      if (openChests > this.prevOpenChestsCount) {
-        this.soundManager.playChestOpen();
-      }
-      this.prevOpenChestsCount = openChests;
-
-      // Victory fanfare
-      if (flowState === 'victory' && this.prevFlowState !== 'victory') {
-        this.soundManager.playVictoryFanfare();
-      }
-      this.prevFlowState = flowState;
+      const { x, y } = player;
+      if (parryContact > 0) this.soundManager.playBlows([{ blow: 'counter', material: 'steel', x, y }]);
+      if (guardClashes > 0) this.soundManager.playBlows([{ blow: 'guard', material: 'steel', x, y }]);
+    } else {
+      this.prevMagicPhase = 'none';
     }
 
     if (this.vfxLayer) {
@@ -536,7 +494,7 @@ export class ShellScene extends Phaser.Scene {
           // The latch: the hand closes on the neck when Kratos arrives (it used to sound on tick 2, mid-lunge), also
           // when a choice made during the lunge starts its blow on that very tick
           shake('latch');
-          this.soundManager?.playGrabClamp();
+          this.soundManager.playWorld([{ sound: 'grabClamp', x: player.x }]);
         } else if (crosses(['pummel'], 4)) {
           // Puñetazo con la víctima sujeta en alto (Grab 1 - TAP ○ REPEATEDLY)
           shake('punch');
@@ -582,7 +540,7 @@ export class ShellScene extends Phaser.Scene {
           this.soundManager?.playBlows([{ blow: 'stab', material: 'flesh', x: ix, y: iy }]);
         } else if (player.grabTicks < grab.toss.releaseTick && [grab.toss.liftFrom, ...grab.toss.turnTicks].some((tick) => crosses(['throw'], tick))) {
           // the air cut by the soldier at the start of the heave and of every half turn, and Kratos' feet as he pivots
-          this.soundManager?.playGrabWhoosh();
+          this.soundManager.playWorld([{ sound: 'tossTurn', x: player.x }]);
           if (player.grabTicks >= grab.toss.turnTicks[0]) this.vfxLayer.emitDust(player.x - player.facing * 8, player.y);
         } else if (crosses(['throw'], grab.toss.releaseTick)) {
           // Impulso y despegue del proyectil humano (Grab 3 - □ Throw): el chasquido del látigo, donde lo suelta
@@ -649,16 +607,21 @@ export class ShellScene extends Phaser.Scene {
     this.updateArrows();
     this.updateArenaBarriers();
     this.updateSeals();
-    if (world.consumeMagicDenied()) this.altarLayer.deny();
+    if (world.consumeMagicDenied()) {
+      this.altarLayer.deny();
+      this.soundManager.playWorld([{ sound: 'magicDenied', x: player?.x }]);
+    }
     this.altarLayer.update(altar, CONFIG.map.level1.groundY, world.frame, flowState === 'playing' ? delta : 0, this.inputManager.device, player !== null && isCastingMagic(player));
     this.updateMagic(caster);
     this.updateChests(player);
     this.updateCheckpoints();
+    this.updateSounds(player, caster?.magicPhase ?? 'none', reset);
 
     // Banner de punto de control alcanzado
     const chkNotice = this.simulation.world.consumeCheckpointNotice();
     if (chkNotice) {
       this.checkpointBannerTimer = 2.0;
+      this.soundManager.playWorld([{ sound: 'checkpoint', x: player?.x }]);
       this.checkpointBannerText?.setText('PUNTO DE CONTROL ALCANZADO');
     }
     if (this.checkpointBannerTimer > 0) {
@@ -710,13 +673,47 @@ export class ShellScene extends Phaser.Scene {
     });
     this.menuTap = undefined;
     for (const event of events) {
-      // the storm wakes with the first gesture; the other cues wait for their sounds
-      if (event.type === 'sound' && event.cue === 'thunder') this.soundManager.unlock();
+      if (event.type !== 'sound') continue;
+      if (event.cue === 'thunder') this.soundManager.unlock(); // the storm wakes with the first gesture
+      this.soundManager.playWorld([{ sound: MENU_SOUND[event.cue] }]);
     }
     if (events.some((event) => event.type === 'setting')) {
       saveSettings(this.menuFlow.settings);
       this.applySettings();
     }
+  }
+
+  /** What is heard of what has changed since the last frame; the blows and what the simulation notifies go apart. */
+  private updateSounds(player: Readonly<EntityState> | null, magicPhase: EntityState['magicPhase'], reset: boolean): void {
+    const { world } = this.simulation;
+    const flow = this.menuFlow.open && world.getFlowState() !== 'title' ? 'paused' : world.getFlowState();
+    this.soundManager.playWorld(this.worldCues.update({
+      tick: world.frame,
+      flow,
+      reset,
+      player,
+      magicPhase,
+      playerFrame: this.playerView?.frameKey ?? '',
+      strike: world.peekStrike()?.id ?? null,
+      targets: world.peekTargets(),
+      frameOf: (id) => this.enemyViews.get(id)?.frameKey,
+      arrows: world.peekArrows(),
+      orbs: world.peekOrbs(),
+      chests: world.peekChests(),
+      altar: world.peekAltar(),
+      seals: world.peekSeals(),
+      wave: world.peekWave(),
+      groundY: CONFIG.map.level1.groundY,
+      centerX: this.cameras.main.scrollX + CONFIG.internal.width / 2,
+    }));
+    this.soundManager.holdWorld(this.worldCues.held);
+
+    // the storm answers its own lightning, from afar: each one takes a little more or less to arrive
+    const lightning = this.vfxLayer.isLightningActive();
+    if (lightning && !this.prevLightning && !this.menuFlow.open) {
+      this.soundManager.playWorld([{ sound: 'stormThunder', delay: 0.4 + ((world.frame * 7) % 10) * 0.07 }]);
+    }
+    this.prevLightning = lightning;
   }
 
   private updateTargets(player: Readonly<EntityState> | null): void {
@@ -973,7 +970,7 @@ export class ShellScene extends Phaser.Scene {
   private updateOrbs(player: Readonly<EntityState> | null): void {
     const { world } = this.simulation;
     const arrived = this.orbLayer.update(world.peekOrbs(), world.peekOrbsCollected(), player, this.cameras.main.scrollX, world.frame);
-    if (arrived) this.soundManager?.playOrbAbsorb(arrived);
+    if (arrived) this.soundManager.playWorld([{ sound: ORB_SOUND[arrived], x: player?.x }]);
   }
 
   private updateArrows(): void {
@@ -1067,8 +1064,8 @@ export class ShellScene extends Phaser.Scene {
   private updateMagic(player: Readonly<EntityState> | null): void {
     const { world } = this.simulation;
     const reached = this.magicLayer.update(player, this.findEntity, world.frame);
-    for (let i = 0; i < reached; i += 1) this.soundManager?.playMagicCrackle();
     if (reached > 0) {
+      this.soundManager.playWorld([{ sound: 'magicCrackle', x: player?.x }]);
       const { ms, px } = CONFIG.vfx.magicWave.reachShake;
       this.shakeCamera(ms, px / CONFIG.internal.width);
     }

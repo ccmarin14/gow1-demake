@@ -462,7 +462,7 @@ Qué se busca llevar al Egeo, sea cual sea la fuente: capas de profundidad con p
 
 El peso sube del golpe aéreo y el ligero al sexto □, el △, el △ aéreo y la *Plume of Prometheus*. El *Harpoon* son tres sonidos: la cadena que sale, el mordisco y la caída.
 
-**Todo sale de grabaciones** con licencia CC0. No hay osciladores ni ruido generado en un golpe, y nunca se usa audio de un juego. Las fuentes están en `scripts/audio/sources.mjs`; las recetas, en `recipes.mjs`; y `node scripts/audio/build.mjs` arma los MP3, la tabla `src/audio/recordings.ts` y `public/assets/audio/FUENTES.txt`. Esos tres resultados no se editan a mano.
+**Todo sale de grabaciones** con licencia CC0. No hay osciladores ni ruido generado en un golpe, y nunca se usa audio de un juego. Las fuentes están en `scripts/audio/sources.mjs` y `worldSources.mjs`; las recetas, en `recipes.mjs` y `worldRecipes.mjs`; y `node scripts/audio/build.mjs` arma los MP3, la tabla `src/audio/recordings.ts` y `public/assets/audio/FUENTES.txt`. Esos tres resultados no se editan a mano.
 
 **Mezcla** (`src/audio/samples.ts`, `SoundManager.ts`):
 
@@ -473,9 +473,17 @@ El peso sube del golpe aéreo y el ligero al sexto □, el △, el △ aéreo y 
 - No arrancan más de tres golpes en el mismo momento, y su suma deja sitio a la tormenta.
 - El desgarro y el latigazo del *Toss* empiezan antes que su golpe (10 y 3 ticks), para que el pico caiga en él.
 
-**Ambiente** (`src/audio/ambience.ts`): viento con ráfagas, lluvia y mar con oleaje lento, **a volumen suave** (`STORM_LEVEL` 0,11); es ánimo, no contenido.
+**Lo que no es un golpe** (ronda 5, D-68, *pendiente de aprobación*; `src/audio/worldSound.ts`, recetas en `scripts/audio/worldRecipes.mjs`). También sale solo de grabaciones CC0:
 
-**Lo que sigue sintetizado:** la embestida y el cierre del agarre, la magia, los orbes, el cofre, la hidra y la fanfarria. Los golpes conservan su versión sintetizada solo como respaldo, para cuando una grabación falta o todavía no cargó.
+- **Kratos** pesa: pasos de sandalia sobre madera, caídas según la velocidad, voz grave y corta. El agarre es mano y aire, sin acero.
+- **Los no-muertos** raspan: voz ronca y hoja oxidada. El arquero es más seco y más agudo que el legionario. La flecha arde.
+- **La magia, el altar y los orbes** son bronce, chispa y trueno; cada color de orbe tiene su altura.
+- **Los menús** son piedra y metal chicos, muy por debajo del combate.
+- **La tormenta** (viento, lluvia y mar, en bucles de distinto largo) va **a volumen suave**, cerca de −36 LUFS: es ánimo, no contenido. Cada relámpago del fondo tiene su trueno, que llega entre 0,4 y 1 segundo después.
+
+Un golpe baja lo que suena detrás, pero nunca a menos de la mitad: un combo no borra un rugido.
+
+**Lo único sintetizado** es el respaldo de los golpes, para cuando una grabación falta o todavía no cargó.
 
 **Cómo se verifica sin oído:** se graba la salida del juego en Chrome y se compara con la mezcla aprobada (nivel, pico y espectro), y se comprueba que varios golpes con la tormenta no saturen. Las medidas protegen lo aprobado; el timbre y el volumen relativo los decide el oído del usuario.
 
