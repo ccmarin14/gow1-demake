@@ -69,6 +69,12 @@ export function stepArcher(
     return;
   }
 
+  // On his way down he neither walks nor aims
+  if (!enemy.grounded && enemy.aiState === 'reposition') {
+    enemy.vx = 0;
+    return;
+  }
+
   // Si no hay jugador o el jugador está inhabilitado
   if (!player || player.isDead) {
     enemy.vx = 0;
