@@ -5,7 +5,7 @@ dynamic toolbar of Firefox for Android set by Gecko's own hook: with it, `100vh`
 Usage: scripts/verify/fit-check.py [--url http://...] [--shots folder]
 Without --url it starts Vite and stops it at the end. Turns each phone both ways with a menu open and then in play, and lets
 the toolbar leave and come back. The last line must say `bad 0`."""
-import argparse, base64, json, os, socket, subprocess, sys, tempfile, time, urllib.error, urllib.request
+import argparse, base64, json, os, signal, socket, subprocess, sys, tempfile, time, urllib.error, urllib.request
 
 PHONES = [(360, 740), (412, 915), (320, 568)]
 TOOLBAR = 56
@@ -31,9 +31,19 @@ class Firefox:
         # the snap of Firefox cannot read a profile under /tmp
         snap = os.path.expanduser('~/snap/firefox/common')
         self.profiles = tempfile.TemporaryDirectory(dir=snap if os.path.isdir(snap) else None)
+        # deletes the profile if this program is stopped in a way it cannot answer to (see workspace.sh)
+        subprocess.Popen(['bash', 'scripts/verify/workspace.sh', 'guard', str(os.getpid()), self.profiles.name], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         command = ['geckodriver', '--port', str(self.port), '--profile-root', self.profiles.name, '--allow-system-access']
         self.driver = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.session = ''
+        self.note(self.driver.pid)
+
+    def note(self, pid):
+        """For the guard: what to stop."""
+        with open(os.path.join(self.profiles.name, 'pids'), 'a') as file:
+            file.write(f'{pid}\n')
+
+    def open(self):
         time.sleep(1.5)
         prefs = {'dom.w3c_touch_events.enabled': 1, 'ui.primaryPointerCapabilities': 1, 'ui.allPointerCapabilities': 1}
         options = {'args': ['-headless'], 'prefs': prefs}
@@ -73,6 +83,7 @@ class Firefox:
         finally:
             self.driver.terminate()
             self.driver.wait(10)
+            subprocess.run(['bash', '-c', 'source scripts/verify/workspace.sh; verify_clean "$1"', '-', self.profiles.name], check=True)
             self.profiles.cleanup()
 
 
@@ -111,6 +122,9 @@ def main():
     options.add_argument('--shots')
     options = options.parse_args()
     os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+    # a closed terminal or a `kill` ends as any other failure does: through the `finally` below
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, lambda number, _: sys.exit(128 + number))
     vite, url = None, options.url
     if not url:
         port = free_port()
@@ -120,6 +134,9 @@ def main():
     firefox, bad, count = None, 0, 0
     try:
         firefox = Firefox()
+        if vite:
+            firefox.note(vite.pid)
+        firefox.open()
         firefox.ask('POST', '/url', {'url': url})
         time.sleep(3)
         for playing in (False, True):
