@@ -473,7 +473,7 @@ El peso sube del golpe aéreo y el ligero al sexto □, el △, el △ aéreo y 
 - No arrancan más de tres golpes en el mismo momento, y su suma deja sitio a la tormenta.
 - El desgarro y el latigazo del *Toss* empiezan antes que su golpe (10 y 3 ticks), para que el pico caiga en él.
 
-**Lo que no es un golpe** (ronda 5, D-68, *pendiente de aprobación*; `src/audio/worldSound.ts`, recetas en `scripts/audio/worldRecipes.mjs`). También sale solo de grabaciones CC0:
+**Lo que no es un golpe** (ronda 5, D-68; `src/audio/worldSound.ts`, recetas en `scripts/audio/worldRecipes.mjs`). También sale solo de grabaciones CC0:
 
 - **Kratos** pesa: pasos de sandalia sobre madera, caídas según la velocidad, voz grave y corta. El agarre es mano y aire, sin acero.
 - **Los no-muertos** raspan: voz ronca y hoja oxidada. El arquero es más seco y más agudo que el legionario. La flecha arde.
