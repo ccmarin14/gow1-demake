@@ -1924,6 +1924,12 @@ export class World {
             this.crashIntoSeal('right', target, vx);
           }
 
+          // An archer past the edge of his platform, pushed or dead, has nothing under his feet (in a hold, Kratos has him).
+          // A legionnaire finds it out by himself (`stepLegionnaire`).
+          if (target.kind === 'archer' && target.grounded && target.aiState !== 'grabbed' && this.platforms.length > 0
+            && !this.platforms.some((p) => p.yTop === target.y && target.x >= p.x1 && target.x <= p.x2)) {
+            target.grounded = false;
+          }
           if (!target.grounded) {
             target.vy = Math.min(target.vy + gravity * TICK_DT, maxFallSpeed);
             const fromY = target.y;

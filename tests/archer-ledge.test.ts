@@ -24,15 +24,11 @@ function load(archerX: number, kratosX: number): { world: World; kratos: EntityS
 /** Whether his feet are on something, at the height he is drawn. */
 const supported = ({ x, y }: EntityState): boolean => CONFIG.map.level1.platforms.some((p) => p.yTop === y && x >= p.x1 && x <= p.x2);
 
-/** Steps the world and fails if he stands on nothing for more than the tick he takes to notice (a blow freezes everybody). */
+/** Steps the world and fails if he ever stands on nothing. */
 function run(world: World, archer: EntityState, ticks: number, actions: (tick: number) => GameAction[] = () => []): void {
-  let floating = 0;
   for (let tick = 0; tick < ticks; tick += 1) {
-    const { aiTicks, hitstunTicks } = archer;
     world.step(actions(tick));
-    if (archer.aiTicks === aiTicks && archer.hitstunTicks === hitstunTicks && archer.aiState === 'hitstun') continue;
-    floating = archer.grounded && !supported(archer) ? floating + 1 : 0;
-    assert.ok(floating <= 1, `tick ${tick}: ${archer.aiState} standing on nothing at x ${archer.x.toFixed(0)}, y ${archer.y}`);
+    assert.ok(!archer.grounded || supported(archer), `tick ${tick}: ${archer.aiState} standing on nothing at x ${archer.x.toFixed(0)}, y ${archer.y}`);
   }
 }
 

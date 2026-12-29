@@ -25,7 +25,7 @@ import type { ArrowState, ContactNotice, EntityState } from './types';
 export function stepArcher(
   enemy: EntityState,
   player: EntityState | undefined,
-  platforms: readonly Platform[],
+  _platforms: readonly Platform[],
   _dt: number,
   spawnArrow: (x: number, y: number, vx: number, vy?: number) => void,
   /** The room he has to retreat, and whether it is his turn to aim (only the ones on high ground wait for it). */
@@ -38,11 +38,6 @@ export function stepArcher(
   // Descuento de enfriamiento de ataque
   if (enemy.attackCooldownTicks > 0) {
     enemy.attackCooldownTicks -= 1;
-  }
-
-  // Past the edge of his platform, pushed or dead, there is nothing under his feet: he falls (in a hold, Kratos has him).
-  if (enemy.grounded && enemy.aiState !== 'grabbed' && platforms.length > 0 && !isSupported(enemy, platforms)) {
-    enemy.grounded = false;
   }
 
   // Estado de muerte: permanece inerte en la cubierta
@@ -205,11 +200,6 @@ export interface ArcherPlace {
   readonly minX: number;
   readonly maxX: number;
   readonly mayAim: boolean;
-}
-
-/** Whether there is a platform right under his feet. */
-function isSupported(enemy: Readonly<EntityState>, platforms: readonly Platform[]): boolean {
-  return platforms.some((p) => p.yTop === enemy.y && enemy.x >= p.x1 && enemy.x <= p.x2);
 }
 
 /** Up on the platform he was sent to: he stands there and shoots at whatever height Kratos is. */
