@@ -19,6 +19,7 @@ import { isCounterCommitted, isGuarding, startCounter, startGuard, stepGuard } f
 import { stepLegionnaire } from './legionnaire';
 import { stepHydra } from './hydra';
 import { bufferMagicExit, canStartMagic, isCastingMagic, leaveMagic, ownsMagic, stepMagic } from './magic';
+import { startAirGrab } from './airGrab';
 import { bufferGrabExit, bufferGrabInput, isGrabbing, isLastStab, leaveGrab, releaseVictims, startGrab, stepGrab, tossSide } from './grab';
 import { tossCircle } from './tossSpin';
 import { damageEnemy } from './damage';
@@ -96,6 +97,8 @@ export class World {
   private landingAttackBuffer: { button: 'light' | 'heavy'; ticks: number } | null = null;
   /** A blow pressed while nothing could take it (see `rememberBlow`): it comes out as soon as Kratos is free. */
   private queuedBlow: { button: 'light' | 'heavy' | 'grab'; ticks: number; afterJump?: true } | null = null;
+  /** Ticks left to a Circle pressed over a bouncing enemy: it catches him when the bounce brings him to Kratos' hand. */
+  private bounceWait = 0;
   /** The last button pressed while a hit or a missed R1 holds Kratos: he answers it as soon as he is free. */
   private lockedPress: { action: GameAction; ticks: number } | null = null;
   /** Kratos' strike in progress (`null` when not striking). */
@@ -422,6 +425,7 @@ export class World {
     this.rollAttackBuffer = null;
     this.landingAttackBuffer = null;
     this.queuedBlow = null;
+    this.bounceWait = 0;
     this.jumpQueuedTicks = 0;
     this.escapeQueued = null;
     this.grabQueuedTicks = 0;
@@ -599,6 +603,27 @@ export class World {
     if (!this.hitSeal(side, 'body', body.y - CONFIG.combat.target.halfHeight) || body.isDead) return;
     // killed here, he goes on falling like one the throw killed
     body.thrownDead = damageEnemy(body, CONFIG.player.grab.sealCrashDamage, CONFIG.enemy.legionnaire.knockdownTicks);
+  }
+
+  /**
+   * Whether there is an enemy in the air ahead for Circle. From the deck the chain goes up only for one Kratos has put
+   * there (`juggle`: launched, thrown, or on the bounce of a slam), never for one who jumps, falls or is pushed.
+   */
+  private airborneAhead(player: Readonly<EntityState>): boolean {
+    return this.targets.some((t) => {
+      const ahead = (t.x - player.x) * player.facing;
+      return t.id !== player.id && !t.isDead && t.drivenDown !== 'falling' && ahead >= -12 && ahead <= 110 &&
+        (t.aiState === 'juggle' || (!player.grounded && !t.grounded));
+    });
+  }
+
+  /** Whether the enemy he has just punched down is on the bounce under him, still out of reach of his hand. */
+  private bouncesBelow(player: EntityState): boolean {
+    const { reachPx, behindPx } = CONFIG.player.grab.air;
+    return this.targets.some((t) => {
+      const ahead = (t.x - player.x) * player.facing;
+      return !t.isDead && t.drivenDown === 'bounced' && t.aiState === 'juggle' && t.y > player.y && ahead >= -behindPx && ahead <= reachPx;
+    });
   }
 
   /** With his back to a seal there is no room for the soldier at arm's length: Kratos steps back until there is. */
@@ -1099,17 +1124,7 @@ export class World {
       }
       if (this.strike && grabEdge) {
         const playerNow = this.entities.find((entity) => entity.id === PLAYER_ID);
-        const juggledNow = Boolean(
-          playerNow &&
-            this.targets.some(
-              (t) =>
-                t.id !== playerNow.id &&
-                !t.isDead &&
-                (t.aiState === 'juggle' || !t.grounded) &&
-                (t.x - playerNow.x) * playerNow.facing >= -12 &&
-                (t.x - playerNow.x) * playerNow.facing <= 110,
-            ),
-        );
+        const juggledNow = playerNow !== undefined && this.airborneAhead(playerNow);
         if (juggledNow || this.strike.id === 'launcher' || this.strike.id === 'ascension') {
           queueChain(this.strike, steadyDirection, 'grab');
         } else if (!STRIKES[this.strike.id].air) {
@@ -1186,6 +1201,10 @@ export class World {
           dodgeEdge = dodgePressed !== undefined;
         }
         if (magicExit) magicEdge = magicExit === 'magic';
+        if (this.bounceWait > 0) {
+          this.bounceWait = pressedNow.length > 0 || inHitstun ? 0 : this.bounceWait - 1;
+          if (this.bounceWait > 0) grabEdge = true;
+        }
         // What was pressed while a hit or a missed R1 held him runs now, unless something newer was.
         if (this.lockedPress && !inHitstun && !isCounterCommitted(player)) {
           const { action } = this.lockedPress;
@@ -1311,16 +1330,9 @@ export class World {
           player.grabTicks = 0;
           player.grabTargetId = null;
         }
-        const hasJuggledAhead = this.targets.some(
-          (t) =>
-            t.id !== player.id &&
-            !t.isDead &&
-            (t.aiState === 'juggle' || !t.grounded) &&
-            (t.x - player.x) * player.facing >= -12 &&
-            (t.x - player.x) * player.facing <= 110,
-        );
+        const hasJuggledAhead = this.airborneAhead(player);
         // Circle just before landing grabs on the deck (with an enemy in the air it is the harpoon's).
-        if (grabEdge && (!striking || airBlow) && !rolling && !player.grounded && !hasJuggledAhead) {
+        if (grabEdge && (!striking || airBlow) && !rolling && !player.grounded && !hasJuggledAhead && player.grabPhase === 'none') {
           this.queuedBlow = { button: 'grab', ticks: CONFIG.combat.feel.landingAttackBufferTicks };
         }
         // Pulsar ○ durante un golpe terrestre recuerda el agarre para encadenarlo al abrir la ventana
@@ -1378,7 +1390,12 @@ export class World {
           // also raise the strike notices, so the punch and the slam sounded twice and the first, weaker shake won.
           const grabHitstop = CONFIG.player.grab.hitstop;
           this.sweepWithToss(player);
-          if (player.grabPhase === 'pummel' && player.grabTicks === 4) {
+          const { air } = CONFIG.player.grab;
+          if (player.grabPhase === 'airgrab' && (player.grabTicks === air.stabTick || player.grabTicks === air.punchTick)) {
+            // the punch that drives him down weighs as much as the blade of the Toss
+            this.hitstopTicks = player.grabTicks === air.stabTick ? grabHitstop.stab : grabHitstop.toss;
+            this.registerImpacts(1);
+          } else if (player.grabPhase === 'pummel' && player.grabTicks === 4) {
             this.hitstopTicks = grabHitstop.punch;
             this.registerImpacts(1);
           } else if (player.grabPhase === 'stab' && player.grabTicks === CONFIG.player.grab.chain.stabImpactTick) {
@@ -1398,7 +1415,7 @@ export class World {
             this.registerImpacts(1);
           }
         }
-        const nowGrabbing = isGrabbing(player);
+        let nowGrabbing = isGrabbing(player);
         const grabBreakFreeRelease = player.grabPhase === 'recovery' && player.grabTicks === 0;
 
         if (rolling && (lightAttackEdge || heavyAttackPress)) {
@@ -1503,6 +1520,13 @@ export class World {
             if (grabAllowedForHarpoon) {
               queueChain(this.strike, steadyDirection, 'grab');
             }
+            // The launcher threw nobody up: there is nobody to spear, and Circle waits to be the plain grab.
+            const opens = strikeChainTicks(STRIKES[this.strike.id])?.opens ?? Infinity;
+            if (this.strike.id === 'launcher' && this.strike.queuedGrab && player.grounded && !hasJuggledAhead && this.strike.tick >= opens) {
+              this.strike.queued = false;
+              delete this.strike.queuedGrab;
+              this.grabQueuedTicks = 16;
+            }
             const next = chainStrike(this.strike, player, steadyDirection);
             if (next) {
               if (next.id === 'airTriangle' && this.tooLowForAirHeavy(player)) {
@@ -1519,6 +1543,22 @@ export class World {
               }
             }
           }
+        }
+        // With both in the air Circle is not the chain grab: Kratos catches him with his hand (if he is within its reach).
+        const caught = this.strike?.id === 'harpoon' && startedNow && startAirGrab(player, this.targets);
+        const waits = !caught && this.strike?.id === 'harpoon' && startedNow && !player.grounded && this.bouncesBelow(player);
+        if (waits) {
+          if (this.bounceWait === 0) this.bounceWait = CONFIG.player.grab.air.bounceWaitTicks;
+        } else if (startedNow) {
+          this.bounceWait = 0;
+        }
+        if (this.strike?.id === 'harpoon' && startedNow && player.grounded) this.strike.fromDeck = true;
+        if (caught || waits) {
+          this.strike = null;
+          this.comboGrace = null;
+          startedNow = false;
+          nowGrabbing = caught;
+          player.jumpsUsed = VERTICAL_PARAMS.maxJumps;
         }
         // Attacking in the air spends the double jump: no more jumps until he lands.
         if (this.strike && startedNow && STRIKES[this.strike.id].air && !player.grounded) {
@@ -1692,7 +1732,9 @@ export class World {
           && CONFIG.combat.feel.hoverStrikes.includes(this.comboGrace.state.id as typeof CONFIG.combat.feel.hoverStrikes[number])
           ? CONFIG.combat.feel.graceAirGravity
           : 1;
-        const strikeGravity = this.strike && !startedNow ? strikeGravityAt(STRIKES[this.strike.id], this.strike.tick + 1) : graceGravity;
+        const airGrabGravity = player.grabPhase !== 'airgrab' ? null
+          : player.grabTicks < CONFIG.player.grab.air.punchTick ? 0 : CONFIG.player.grab.air.fallGravity;
+        const strikeGravity = airGrabGravity !== null ? airGrabGravity : this.strike && !startedNow ? strikeGravityAt(STRIKES[this.strike.id], this.strike.tick + 1) : graceGravity;
         stepVertical(
           player,
           VERTICAL_PARAMS,
@@ -1895,6 +1937,8 @@ export class World {
                     target.vy >= 280 &&
                     player !== undefined &&
                     (target.vx * player.facing < 0 || Math.abs((target.x - player.x) * player.facing - 18) < 1);
+                  const wasDrivenDown = target.drivenDown === 'falling' && target.aiState === 'juggle';
+                  delete target.drivenDown;
                   target.y = platform.yTop;
                   target.vy = 0;
                   target.grounded = true;
@@ -1909,13 +1953,13 @@ export class World {
                       dust: [target.x - 12, target.x + 12],
                       shake: { px: 3, ticks: 5 },
                     };
-                  } else if (target.kind === 'legionnaire' && target.aiState === 'juggle') {
+                  } else if (target.aiState === 'juggle' && (target.kind === 'legionnaire' || wasDrivenDown)) {
                     const wasThrownFlight = Math.abs(target.vx) >= 120;
                     target.aiState = 'knockdown';
                     target.aiTicks = 0;
                     target.vx = 0;
-                    if (wasHarpoonSlam && !target.isDead) {
-                      const killedBySlam = damageEnemy(target, 15, CONFIG.enemy.legionnaire.knockdownTicks);
+                    if ((wasHarpoonSlam || wasDrivenDown) && !target.isDead) {
+                      const killedBySlam = damageEnemy(target, CONFIG.player.grab.air.slamDamage, CONFIG.enemy.legionnaire.knockdownTicks);
                       this.registerImpacts(1);
                       if (killedBySlam) {
                         target.aiState = 'death';
@@ -1930,6 +1974,8 @@ export class World {
                         target.vy = -CONFIG.player.grab.harpoonBounceVy;
                         target.vx = 0;
                       }
+                      // (killed by it, he stays as he landed)
+                      if (wasDrivenDown) target.drivenDown = 'bounced';
                       // the Harpoon's deck slam is a slam of the circle grammar: same freeze and shake as the grab's slam
                       const slamShake = CONFIG.player.grab.shake.slam;
                       this.hitstopTicks = Math.max(this.hitstopTicks, CONFIG.player.grab.hitstop.slam);

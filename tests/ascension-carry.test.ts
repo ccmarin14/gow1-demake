@@ -71,12 +71,12 @@ describe('Ascension takes the launched soldier up with Kratos', () => {
     }
   });
 
-  it('Orion\'s Harpoon still finds him in the air half a second into the flight', () => {
+  it('Circle still finds him in the air half a second into the flight', () => {
     for (const dx of [30, 60, 90]) {
       const { world, enemy } = ascend(dx, 1);
       for (let n = 0; n < 30; n += 1) world.step([]);
       const { hp } = enemy;
-      for (let n = 0; n < 40; n += 1) world.step(n < 3 ? [G] : []);
+      for (let n = 0; n < 80; n += 1) world.step(n < 3 ? [G] : []);
       assert.ok(hp - enemy.hp >= 25, `caught and slammed from ${dx} px (lost ${hp - enemy.hp})`);
     }
   });

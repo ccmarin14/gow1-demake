@@ -1,4 +1,5 @@
 import type { EntityState } from '../sim/types';
+import { drivenKey } from './grabPose';
 
 /**
  * Selecciona el cuadro del legionario según su estado de la IA (`aiState`),
@@ -77,6 +78,7 @@ export function getLegionnaireFrameKey(enemy: Readonly<EntityState>, firstBlocke
 
     case 'juggle': {
       // juggle-00 si sube (vy < 0), juggle-01 si cae (vy >= 0)
+      if (enemy.drivenDown) return drivenKey(enemy);
       return enemy.vy < 0 ? 'legionnaire-juggle-00' : 'legionnaire-juggle-01';
     }
 
@@ -91,6 +93,8 @@ export function getLegionnaireFrameKey(enemy: Readonly<EntityState>, firstBlocke
     }
 
     case 'death': {
+      // driven down out of the air grab he is lying from the start
+      if (enemy.drivenDown) return 'legionnaire-death-02';
       // 3 cuadros: desmoronamiento en ~40 ticks; death-02 se sostiene tendido
       const frame = Math.min(Math.floor(enemy.aiTicks / 8), 2);
       return `legionnaire-death-0${frame}`;

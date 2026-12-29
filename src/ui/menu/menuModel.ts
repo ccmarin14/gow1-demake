@@ -265,6 +265,7 @@ const MOVE_GROUPS: readonly MoveGroup[] = [
         combo: [{ button: 'triangle' }],
         strikes: ['airTriangle'],
       },
+      { name: 'Agarre aéreo', description: 'Los dos en el aire, de cerca.', combo: [{ button: 'circle' }] },
       {
         name: 'Arpón de Orión',
         description: 'Con el enemigo ya lanzado.',

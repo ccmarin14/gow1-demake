@@ -69,6 +69,8 @@ export function kratosGrabFrameKey(player: Readonly<EntityState>): string | null
       if (t < 4) return 'kratos-grab-hold';
       if (t < grab.slamImpactTick - 5) return 'kratos-grab-slam-a';
       return t < grab.slamImpactTick ? 'kratos-grab-slam-c' : 'kratos-grab-slam-b';
+    case 'airgrab':
+      return airGrabFrameKey(t);
     case 'recovery':
       // The chain killed him (the victim is still his target): he gets up from his knee, or lets go of the punched body
       if (player.grabTargetId !== null) {
@@ -79,6 +81,19 @@ export function kratosGrabFrameKey(player: Readonly<EntityState>): string | null
     default:
       return null;
   }
+}
+
+/** Hanging in the air: hand out, blade up, in, arms open as he swings him out, both back to pull, and the fist down. */
+function airGrabFrameKey(t: number): string {
+  const { reachTicks, stabTick, swingTick, punchTick } = CONFIG.player.grab.air;
+  if (t < reachTicks) return 'kratos-aq2-a';
+  if (t < stabTick) return 'kratos-aq1-a';
+  if (t < swingTick) return 'kratos-airtri-c';
+  const k = (t - swingTick) / (punchTick - swingTick);
+  if (k < 0.15) return 'kratos-aq1-b';
+  if (k < 0.5) return 'kratos-aq2-b';
+  if (k < 1) return 'kratos-airtri-m1';
+  return t < punchTick + 6 ? 'kratos-aq3-b' : 'kratos-air-01';
 }
 
 /** Kratos' body in the spin: over his head, leaning back against the weight, low as it passes, arms out after it. */
@@ -95,7 +110,7 @@ function spinFrameKey(t: number): string {
 
 /** What besides his own state decides how he is drawn. */
 export interface KratosActs {
-  readonly strike: Readonly<Pick<StrikeSnapshot, 'id' | 'tick' | 'facing'>> | null;
+  readonly strike: Readonly<Pick<StrikeSnapshot, 'id' | 'tick' | 'facing' | 'fromDeck'>> | null;
   readonly openingChest: boolean;
 }
 export const NO_ACTS: KratosActs = { strike: null, openingChest: false };
@@ -106,7 +121,8 @@ export function kratosFrameKey(player: Readonly<EntityState>, { strike, openingC
   if (strike) {
     // Strike body pose by phase (D-37); the weapon layer draws the blades.
     if (strike.id === 'harpoon' && player.grounded) {
-      if (strike.tick < 6) return 'kratos-grab-lunge';
+      // the arm up as the blade flies at him, then both pull him down
+      if (strike.tick < 6) return strike.fromDeck ? 'kratos-grab-slam-a' : 'kratos-grab-lunge';
       return strike.tick < 11 ? 'kratos-grab-throw-b' : 'kratos-grab-slam-b';
     }
     return `kratos-${strikePoseAt(STRIKES[strike.id], strike.tick)}`;

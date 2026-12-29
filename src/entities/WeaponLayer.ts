@@ -33,6 +33,7 @@ import {
 import { drawStrikeChain } from './chainLinks';
 import { PixelLayer } from './pixelLayer';
 import { WINDOW_ABOVE, WINDOW_H, WINDOW_LEFT, WINDOW_W } from './strikeWindow';
+import { drawHarpoonUp, type HarpoonUpView } from '../scene/harpoonUp';
 
 /** Sprite canvas of Kratos; anchors are in its pixels, origin top-left. */
 const CANVAS_W = 64;
@@ -116,8 +117,8 @@ export class WeaponLayer {
     this.groundFires = scene.add.graphics().setDepth(DEPTH_TRAIL_FRONT);
   }
 
-  /** `bladesOut`: both blades are at the end of the Toss chains (`TossChainLayer`), neither in hand nor on the back. */
-  update(player: Readonly<EntityState> | null, frameKey = '', strike: Readonly<StrikeSnapshot> | null = null, bladesOut = false): void {
+  /** `harpoonUp`: the harpoon thrown from the deck, with a hand track of its own. `bladesOut`: both blades are at the end of the Toss chains (`TossChainLayer`), neither in hand nor on the back. */
+  update(player: Readonly<EntityState> | null, frameKey = '', strike: Readonly<StrikeSnapshot> | null = null, bladesOut = false, harpoonUp: HarpoonUpView | null = null): void {
     const alive = CONFIG.presentation.weaponArt && player !== null && !player.isDead;
     const striking = alive && strike !== null && this.directions.keys.length > 0;
     const isGrabStab =
@@ -128,13 +129,17 @@ export class WeaponLayer {
       (player.grabPhase === 'floorhold' ||
         player.grabPhase === 'stab' ||
         player.grabPhase === 'finisher_qte' ||
+        (player.grabPhase === 'airgrab' && player.grabTicks >= CONFIG.player.grab.air.reachTicks && player.grabTicks < CONFIG.player.grab.air.swingTick) ||
         (player.grabPhase === 'throw' && player.grabTicks >= CONFIG.player.grab.toss.raiseFrom && player.grabTicks < CONFIG.player.grab.toss.releaseTick)) &&
       this.directions.keys.length > 0;
     const guarding =
       alive && !striking && player !== null && player.guardPhase !== 'none' && this.directions.keys.length > 0;
 
-    this.updateBackBlades(alive && !striking && !bladesOut ? player : null, frameKey, isGrabStab, guarding);
-    if (striking && player && strike) {
+    const fromDeck = striking && strike?.fromDeck === true;
+    this.updateBackBlades(alive && (!striking || fromDeck) && !bladesOut ? player : null, frameKey, isGrabStab || harpoonUp !== null, guarding);
+    if (fromDeck && player) {
+      this.drawHarpoonFromDeck(player, harpoonUp);
+    } else if (striking && player && strike) {
       this.drawStrike(player, strike);
     } else if (isGrabStab && player) {
       this.drawGrabStab(player, frameKey);
@@ -196,6 +201,18 @@ export class WeaponLayer {
     const middle = grabBladePoint(player, frameKey, deg, 0.5);
     this.nearBlade.setDepth(DEPTH_BLADE);
     this.placeBlade(this.nearBlade, middle, deg, facing);
+  }
+
+  /** One blade up at the enemy on its chain; the other stays on his back. */
+  private drawHarpoonFromDeck(player: Readonly<EntityState>, view: HarpoonUpView | null): void {
+    this.hideStrike();
+    if (!view || !this.nearBlade || !this.chain) return;
+    this.chain.setWindow(Math.round(player.x) - WINDOW_LEFT, Math.round(player.y) - WINDOW_ABOVE);
+    this.chain.setDepth(DEPTH_CHAIN);
+    drawHarpoonUp(this.chain, view);
+    this.chain.flush();
+    this.nearBlade.setDepth(DEPTH_BLADE);
+    this.placeBlade(this.nearBlade, [view.blade[0], view.blade[1]], view.deg, player.facing === -1 ? -1 : 1);
   }
 
   /** Both blades raised in front of Kratos during guard. */

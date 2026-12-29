@@ -504,7 +504,7 @@ describe('combat grab with Circle / L key (BL-06, D-42)', () => {
     assert.equal(victim.x, p.x + CONFIG.player.grab.holdDistancePx);
   });
 
-  it('chains Orion\'s Harpoon reliably from Ascension in mid-air and slams the enemy onto the deck with impact', () => {
+  it('catches the enemy of Ascension with his hand in mid-air and drives him onto the deck with impact', () => {
     const world = createWorld();
     const p = getPlayer(world);
     const victim = getEnemy(world);
@@ -523,20 +523,20 @@ describe('combat grab with Circle / L key (BL-06, D-42)', () => {
 
     // Pulsar ○ ('grab') en pleno vuelo de Ascension
     world.step(['grab']);
-    assert.equal(world.snapshot().strike?.id, 'harpoon', 'Ascension immediately transitions to Orion\'s Harpoon on Circle');
+    assert.equal(p.grabPhase, 'airgrab', 'with both in the air Circle is the air grab, not the chain grab from the deck');
 
     let sawDeckImpact = false;
     // He is slammed from Kratos' height, then the bounce takes him down again.
-    for (let i = 0; i < 48; i += 1) {
+    for (let i = 0; i < 90; i += 1) {
       world.step([]);
       if (world.consumeStrikeImpactNotice()) {
         sawDeckImpact = true;
       }
     }
-    assert.equal(victim.grounded, true, 'harpooned enemy slammed onto deck from mid-air');
-    assert.equal(victim.aiState, 'knockdown', 'enemy in knockdown after mid-air harpoon slam');
+    assert.equal(victim.grounded, true, 'driven onto the deck from mid-air');
+    assert.equal(victim.aiState, 'knockdown', 'he ends lying down');
     assert.ok(sawDeckImpact, 'deck slam emits dust and camera shake impact notice');
-    assert.equal(victim.hp, 60 - 10 - 10 - 15, 'deals launcher (10) + harpoon (10) + deck slam (15) damage');
+    assert.equal(victim.hp, 60 - 10 - 6 - 4 - 15, 'launcher (10), stab (6), punch (4) and deck (15)');
   });
 });
 

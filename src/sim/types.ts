@@ -109,6 +109,8 @@ export interface StrikeSnapshot {
   facing: -1 | 1;
   /** Ids already hit by this strike. */
   hits: string[];
+  /** Harpoon only: Kratos threw it up from the deck. */
+  fromDeck?: true;
   /** The attack was pressed again early: the chained strike starts when its window opens. */
   queued: boolean;
   /** Direction held with the queued press: the next strike turns that way. */
@@ -188,6 +190,7 @@ export interface EntityState {
     | 'heavy_slash'
     | 'recover'
     | 'hitstun'
+    /** In the air because of Kratos: only his blows and throws set it, and Circle from the deck looks for it. */
     | 'juggle'
     | 'knockdown'
     | 'get_up'
@@ -221,7 +224,7 @@ export interface EntityState {
   magicUnlocked?: boolean;
   /** Last press made as the wave dies: it runs as soon as the recovery can be cut (`leaveMagic`). */
   magicBuffer?: GameAction;
-  grabPhase: 'none' | 'whiff' | 'hold' | 'pummel' | 'floorhold' | 'stab' | 'slam' | 'throw' | 'break' | 'recovery' | 'finisher_qte' | 'finisher_slam';
+  grabPhase: 'none' | 'whiff' | 'hold' | 'pummel' | 'floorhold' | 'stab' | 'slam' | 'throw' | 'break' | 'recovery' | 'finisher_qte' | 'finisher_slam' | 'airgrab';
   grabTicks: number;
   grabTargetId: string | null;
   /** Taps of the Circle chain so far: 1..3 punches, 4 the throw to the floor, 5..8 the stabs. */
@@ -242,6 +245,8 @@ export interface EntityState {
   heldLying?: boolean;
   /** Killed by the throw of the Toss: the body keeps flying until it lands. */
   thrownDead?: boolean;
+  /** Punched down out of the air grab: until he hits the deck nothing catches him again; then he bounces, lying. */
+  drivenDown?: 'falling' | 'bounced';
   /** Enemy-only: how far he notices Kratos while the block that sent him is closed; without it, as his kind does. */
   alertRange?: number;
   /** Archers: height of the platform they shoot from; up there they do not walk. */

@@ -2448,7 +2448,9 @@ export function stepStrike(
         target.aiTicks = 0;
       }
     }
-    result.hits.push({ target, x: contact[0], y: contact[1], last: !def.impact && touching.window === lastHitWindow(def), material });
+    // (thrown up from the deck, the blade is stuck in his chest: `harpoonUp.ts`)
+    const [x, y] = state.fromDeck ? [target.x, target.y - 24] : contact;
+    result.hits.push({ target, x, y, last: !def.impact && touching.window === lastHitWindow(def), material });
   }
   // One-shot effects of a phase starting on this tick (flash, dust, shake).
   const { phase, start } = strikePhaseAt(def, state.tick);

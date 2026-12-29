@@ -6,7 +6,7 @@
 import ARCHER_ANCHORS from '../assets/archer-anchors.json' with { type: 'json' };
 import { ARCHER_KEY } from '../assets/manifest';
 import { CONFIG } from '../config';
-import { tumbleFrame, victimPose } from '../scene/grabPose';
+import { drivenKey, ownFrame, tumbleFrame, victimPose } from '../scene/grabPose';
 import { isOnPost, shotAt } from '../sim/archer';
 import type { ArrowState, EntityState } from '../sim/types';
 
@@ -129,6 +129,7 @@ export class ArcherActor {
     if ((archer.aiState === 'juggle' || archer.thrownDead) && Math.abs(archer.vx) >= TUMBLE_VX) {
       return { key: tumbleFrame(archer), flipX: archer.vx < 0 };
     }
+    if (archer.drivenDown) return { key: ownFrame(archer, drivenKey(archer)), flipX };
     return { key: archer.vy < 0 ? 'archer-air-00' : 'archer-air-01', flipX };
   }
 }
