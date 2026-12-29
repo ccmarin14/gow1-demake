@@ -3,7 +3,7 @@ FUENTES Y LICENCIAS DE LOS SONIDOS GRABADOS (blows/*.mp3 y world/*.mp3)
 Todos los sonidos salen de grabaciones reales, recortadas, afinadas y mezcladas por scripts/audio/build.mjs. No hay osciladores, ruido
 generado ni audio de ningún juego.
 
-Las 87 grabaciones usadas son CC0 1.0 (dominio público): https://creativecommons.org/publicdomain/zero/1.0/
+Las 89 grabaciones usadas son CC0 1.0 (dominio público): https://creativecommons.org/publicdomain/zero/1.0/
 Permite usarlas, modificarlas y publicarlas, también en un juego comercial, sin obligación de dar crédito.
 La licencia es la que declara la ficha de cada colección en Internet Archive. Las de USC Cinema / Sunset Editorial las subió una
 cuenta de Internet Archive; no se comprobó por otra vía la cesión de derechos.
@@ -26,6 +26,10 @@ cuenta de Internet Archive; no se comprobó por otra vía la cesión de derechos
   Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Gore
 - GOREBone-Samsung Galaxy Smartphone, CU_Breaking Bones, Flesh Crunching_Nicholas Judy_TDC.wav
   Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Gore
+- HORNTrad-Samsung Galaxy Smartphone, CU_Viking War_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Horns
+- MAGPoof-Samsung Galaxy Smartphone, CU_Fire_Nicholas Judy_TDC.wav
+  Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Magic
 - MUSCChim-Tascam DR05, CU_Wind Chimes, Large, Pentatonic, Ringing_Nicholas Judy_TDC.wav
   Nicholas A. Judy (The Designer's Choice). https://archive.org/details/Designers-Choice-Collection-Musical
 - MUSCPerc-Blue Snowball Microphone, CU_Desktop Drums, Big Drum, Hits, Bangs, Soft, Hard_Nicholas Judy_TDC.wav
