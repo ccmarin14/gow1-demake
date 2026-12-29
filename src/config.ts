@@ -1120,7 +1120,6 @@ export const CONFIG = {
       roar: { baseFreq: 55, durationMs: 600 },
       orb: { frequencies: [523.25, 659.25, 783.99], durationMs: 150 },
       chest: { startFreq: 150, endFreq: 400, durationMs: 300 },
-      victory: { chord: [261.63, 329.63, 392.00, 523.25], durationMs: 800 },
     },
   },
 } as const;

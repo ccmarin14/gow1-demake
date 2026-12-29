@@ -36,7 +36,6 @@ export const WORLD_RECORDINGS = {
   torch: { collection: 'Red_Library_Fire', path: 'R27-33-Torch Pulled Back and Forth.wav', author: RED, sha1: '53445facc3179946e045c1e8fe5614669f209cc3' },
   torchLit: { collection: 'Red_Library_Fire', path: 'R09-72-Lighting of Torch.wav', author: RED, sha1: '83fcf5f7588cc03992844915c16c3035bd2221f4' },
   flare: { collection: 'SSE_Library_FIRE', path: 'WHOOSH/FIREWhsh_Flare whoosh_CS_USC.wav', author: RED, sha1: '08e778bcd1dca20329b5bc31f6c8797cb153799c' },
-  firePoof: { collection: 'Designers-Choice-Collection-Magic', path: 'MAGIC/POOF/MAGPoof-Samsung Galaxy Smartphone, CU_Fire_Nicholas Judy_TDC.wav', author: TDC, sha1: 'fa0acccd8398397d1838e7973b798ff01a8e39d9' },
   teslaSparks: { collection: 'Designers-Choice-Collection-Electricity', path: 'ELECTRICITY/ARC/ELECArc-Samsung Galaxy Smartphone, CU_Tesla Coil, Sparking, Bursts_Nicholas Judy_TDC.wav', author: TDC, sha1: '504c605097f8b73add5fa1c25b0cb3fd6302c8d9' },
   arcs: { collection: 'Designers-Choice-Collection-Electricity', path: 'ELECTRICITY/MISC/ELECMisc-MCU_Electrical Arcs, Sparks, Zaps_Nicholas Judy_TDC.wav', author: TDC, sha1: 'f10f3d035e5f4598de0ff9450fb827c460d493bd' },
   teslaHum: { collection: 'SSE_Library_ELECTRICITY', path: 'BUZZ & HUM/ELECBuzz_Tesla coil hum_CHS_USC.wav', author: RED, sha1: '46e669943ed5ef543f2166e9ad165a29ff4de315' },
@@ -53,7 +52,6 @@ export const WORLD_RECORDINGS = {
   explosion: { collection: 'Red_Library_Explosions', path: 'R09-48-Huge Explosion with Wood and Sand Debris.wav', author: RED, sha1: '58ba967be20efc955a9b50b051b4b70f0da57698' },
   deckSplash: { collection: 'Red_Library_Water_1', path: 'R23-08-Splashing on Deck.wav', author: RED, sha1: '4d6171eeeb4fb26bebdafa16d3c48a2e98f84d2d' },
   rocks: { collection: 'SSE_Library_NATURAL_DISASTER', path: 'AVALANCHE/NATDAval_Rocks falling_CS_USC.wav', author: RED, sha1: 'ad625442d79a06e1d6935b17770e58d689ef1045' },
-  vikingHorn: { collection: 'Designers-Choice-Collection-Horns', path: 'HORNS/TRADITIONAL/HORNTrad-Samsung Galaxy Smartphone, CU_Viking War_Nicholas Judy_TDC.wav', author: TDC, sha1: '49a532d37601098b6f3100969fad67c2ec176f53' },
   metalGong: { collection: 'Designers-Choice-Collection-Bells', path: 'BELLS/GONG/BELLGong-Blue Snowball Microphone, CU_Metal, Ringing, Various_The Designer\'s Choice_GNRL1.wav', author: TDC, sha1: 'a45535c2541db19728d843d8a4fe407cc69cfe77' },
   meditation: { collection: 'Designers-Choice-Collection-Bells', path: 'BELLS/MISC/BELLMisc-Blue Snowball Microphone, CU_Meditation Chime, Ring_Nicholas Judy_TDC.wav', author: TDC, sha1: '2e819a4d4b618a5f538b461307e49baeff89d12d' },
   windChimes: { collection: 'Designers-Choice-Collection-Musical', path: 'MUSICAL/CHIME/MUSCChim-Tascam DR05, CU_Wind Chimes, Large, Pentatonic, Ringing_Nicholas Judy_TDC.wav', author: TDC, sha1: '10d37e93d6a2eeceea6c191a919b537e06b9d95e' },
@@ -103,7 +101,6 @@ export const WORLD_BANKS = {
   torch: cuts('torch', 3.425, 15.892, 9.591, 12.261),
   hiss: cuts('torchLit', 45.768, 48.684),
   flare: cuts('flare', 0.231),
-  poof: cuts('firePoof', 0.057),
   spark: cuts('teslaSparks', 6.481, 12.436, 4.588, 8.838),
   arc: cuts('arcs', 49.09, 54.87, 53.378, 6.551),
   // thunder
@@ -124,7 +121,6 @@ export const WORLD_BANKS = {
   grind: cuts('r2607', 27.2, 65.25),
   hull: cuts('shipCreak', 62.3, 20.053, 37.779, 51.537),
   // bronze, horn and drum
-  horn: cuts('vikingHorn', 17.444, 19.736, 13.673, 0.06),
   gong: cuts('metalGong', 48.166, 38.93, 57.555),
   bowl: cuts('meditation', 0.03),
   chimes: cuts('windChimes', 7.009, 35.405, 16.864, 48.353),
