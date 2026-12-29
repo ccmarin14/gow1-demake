@@ -383,6 +383,11 @@ export const CONFIG = {
     height: INTERNAL_HEIGHT,
   },
   sim: {
+    /**
+     * What a blow turned away does to time (D-71): the world stops for `freezeMs`, goes on at `speed` for `slowMs` and
+     * comes back to its pace over `easeMs`. An attack, a jump or a roll pressed brings it back early, from `holdMs` on.
+     */
+    parryTime: { freezeMs: 70, speed: 0.22, slowMs: 430, easeMs: 240, holdMs: 200 },
     tickRate: TICK_RATE,
     tickMicros: TICK_MICROS,
     maxCatchUpTicks: 5,
@@ -1041,6 +1046,25 @@ export const CONFIG = {
       speedMin: 60,
       speedMax: 180,
       depth: 35,
+    },
+    /** What is seen where the blades meet when a blow is turned away (D-71). */
+    parryClash: {
+      /** Where the blades meet, from Kratos' feet (px). */
+      ahead: 17,
+      up: 29,
+      sparks: 34,
+      starPx: 26,
+      ringPx: 46,
+      shake: { ms: 190, px: 4.5 },
+      /** The world goes dark behind the fighters while time is slow, and white for an instant at the clash. */
+      dimAlpha: 0.5,
+      flashAlpha: 0.32,
+      get flashScale() {
+        return flashScale;
+      },
+      colors: { core: 0xffffff, hot: 0xffe9a8, gold: 0xffb938, ember: 0xe0561b, edge: 0x7a1d10 },
+      dimDepth: -0.08,
+      depth: 36,
     },
     parryFlash: {
       durationTicks: 8,

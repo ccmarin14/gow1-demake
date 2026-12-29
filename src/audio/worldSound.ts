@@ -4,7 +4,7 @@ import type { MenuCue } from '../ui/menu/menuNav';
 export const WORLD_SOUND_NAMES = [
   'menuMove', 'menuChoose', 'menuBack', 'menuRefuse', 'menuTab', 'menuThunder',
   'stormWind', 'stormRain', 'stormSea', 'stormThunder',
-  'stepRun', 'stepWalk', 'jump', 'jumpDouble', 'landSoft', 'landHard', 'roll', 'guardUp', 'kratosHurt', 'kratosDeath',
+  'stepRun', 'stepWalk', 'jump', 'jumpDouble', 'landSoft', 'landHard', 'roll', 'guardUp', 'parryClash', 'kratosHurt', 'kratosDeath',
   'grabLunge', 'grabClamp', 'tossTurn',
   'stepSoldier', 'soldierSlash', 'soldierHeavySlash', 'soldierWound', 'soldierGroan', 'soldierDeath', 'soldierAppear',
   'archerDraw', 'archerLoose', 'archerStep', 'archerBack', 'archerTurn', 'archerDeath',
