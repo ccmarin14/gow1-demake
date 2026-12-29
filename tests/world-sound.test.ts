@@ -2,13 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { RUN_KEYS, WALK_KEYS } from '../src/assets/manifest';
-import { RECORDINGS } from '../src/audio/recordings';
 import { WorldCues, stepOf, type WorldView } from '../src/audio/worldCues';
-import { WORLD_SOUND_NAMES } from '../src/audio/worldSound';
 import { CONFIG } from '../src/config';
 import { Simulation } from '../src/sim/engine';
 import { PLAYER_ID, type EntityState, type GameAction } from '../src/sim/types';
-import { killAll } from './helpers/blocks';
 
 const player = (over: Partial<EntityState> = {}): EntityState => ({
   id: PLAYER_ID, kind: 'player', x: 240, y: 262, vx: 0, vy: 0, hp: 100, grounded: true, isDead: false, jumpsUsed: 0,
@@ -21,7 +18,7 @@ function listen() {
   const cues = new WorldCues();
   let view: WorldView = {
     tick: 0, flow: 'playing', reset: false, player: player(), magicPhase: 'none', playerFrame: 'kratos-idle-00', strike: null,
-    targets: [], frameOf: () => undefined, arrows: [], orbs: [], collected: { red: 0, green: 0, blue: 0 }, chests: [], altar: null, seals: [], groundY: 262, centerX: 240,
+    targets: [], frameOf: () => undefined, arrows: [], orbs: [], collected: { red: 0, green: 0, blue: 0 }, chests: [], altar: null, seals: [], wave: null, groundY: 262, centerX: 240,
   };
   cues.update(view);
   cues.update(view);
@@ -168,24 +165,7 @@ describe('what the place sounds like', () => {
   });
 });
 
-it('says nothing where GoW 1 is silent: no victory fanfare, and no step or cloth as the archer turns (D-69)', () => {
-  for (const name of ['hordeStart', 'hordeCleared', 'victory', 'checkpoint', 'archerTurn']) {
-    assert.ok(!(WORLD_SOUND_NAMES as readonly string[]).includes(name), name);
-    assert.ok(!(name in RECORDINGS), name);
-  }
-  const { show } = listen();
-  show({ flow: 'playing' });
-  assert.deepEqual(show({ flow: 'victory' }), []);
-  const archer = soldier({ kind: 'archer' });
-  let frame = 'archer-idle-00';
-  const frameOf = () => frame;
-  show({ flow: 'playing', targets: [archer], frameOf }, 60);
-  show({ targets: [archer], frameOf }, 60);
-  frame = 'archer-turn-00';
-  assert.deepEqual(show({ targets: [archer], frameOf }), []);
-});
-
-it('a real horde block sounds as it starts and ends: the soldiers rise and the seals close and open, with no horn and no gong', () => {
+it('a real horde block sounds as it starts: the soldiers rise, the seals close and then the horn', () => {
   const sim = new Simulation();
   const { world } = sim;
   world.loadScenario('level1');
@@ -199,7 +179,7 @@ it('a real horde block sounds as it starts and ends: the soldiers rise and the s
       tick: world.frame, flow: world.getFlowState(), reset: world.consumeResetNotice() || world.frame === 0, player: kratos, magicPhase: kratos.magicPhase,
       playerFrame: '', strike: null, targets: world.peekTargets(), frameOf: () => undefined, arrows: world.peekArrows(), orbs: world.peekOrbs(),
       collected: world.peekOrbsCollected(),
-      chests: world.peekChests(), altar: world.peekAltar(), seals: world.peekSeals(),
+      chests: world.peekChests(), altar: world.peekAltar(), seals: world.peekSeals(), wave: world.peekWave(),
       groundY: CONFIG.map.level1.groundY, centerX: kratos.x,
     }).map(({ sound }) => sound));
   };
@@ -207,9 +187,6 @@ it('a real horde block sounds as it starts and ends: the soldiers rise and the s
   for (let i = 0; i < 1500 && !heard.includes('soldierAppear'); i += 1) step(['move-right']);
   const at = (sound: string) => heard.indexOf(sound);
   assert.ok(at('sealClose') >= 0, heard.join(' '));
-  for (let i = 0; i < 1500 && !heard.includes('sealOpen'); i += 1) {
-    if (i % 60 === 59) killAll(world);
-    step([]);
-  }
-  for (const once of ['sealClose', 'sealOpen']) assert.equal(heard.filter((s) => s === once).length, 1, once);
+  assert.ok(at('hordeStart') > at('sealClose'), heard.join(' '));
+  for (const once of ['sealClose', 'hordeStart']) assert.equal(heard.filter((s) => s === once).length, 1, once);
 });

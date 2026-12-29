@@ -650,6 +650,7 @@ export class ShellScene extends Phaser.Scene {
     const chkNotice = this.simulation.world.consumeCheckpointNotice();
     if (chkNotice) {
       this.checkpointBannerTimer = 2.0;
+      this.soundManager.playWorld([{ sound: 'checkpoint', x: player?.x }]);
       this.checkpointBannerText?.setText('PUNTO DE CONTROL ALCANZADO');
     }
     if (this.checkpointBannerTimer > 0) {
@@ -731,6 +732,7 @@ export class ShellScene extends Phaser.Scene {
       chests: world.peekChests(),
       altar: world.peekAltar(),
       seals: world.peekSeals(),
+      wave: world.peekWave(),
       groundY: CONFIG.map.level1.groundY,
       centerX: this.cameras.main.scrollX + CONFIG.internal.width / 2,
     }));

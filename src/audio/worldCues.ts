@@ -3,7 +3,7 @@ import type { AltarState } from '../sim/altar';
 import type { OrbCounts } from '../sim/orbs';
 import type { SealState } from '../sim/seal';
 import type { StrikeId } from '../sim/strike';
-import type { ArrowState, ChestState, EntityState, GameFlowState, OrbState } from '../sim/types';
+import type { ArrowState, ChestState, EntityState, GameFlowState, OrbState, WaveState } from '../sim/types';
 import type { HeldSound, WorldCue, WorldSound } from './worldSound';
 
 /** What there is to hear on one screen frame: the state of the world and what each one is drawn with. */
@@ -28,6 +28,7 @@ export interface WorldView {
   chests: readonly Readonly<ChestState>[];
   altar: Readonly<AltarState> | null;
   seals: readonly Readonly<SealState>[];
+  wave: Readonly<WaveState> | null;
   groundY: number;
   /** World x of the middle of the screen. */
   centerX: number;
@@ -60,6 +61,7 @@ interface Seen {
   hp: number;
   dead: boolean;
   step: string | null;
+  turning: boolean;
 }
 
 /** `kratos-run-long-05` → `kratos-run-long:1`: which foot of which gait is down; null if he is not walking. */
@@ -84,6 +86,7 @@ export class WorldCues {
   private chests = new Map<string, ChestState['state']>();
   private altar: AltarState['phase'] | null = null;
   private seals: SealState['phase'][] = [];
+  private wave: { index: number; phase: WaveState['phase'] } | null = null;
   private readonly lastAt = new Map<WorldSound, number>();
   private cues: WorldCue[] = [];
   /** What has to be sounding now. */
@@ -176,6 +179,7 @@ export class WorldCues {
       const frame = view.frameOf(id);
       const step = enemy.grounded ? stepOf(frame) : null;
       if (seen && step && step !== before.step) this.say(view, archer ? (step.includes('back') ? 'archerBack' : 'archerStep') : 'stepSoldier', x);
+      if (seen && !before.turning && isTurning(frame)) this.say(view, 'archerTurn', x);
 
       const dead = isDead(enemy);
       // the Rip leaves him no voice
@@ -235,6 +239,13 @@ export class WorldCues {
     if (closing) this.say(view, 'sealClose', closing.x);
     if (opening) this.say(view, 'sealOpen', opening.x);
 
+    const { wave } = view;
+    const over = (phase: WaveState['phase'] | undefined): boolean => phase === 'cleared' || phase === 'complete';
+    if (wave && !over(wave.phase) && (!this.wave || this.wave.index !== wave.waveIndex || over(this.wave.phase))) {
+      this.say(view, 'hordeStart', undefined, { delay: closing ? 0.55 : 0 });
+    }
+    if (wave && this.wave && over(wave.phase) && !over(this.wave.phase)) this.say(view, 'hordeCleared');
+
     if (view.altar?.phase === 'lit' && this.altar === 'asleep') this.say(view, 'altarLight', view.altar.x);
     if (view.altar?.phase === 'giving' && this.altar === 'lit') this.say(view, 'altarGift', view.altar.x);
 
@@ -252,6 +263,7 @@ export class WorldCues {
   private hearFlow(view: WorldView): void {
     const ended = this.flow === 'gameover' || this.flow === 'victory';
     if (view.flow === 'gameover' && this.flow !== 'gameover') this.say(view, 'youDied', undefined, { delay: DEFEAT_DELAY });
+    if (view.flow === 'victory' && this.flow !== 'victory') this.say(view, 'victory');
     if (view.flow === 'playing' && (ended || (view.reset && this.flow !== 'title'))) this.say(view, 'restart');
   }
 
@@ -273,14 +285,16 @@ export class WorldCues {
     this.flow = view.flow;
     this.enemies = new Map(view.targets.map((enemy) => {
       const frame = view.frameOf(enemy.id);
-      return [enemy.id, { aiState: enemy.aiState, hp: enemy.hp, dead: isDead(enemy), step: stepOf(frame) }];
+      return [enemy.id, { aiState: enemy.aiState, hp: enemy.hp, dead: isDead(enemy), step: stepOf(frame), turning: isTurning(frame) }];
     }));
     this.arrows = new Map(view.arrows.map((arrow) => [arrow.id, { arrow: { ...arrow }, heard: this.arrows.get(arrow.id)?.heard ?? false }]));
     this.collected = { ...view.collected };
     this.chests = new Map(view.chests.map((chest) => [chest.id, chest.state]));
     this.altar = view.altar?.phase ?? null;
     this.seals = view.seals.map((seal) => seal.phase);
+    this.wave = view.wave && { index: view.wave.waveIndex, phase: view.wave.phase };
   }
 }
 
 const isDead = (enemy: Readonly<EntityState>): boolean => enemy.isDead || enemy.aiState === 'death';
+const isTurning = (frame: string | undefined): boolean => frame?.startsWith('archer-turn') ?? false;

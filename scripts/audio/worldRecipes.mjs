@@ -137,6 +137,10 @@ const SOLDIERS = {
   archerBack: (i) => [0.3, [
     [0, 'quickStep', i + 1, 0, { len: 0.16, st: 1, hp: 120, lp: 2200, fadeOut: 0.7 }],
     [0.02, 'drag', i, -4, { len: 0.2, st: 3, hp: 400, lp: 4500, fadeIn: 0.05, fadeOut: 0.6 }]], -38],
+  archerTurn: (i) => [0.3, [
+    [0, 'cloth', i + 1, 0, { len: 0.2, st: 2, hp: 300, lp: 5000, fadeIn: 0.02 }],
+    [0.04, 'quickStep', i, -2, { len: 0.16, st: 1, hp: 120, lp: 2600 }],
+    [0.03, 'leather', i + 1, -5, { len: 0.12, st: 3, hp: 400, lp: 5000 }]], -36],
   // drier and higher than the soldier: a thin body and a bow that falls
   archerDeath: (i) => [1.2, [
     [0, 'grunt', i, 0, { len: 0.7, st: -4, glide: -2, hp: 100, lp: 5000, fadeOut: 0.6 }],
@@ -243,6 +247,16 @@ const HORDES = {
     [0.05, 'rubble', i, -4, { len: 0.5, st: -2, hp: 400, lp: 9000, fadeOut: 0.6 }, 0.25],
     [0.24, 'rubble', i + 2, -7, { len: 0.5, st: 0, hp: 500, lp: 9000, fadeIn: 0.02, fadeOut: 0.6 }, -0.25],
     [0.04, 'torch', i, -5, { len: 1.1, st: -4, glide: -5, hp: 60, lp: 3000, fadeIn: 0.03, fadeOut: 0.8 }]], -19.5],
+  hordeStart: (i) => [2, [
+    [0, 'horn', i, 0, { len: 1.6, st: -7, hp: 60, lp: 4000, fadeIn: 0.05, fadeOut: 0.5 }],
+    [0.02, 'horn', i + 1, -5, { len: 1.5, st: -14, hp: 50, lp: 1400, fadeIn: 0.08, fadeOut: 0.5 }, 0.15],
+    [0, 'drum', i, -5, { len: 0.5, st: -14, lp: 900, fadeOut: 0.8 }],
+    [0.42, 'drum', i + 1, -8, { len: 0.5, st: -14, lp: 900, fadeOut: 0.8 }]], -21],
+  hordeCleared: (i) => [2.2, [
+    [0, 'drum', i, 0, { len: 0.6, st: -15, lp: 800, fadeOut: 0.8 }],
+    [0, 'ram', i, -2, { len: 0.4, st: -7, lp: 220, fadeOut: 0.8 }],
+    [0.02, 'gong', i, -7, { len: 2, st: -17, lp: 2500, fadeIn: 0.02, fadeOut: 0.85 }],
+    [0.05, 'poof', 0, -6, { len: 0.7, st: -5, lp: 900, fadeOut: 0.8 }]], -22],
 };
 
 /** What reaches Kratos when the orbs do: one gust of air, with a soft body and no note. `st` places it and `air` (dB) is its hiss. */
@@ -295,6 +309,21 @@ const MOMENTS = {
     [0, 'swish', 4, 0, { len: 0.5, st: -8, glide: 8, hp: 50, lp: 2500, pre: 0.1, fadeIn: 0.15, fadeOut: 0.3 }],
     [0.3, 'drum', i, 1, { len: 0.6, st: -14, lp: 1000, fadeOut: 0.8 }],
     [0.3, 'sheath', i, -9, { len: 0.36, st: -5, hp: 400, lp: 8000, fadeIn: 0.02, fadeOut: 0.8 }, 0.1]], -23],
+  checkpoint: (i) => [2.6, [
+    [0, 'bowl', 0, 0, { len: 2.5, st: 0, hp: 80, lp: 9000, fadeOut: 0.6 }],
+    [0.12, 'chimes', 1, -7, { len: 2.2, st: -3, hp: 250, lp: 9000, fadeIn: 0.1, fadeOut: 0.7 }, 0.2],
+    [0, 'torch', 0, -9, { len: 0.7, st: 0, hp: 80, lp: 4000, fadeOut: 0.6 }]], -24],
+  // horns over drums, without a tune
+  victory: (i) => [5, [
+    [0, 'drum', 0, 1, { len: 0.7, st: -14, lp: 1000, fadeOut: 0.8 }],
+    [0.28, 'drum', 1, -2, { len: 0.6, st: -14, lp: 1000, fadeOut: 0.8 }],
+    [0.56, 'drum', 2, 2, { len: 0.8, st: -15, lp: 1000, fadeOut: 0.8 }],
+    [0.56, 'ram', i, 3, { len: 0.6, st: -7, lp: 220, fadeOut: 0.8 }],
+    [0.56, 'horn', 2, 0, { len: 2.2, st: -7, hp: 60, lp: 3500, fadeIn: 0.04, fadeOut: 0.4 }, -0.1],
+    [0.6, 'horn', 1, -4, { len: 2.2, st: -12, hp: 50, lp: 2000, fadeIn: 0.06, fadeOut: 0.5 }, 0.2],
+    [2.3, 'horn', 0, -1, { len: 2.2, st: -7, hp: 60, lp: 3500, fadeIn: 0.05, fadeOut: 0.7 }, 0.1],
+    [2.3, 'drum', 3, 1, { len: 0.8, st: -15, lp: 1000, fadeOut: 0.8 }],
+    [0.58, 'gong', i, -8, { len: 4, st: -14, lp: 3500, fadeIn: 0.02, fadeOut: 0.85 }]], -17.5],
 };
 
 const MENUS = {
@@ -348,7 +377,7 @@ const TAKES = {
   // of the cries only the first is plainly a man's
   kratosDeath: 1,
   hydraSweep: 2, hydraDefeat: 1, magicDenied: 2, altarLight: 1, altarGift: 1, sealClose: 2, sealOpen: 2, orbFlight: 2,
-  chestForce: 2, chestOpen: 2, chestOrbs: 2, youDied: 1, restart: 2, menuRefuse: 2, menuThunder: 1, magicThunder: 3,
+  chestForce: 2, chestOpen: 2, chestOrbs: 2, youDied: 1, restart: 2, checkpoint: 1, victory: 1, menuRefuse: 2, menuThunder: 1, magicThunder: 3,
 };
 
 const DRIVE = 1.25;

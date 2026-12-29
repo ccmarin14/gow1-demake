@@ -484,7 +484,6 @@ El peso sube del golpe aéreo y el ligero al sexto □, el △, el △ aéreo y 
 - **La magia y el altar** son bronce, chispa y trueno.
 - **Los orbes son aire, sin notas ni campanas** (ronda 6), como en GoW 1: un soplo que crece mientras el grupo vuela y una sola ráfaga cuando llega a Kratos, bajo los golpes. El rojo es la ráfaga base, el azul lleva chispa y el verde es más grave y suave. No suena cada orbe por separado ni su salida del cuerpo.
 - **El cofre** es el esfuerzo de Kratos, un golpe seco de metal y su pestillo; si da orbes, el aire crece dos veces sobre un rumor grave y le llega de una vez.
-- **En silencio, porque en GoW 1 no suenan** (D-69): el inicio y el final de una horda, la victoria, el punto de control y el giro del arquero. A la horda la anuncian los sellos, que se cierran y se abren, y los esbirros, que gruñen al salir.
 - **Los menús** son piedra y metal chicos, muy por debajo del combate.
 - **La tormenta** (viento, lluvia y mar, en bucles de distinto largo) va **a volumen suave**, cerca de −36 LUFS: es ánimo, no contenido. Cada relámpago del fondo tiene su trueno, que llega entre 0,4 y 1 segundo después.
 
