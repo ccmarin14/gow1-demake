@@ -12,7 +12,7 @@ export const WORLD_SOUND_NAMES = [
   'hydraRoar', 'hydraSweep', 'hydraSlam', 'hydraHurt', 'hydraDefeat',
   'magicCharge', 'magicThunder', 'magicHum', 'magicCrackle', 'magicDenied', 'altarLight', 'altarGift',
   'sealClose', 'sealOpen', 'hordeStart', 'hordeCleared',
-  'orbAppear', 'orbRed', 'orbGreen', 'orbBlue', 'chestForce', 'chestOpen',
+  'orbFlight', 'orbRed', 'orbGreen', 'orbBlue', 'chestForce', 'chestOpen', 'chestOrbs',
   'youDied', 'restart', 'checkpoint', 'victory',
 ] as const;
 
@@ -24,7 +24,7 @@ export const isStorm = (sound: string): boolean => sound.startsWith('storm');
 export const soundsAtTheTitle = (sound: string): boolean => sound.startsWith('menu') || isStorm(sound);
 
 /** What sounds for as long as something lasts, and the seconds it takes to go when it ends. */
-export const HELD_SOUNDS = { magicHum: 0.18, chestForce: 0.1 } as const satisfies Partial<Record<WorldSound, number>>;
+export const HELD_SOUNDS = { magicHum: 0.18, chestForce: 0.1, orbFlight: 0.25 } as const satisfies Partial<Record<WorldSound, number>>;
 export type HeldSound = keyof typeof HELD_SOUNDS;
 
 /** One sound to play now. */
