@@ -7,13 +7,13 @@ export const WORLD_SOUND_NAMES = [
   'stepRun', 'stepWalk', 'jump', 'jumpDouble', 'landSoft', 'landHard', 'roll', 'guardUp', 'parryClash', 'kratosHurt', 'kratosDeath',
   'grabLunge', 'grabClamp', 'tossTurn',
   'stepSoldier', 'soldierSlash', 'soldierHeavySlash', 'soldierWound', 'soldierGroan', 'soldierDeath', 'soldierAppear',
-  'archerDraw', 'archerLoose', 'archerStep', 'archerBack', 'archerTurn', 'archerDeath',
+  'archerDraw', 'archerLoose', 'archerStep', 'archerBack', 'archerDeath',
   'arrowFlight', 'arrowBeam', 'arrowHitKratos', 'arrowHitDeck',
   'hydraRoar', 'hydraSweep', 'hydraSlam', 'hydraHurt', 'hydraDefeat',
   'magicCharge', 'magicThunder', 'magicHum', 'magicCrackle', 'magicDenied', 'altarLight', 'altarGift',
-  'sealClose', 'sealOpen', 'hordeStart', 'hordeCleared',
+  'sealClose', 'sealOpen',
   'orbFlight', 'orbRed', 'orbGreen', 'orbBlue', 'chestForce', 'chestOpen', 'chestOrbs',
-  'youDied', 'restart', 'checkpoint', 'victory',
+  'youDied', 'restart',
 ] as const;
 
 export type WorldSound = (typeof WORLD_SOUND_NAMES)[number];
