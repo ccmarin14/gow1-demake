@@ -22,7 +22,7 @@ Los botones son los del primer *God of War* de PS2 (D-65). La tabla sale de `src
 | `counter` | `U` | **R1** | **Contraataque:** pulsado justo antes del golpe, lo desvía (§6.2). Si no había golpe que desviar, Kratos queda vulnerable. |
 | `magic` | `E` | L2 | Magia activa (*Ira de Poseidón*). |
 | `context-action` | `O` | **R2** | Interacción con el entorno. Los cofres se abren **manteniéndolo**; al soltar o recibir un golpe se cierran. |
-| `dodge-forward` / `dodge-back` | `Shift` / `Ñ` | Stick derecho; botones «Adelante» y «Atrás» | Rodar, con invulnerabilidad. Lo último pulsado durante la rodada (otra rodada, ✕, □, △, ○ o R1) sale al terminar. |
+| `dodge-forward` / `dodge-back` | `Shift` / `Ñ` | Stick derecho; botones «Adelante» y «Atrás» | Rodar, con invulnerabilidad. `dodge-back` retrocede sin girar; el stick derecho gira a Kratos hacia donde rueda. Lo último pulsado durante la rodada (otra rodada, ✕, □, △, ○ o R1) sale al terminar. |
 | `pause` | `Esc` | Start; botón de pausa | Pausa. En los menús, L1 y R1 cambian de pestaña. |
 
 Ningún movimiento pide L1 más otro botón: levantar es △ mantenido, nunca L1 + △ (con la guardia arriba, △ no hace nada).
@@ -138,7 +138,7 @@ Criterio: se implementa lo que respaldan el manual oficial, el cartel del juego 
 | Correr | Stick izquierdo a fondo | 140 px/s | **176 px/s**; llega en 0,18 s, frena en 0,11 s, gira sin derrape | Video: 4 alturas por segundo (3,7 a 4,3 en tres tramos), 176 a 204 px/s a nuestra escala; frena en 0,1 s | **Cambió.** Se tomó el valor bajo: en la lista. |
 | Salto | ✕ | 0,8 alturas (42 px), altura fija | Igual | Video: 0,8 alturas, una toma | Coincide. Si mantener ✕ cambia la altura no se pudo ver: en la lista. |
 | Control en el aire | Stick izquierdo | Dos tercios de la aceleración del suelo | Igual | Sin toma para medirlo | Sin cambios. |
-| Caída y aterrizaje | — | Sin pausa: cualquier botón sale al tocar el suelo | Igual; **○ y R1 pulsados justo antes también salen** | Video: queda agachado unos 0,25 s si no se pulsa nada | Coincide en el control; la pose, en la lista. |
+| Caída y aterrizaje | — | Sin pausa: cualquier botón sale al tocar el suelo | Igual; **○ y R1 pulsados justo antes también salen** | Video: queda agachado unos 0,25 s si no se pulsa nada | Coincide en el control. La pose agachada dura 9 ticks y cualquier botón la corta. |
 | Bajar de plataformas | Abajo + ✕ | Adición del 2D | Igual | Sin equivalente | En la lista. |
 | Alcance del agarre | ○ | 64 px (1,3 alturas), quieto, corriendo o al salir de una rodada | Igual | Supercheats (agarrar al salir de la rodada); alcance sin medida fiable | Coincide en cuándo sale. |
 | *Ira de Poseidón* | L2 | Lanzada en un salto no tocaba a nadie de pie, aunque la onda le cruzara el cuerpo | **Alcanza a quien la onda atraviesa** | Manual; guía Prima (versión aérea) | **Cambió** en el aire; en el suelo, igual. Se recibe en el altar (D-63). |

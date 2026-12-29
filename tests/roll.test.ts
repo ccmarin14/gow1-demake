@@ -36,12 +36,26 @@ describe('roll', () => {
     hold(world, ROLL_TICKS, []);
     assert.ok(player(world).x < start - 40);
   });
-  it('rolls backward relative to facing independently of movement', () => {
+  it('retreats without turning for either facing, even with movement held', () => {
+    for (const direction of ['move-left', 'move-right'] as const) {
+      const world = playingWorld();
+      world.step([direction]);
+      const { x, facing } = player(world);
+      world.step([direction, 'dodge-back']);
+      for (let tick = 0; tick < ROLL_TICKS; tick += 1) {
+        assert.equal(player(world).facing, facing, `tick ${tick}`);
+        world.step([]);
+      }
+      assert.ok((player(world).x - x) * facing < -40);
+      assert.equal(player(world).facing, facing);
+    }
+  });
+  it('still turns to a roll given by its side of the screen (the right stick)', () => {
     const world = playingWorld();
-    const start = player(world).x;
-    world.step(['move-right', 'dodge-back'] as GameAction[]);
+    world.step(['dodge-left']);
+    assert.equal(player(world).facing, -1);
     hold(world, ROLL_TICKS, []);
-    assert.ok(player(world).x < start - 40);
+    assert.equal(player(world).facing, -1);
   });
   it('rolls forward a fixed distance, then hands control back at rest', () => {
     const world = playingWorld();

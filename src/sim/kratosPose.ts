@@ -135,7 +135,7 @@ export function kratosFrameKey(player: Readonly<EntityState>, { strike, openingC
   // Bloqueo (L1): sube la guardia, luego las dos espadas cruzadas al frente (D-50)
   if (player.guardPhase !== 'none') return player.guardPhase === 'active' ? 'kratos-guard-b' : 'kratos-guard-a';
   if (openingChest) return 'kratos-idle-00';
-  if (player.grounded) return null;
+  if (player.grounded) return player.crouchTicks ? 'kratos-land-a' : null;
   if (player.vy >= 0) return 'kratos-air-01';
   return player.jumpsUsed >= 2 ? 'kratos-air-02' : 'kratos-air-00';
 }

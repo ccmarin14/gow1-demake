@@ -692,6 +692,12 @@
       "state": "walk",
       "grounded": true,
       "png": "kratos-walk-07"
+    },
+    {
+      "file": "land-a.txt",
+      "state": "land",
+      "grounded": true,
+      "png": "kratos-land-a"
     }
   ]
 }

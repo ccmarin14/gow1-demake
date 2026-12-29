@@ -14,6 +14,7 @@ import { type SpawnTraits, WaveManager } from './waves';
 import { createAltar, enterAltarPhase, stepAltar, touchesAltar, type AltarPlace, type AltarState } from './altar';
 import { ArenaManager, type ArenaSide } from './arena';
 import { SEAL_MATERIAL, blockBySeal, type SealState } from './seal';
+import { stepLandingPose } from './landingPose';
 import { isRolling, startRoll, stepRoll } from './roll';
 import { isCounterCommitted, isGuarding, startCounter, startGuard, stepGuard } from './guard';
 import { stepLegionnaire } from './legionnaire';
@@ -1608,7 +1609,7 @@ export class World {
               : dodgePressed === 'dodge-left' ? -1
                 : dodgePressed === 'dodge-right' ? 1
                   : wantsLeft === wantsRight ? 0 : wantsRight ? 1 : -1;
-          startRoll(player, rollDirection as -1 | 0 | 1);
+          startRoll(player, rollDirection as -1 | 0 | 1, dodgePressed === 'dodge-back');
         }
         stepRoll(player);
         const nowRolling = isRolling(player);
@@ -1735,6 +1736,7 @@ export class World {
         const airGrabGravity = player.grabPhase !== 'airgrab' ? null
           : player.grabTicks < CONFIG.player.grab.air.punchTick ? 0 : CONFIG.player.grab.air.fallGravity;
         const strikeGravity = airGrabGravity !== null ? airGrabGravity : this.strike && !startedNow ? strikeGravityAt(STRIKES[this.strike.id], this.strike.tick + 1) : graceGravity;
+        const wasGrounded = player.grounded;
         stepVertical(
           player,
           VERTICAL_PARAMS,
@@ -1745,6 +1747,7 @@ export class World {
           nowCastingMagic && !player.grounded ? 0 : strikeGravity,
           wantsDown,
         );
+        stepLandingPose(player, wasGrounded, this.strike !== null, isOpeningChest);
         // The strike started this tick stays on tick 0; later ticks step it.
         if (this.strike && !startedNow) {
           const result = stepStrike(this.strike, player, this.targets, playerMinX, playerMaxX);
