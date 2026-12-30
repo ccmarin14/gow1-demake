@@ -117,8 +117,8 @@ export class WeaponLayer {
     this.groundFires = scene.add.graphics().setDepth(DEPTH_TRAIL_FRONT);
   }
 
-  /** `harpoonUp`: the harpoon thrown from the deck, with a hand track of its own. `bladesOut`: both blades are at the end of the Toss chains (`TossChainLayer`), neither in hand nor on the back. */
-  update(player: Readonly<EntityState> | null, frameKey = '', strike: Readonly<StrikeSnapshot> | null = null, bladesOut = false, harpoonUp: HarpoonUpView | null = null): void {
+  /** `harpoonUp`: the harpoon thrown from the deck, with a hand track of its own. `bladesOff`: how many the finisher of the Hydra has taken off his back. `bladesOut`: both blades are at the end of the Toss chains (`TossChainLayer`), neither in hand nor on the back. */
+  update(player: Readonly<EntityState> | null, frameKey = '', strike: Readonly<StrikeSnapshot> | null = null, bladesOut = false, harpoonUp: HarpoonUpView | null = null, bladesOff: 0 | 1 | 2 = 0): void {
     const alive = CONFIG.presentation.weaponArt && player !== null && !player.isDead;
     const striking = alive && strike !== null && this.directions.keys.length > 0;
     const isGrabStab =
@@ -136,7 +136,7 @@ export class WeaponLayer {
       alive && !striking && player !== null && player.guardPhase !== 'none' && this.directions.keys.length > 0;
 
     const fromDeck = striking && strike?.fromDeck === true;
-    this.updateBackBlades(alive && (!striking || fromDeck) && !bladesOut ? player : null, frameKey, isGrabStab || harpoonUp !== null, guarding);
+    this.updateBackBlades(alive && (!striking || fromDeck) && !bladesOut ? player : null, frameKey, isGrabStab || harpoonUp !== null || bladesOff === 1, guarding || bladesOff === 2);
     if (fromDeck && player) {
       this.drawHarpoonFromDeck(player, harpoonUp);
     } else if (striking && player && strike) {

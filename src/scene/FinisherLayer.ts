@@ -30,7 +30,8 @@ export class FinisherLayer {
   update(prompt: FinisherPrompt | null, event: FinisherEvent, device: MenuDevice, deltaMs: number, paused: boolean): void {
     if (!paused) {
       this.clockMs += deltaMs;
-      if (event && this.shown) this.answer = { event: event === 'fail' ? 'wrong' : 'right', at: this.shown, ms: 0 };
+      // the blow of each move comes later, when there is no button to answer
+      if ((event === 'fail' || event === 'right') && this.shown) this.answer = { event: event === 'fail' ? 'wrong' : 'right', at: this.shown, ms: 0 };
       else if (this.answer) this.answer.ms += deltaMs;
       if (this.answer && this.answer.ms >= (this.answer.event === 'wrong' ? WRONG_MS : RIGHT_MS)) this.answer = null;
       if (prompt) this.shown = prompt;

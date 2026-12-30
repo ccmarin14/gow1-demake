@@ -1,4 +1,5 @@
 import { CONFIG } from '../config';
+import { ownsMagic } from './magic';
 import type { EntityState, OrbState } from './types';
 
 /** Orbs that reached Kratos, by colour. */
@@ -94,4 +95,18 @@ export function stepOrbs(orbs: readonly OrbState[], player: EntityState | undefi
 /** Collects at once every orb still in the air (the fight is over and the world stops). */
 export function collectAllOrbs(orbs: readonly OrbState[], player: EntityState, collected: OrbCounts): void {
   for (const orb of orbs) if (!orb.absorbed) collect(orb, player, collected);
+}
+
+/**
+ * `count` orbs of the kinds Kratos is short of, with what is already on its way to him taken into account: health first,
+ * and at least `needMinBlue` for the magic if it is not full. Fewer than `count` when he needs fewer.
+ */
+export function orbsForNeed(player: Readonly<EntityState>, flying: readonly Readonly<OrbState>[], count: number): { green: number; blue: number } {
+  const { greenOrbHeal, blueOrbMana, needMinBlue } = CONFIG.economy.orbs;
+  const short = (missing: number, worth: number, type: OrbState['type']): number =>
+    Math.max(0, Math.ceil(missing / worth) - flying.filter((orb) => orb.type === type).length);
+  const health = short(player.maxHp - player.hp, greenOrbHeal, 'green');
+  const magic = ownsMagic(player) ? short(player.maxMp - player.mp, blueOrbMana, 'blue') : 0;
+  const green = Math.min(health, count - Math.min(magic, needMinBlue));
+  return { green, blue: Math.min(magic, count - green) };
 }

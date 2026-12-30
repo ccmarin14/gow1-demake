@@ -297,8 +297,20 @@ Una sola cabeza, distinta del combate de tres cabezas de arriba, que cierra el n
 - **Avisos:** 0,6 s; 0,47 s en la segunda mitad. La cabeza cambia de color: amarillo al avisar y verde cuando está expuesta.
 - **Vida:** 300. Ningún golpe la baja de la mitad ni la mata: ahí se desploma 4 s y espera ○. Si nadie lo pulsa, se levanta con un tercio de vida más.
 - **Remate:** 2 botones a la mitad (1 y 0,7 s) y 4 al final (1, 0,9, 0,8 y 0,7 s), con el juego a media velocidad. Son □, △, ○ y ✕ en un orden que cambia en cada intento. Fallar o tardar arroja a Kratos, le quita 16 de vida y le devuelve a ella un tercio de la suya.
-- **Si Kratos muere** después de que ella apareció, vuelve a la proa directo contra ella, sin repetir las tres oleadas.
-- **Aspecto previsto (sin hacer):** serpiente de mar vieja, con cresta de coral, percebes y arpones rotos; verde petróleo y hueso. En el remate, Kratos hunde una hoja en el cráneo, engancha la cadena a la borda y baja un rayo por ella.
+- **Qué se ve en el remate:** los botones cambian de orden, pero cada paso hace siempre lo mismo. ○ lo sube de un salto a la cabeza y ahí se agarra de la cresta.
+
+| Remate | Paso | Kratos | Ella |
+| --- | --- | --- | --- |
+| Los dos | 1 | Hunde una hoja en el cráneo con las dos manos | Se sacude con la boca abierta |
+| A la mitad | 2 | Arranca la hoja y cae de vuelta a la cubierta | Se suelta y se alza, y deja caer los orbes |
+| Final | 2 | Baja con la cadena y tira de ella con todo el cuerpo | Se resiste y se estrella contra la cubierta |
+| Final | 3 | Clava la otra hoja en la cubierta: la cadena queda tensa | No puede levantarse |
+| Final | 4 | Alza el puño a la tormenta | El rayo baja por la hoja y la cadena; queda inerte y se desliza por la borda |
+
+- **Orbes:** los que más le faltan a Kratos (`orbsForNeed`): primero vida, con 2 guardados para la magia si no la tiene llena, y ninguno de lo que ya tiene completo. Son 6 al arrancarle la hoja a la mitad y 6 al morir, junto a los 15 rojos.
+- **Si Kratos muere** después de que ella apareció, la partida empieza de nuevo desde el primer bloque, sin lo que había ganado. Si muere en las tres oleadas anteriores, vuelve al inicio del bloque, como en los demás.
+- **Aspecto:** serpiente de mar vieja, con cresta de coral, percebes y arpones rotos; verde petróleo y hueso. La cabeza tiene siete cuadros (`grids/hydra/`), hechos con un modelo 3D propio (`scripts/pose_render/hydra_render.py`), que se ven desde que se desploma hasta que se suelta o muere. En el resto de la pelea sigue siendo una caja.
+- **Referencias reales del aspecto y las poses** (Wikimedia Commons; no se guardan en el proyecto): [morena gigante](https://commons.wikimedia.org/wiki/File:G.javanicus2.JPG) (dominio público) para la cabeza y los dientes; [coral *Acropora*](https://commons.wikimedia.org/wiki/File:Acropora-florida-close.jpg) (CC BY-SA 4.0, Chaloklum Diving) para la cresta; [jinete sobre un toro](https://commons.wikimedia.org/wiki/File:A_bull_riding_cowboy_holds_tight_as_the_bull_lunges_airborne.jpg) (dominio público) para el agarre; [golpe con maza](https://commons.wikimedia.org/wiki/File:Sledgehammer_(3586724830).jpg) (dominio público, National Guard) para la estocada; [cinchada](https://commons.wikimedia.org/wiki/File:Fort_Meade_Soldiers_participate_in_Annapolis_tug-of-war.jpg) (CC BY 2.0, Fort George G. Meade) para el tirón; [rayo](https://commons.wikimedia.org/wiki/File:A_great_flash_thunderstorm_picture.jpg) (CC0, Felix Mittermeier) para la descarga.
 
 ### Enemigos, recolectables y guardado
 

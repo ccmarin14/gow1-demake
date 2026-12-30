@@ -32,6 +32,9 @@ import { grabImpactPoint, kratosGrabFrameKey, ripHalvesOrigin, tossHookWorld } f
 import { RipHalves } from './RipHalves';
 import { VfxLayer } from './VfxLayer';
 import { FinisherLayer } from './FinisherLayer';
+import { HydraLayer } from './HydraLayer';
+import { hydraStage, posedOnHydra, type HydraStage } from './hydraStage';
+import type { FinisherEvent } from '../sim/hydraFinisher';
 import { ParryClashLayer } from './ParryClashLayer';
 import { parryFeedbackCount } from './parryFeedback';
 import { RELEASE_LEAD_TICKS, RIP_LEAD_TICKS } from '../audio/blowSound';
@@ -102,6 +105,9 @@ export class ShellScene extends Phaser.Scene {
   private readonly harpoonUp = new HarpoonUpMotion();
   private parryClash!: ParryClashLayer;
   private finisherLayer!: FinisherLayer;
+  private hydraLayer!: HydraLayer;
+  /** The Hydra is on the deck, drawn by `HydraLayer`. */
+  private hydraDown = false;
   /** The two halves of a soldier torn in two by the Rip. */
   private ripHalves!: RipHalves;
   soundManager!: SoundManager;
@@ -172,6 +178,8 @@ export class ShellScene extends Phaser.Scene {
     this.tossChain = new TossChainLayer(this);
     this.parryClash = new ParryClashLayer(this);
     this.finisherLayer = new FinisherLayer(this);
+    this.hydraLayer = new HydraLayer(this);
+    this.hydraDown = false;
     this.orbLayer = new OrbLayer(this);
     this.sealLayer = new SealLayer(this);
     this.altarLayer = new AltarLayer(this);
@@ -325,7 +333,11 @@ export class ShellScene extends Phaser.Scene {
     this.prevLegionnaireBlocks = player?.legionnaireBlocks ?? 0;
     // the altar casts the magic on him: what is seen and heard of it is that of his own
     const altar = this.simulation.world.peekAltar();
-    const caster = player && posedByAltar(player, altar);
+    const fallen = this.simulation.world.getHydra();
+    const hydraScene = hydraStage(player ?? undefined, fallen, this.hydraDown);
+    this.hydraDown = hydraScene !== null;
+    this.hydraLayer.update(hydraScene, this.simulation.world.currentMap ? this.simulation.world.cameraScrollX : 0, this.simulation.world.frame);
+    const caster = player && posedOnHydra(posedByAltar(player, altar), hydraScene);
     if (caster && this.playerView) {
       const isOpeningChest = this.simulation.world.peekChests().some((c) => c.state === 'opening');
       this.playerView.update(caster, isOpeningChest, this.simulation.world.peekStrike());
@@ -621,10 +633,7 @@ export class ShellScene extends Phaser.Scene {
       delta,
       flowState === 'paused',
     );
-    if (finisher === 'fail') {
-      this.shakeCamera(220, 0.014, true);
-      this.soundManager.playWorld([{ sound: 'hydraRoar', x: hydra?.x }]);
-    }
+    if (finisher && hydra) this.feelHydraFinisher(finisher, hydra, hydraScene);
 
     if (this.simulation.world.consumeHydraDefeatNotice()) {
       this.hydraVictoryTimer = 4.0;
@@ -647,7 +656,7 @@ export class ShellScene extends Phaser.Scene {
     const strike = world.peekStrike();
     this.tossChain.update(player ?? null, (id) => world.peekEntity(id), this.playerView?.frameKey ?? '', world.frame, strike !== null);
     const harpoonUp = this.harpoonUp.update(player ?? null, strike, world.peekTargets(), this.playerView?.frameKey ?? '');
-    this.playerView?.updateWeapon(isPlayerAlive ? player : null, strike, this.tossChain.bladesOut, harpoonUp);
+    this.playerView?.updateWeapon(isPlayerAlive ? caster : null, strike, this.tossChain.bladesOut, harpoonUp, hydraScene?.bladesOff);
     this.playerView?.updateGroundFires(this.simulation.world.peekGroundFires());
     this.updateTargets(player);
     this.updateOrbs(player);
@@ -693,6 +702,44 @@ export class ShellScene extends Phaser.Scene {
         this.lastDebugText = nextText;
         this.debugText.setText(nextText);
       }
+    }
+  }
+
+  /** What each blow of her finisher shakes, spills and sounds like. */
+  private feelHydraFinisher(event: NonNullable<FinisherEvent>, hydra: Readonly<EntityState>, stage: Readonly<HydraStage> | null): void {
+    const { x } = hydra;
+    const wound = stage?.blades[0] ?? { x, y: hydra.y - CONFIG.enemy.hydra.finisher.ridePx };
+    const nail = stage?.blades[1] ?? wound;
+    switch (event) {
+      case 'right': return;
+      case 'plunge':
+      case 'wrench':
+        this.shakeCamera(200, 0.009, true);
+        this.vfxLayer.emitBloodGeyser(wound.x, wound.y, 1, 20);
+        this.vfxLayer.emitBloodBurst(wound.x, wound.y, 14);
+        this.soundManager.playBlows([{ blow: 'stab', material: 'flesh', x, y: wound.y }]);
+        if (event === 'wrench') this.soundManager.playWorld([{ sound: 'hydraRoar', x }]);
+        return;
+      case 'heave':
+        // her jaw on the deck
+        this.shakeCamera(260, 0.016, true);
+        for (const dx of [-44, -20, 8]) this.vfxLayer.emitDust(x + dx, hydra.y);
+        this.vfxLayer.emitBloodBurst(wound.x, wound.y, 10);
+        this.soundManager.playWorld([{ sound: 'hydraSlam', x }]);
+        return;
+      case 'nail':
+        this.shakeCamera(140, 0.007, true);
+        this.vfxLayer.emitCombatSparks(nail.x, nail.y, 14, true);
+        this.soundManager.playBlows([{ blow: 'counter', material: 'steel', x: nail.x, y: nail.y }]);
+        return;
+      case 'call':
+        this.shakeCamera(420, 0.02, true);
+        this.vfxLayer.emitCombatSparks(wound.x, wound.y, 24, true);
+        this.soundManager.playWorld([{ sound: 'magicThunder', x }]);
+        return;
+      case 'fail':
+        this.shakeCamera(220, 0.014, true);
+        this.soundManager.playWorld([{ sound: 'hydraRoar', x }]);
     }
   }
 
@@ -801,6 +848,11 @@ export class ShellScene extends Phaser.Scene {
         continue;
       }
 
+      if (target.kind === 'hydra' && this.hydraDown) {
+        // her finisher has art of its own (`HydraLayer`)
+        this.targetRects.get(target.id)?.setVisible(false);
+        continue;
+      }
       const boxHalfW = target.kind === 'hydra' ? hydraBody.halfWidth : halfW;
       const boxHalfH = target.kind === 'hydra' ? hydraBody.halfHeight : halfH;
       let rect = this.targetRects.get(target.id);
@@ -810,7 +862,7 @@ export class ShellScene extends Phaser.Scene {
         this.targetRects.set(target.id, rect);
       }
       const shakeX = target.hitstunTicks > 0 && target.hitstunTicks % 2 === 1 ? 1 : 0;
-      rect.setPosition(target.x + shakeX, target.y - boxHalfH);
+      rect.setVisible(true).setPosition(target.x + shakeX, target.y - boxHalfH);
 
       const telegraphing = ['windup', 'aim', 'hydra_roar', 'hydra_coil'].includes(target.aiState);
       let color: number = CONFIG.presentation.targetColor;

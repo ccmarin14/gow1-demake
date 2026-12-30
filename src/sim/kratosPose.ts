@@ -21,6 +21,39 @@ export function stabOutFrom(player: Readonly<EntityState>): number {
 /** The whiff ends in a neutral guard only for its last ticks. */
 const WHIFF_IDLE_TICKS = 4;
 
+/** The finisher of the Hydra, move by move; each one holds its last drawing while the next button is asked for. */
+function hydraFrameKey(player: Readonly<EntityState>): string {
+  const t = player.grabTicks;
+  const { moves } = CONFIG.enemy.hydra.finisher;
+  const move = player.finisherMove ?? 'leap';
+  const { impact } = moves[move];
+  switch (move) {
+    case 'leap':
+      if (t < 9) return 'kratos-air-00';
+      return t < impact ? 'kratos-air-01' : 'kratos-hydra-grip';
+    case 'plunge':
+      if (t < 2) return 'kratos-hydra-grip';
+      return t < impact ? 'kratos-hydra-raise' : 'kratos-hydra-plunge';
+    case 'wrench':
+      // rips it out with both hands and falls back to the deck with it
+      if (t < impact) return 'kratos-hydra-plunge';
+      if (t < impact + 5) return 'kratos-hydra-wrench';
+      if (t < moves.wrench.ticks - 6) return 'kratos-air-01';
+      return 'kratos-land-a';
+    case 'heave':
+      // down from her head with the chain in his hands; the pull is the two drawings, taut and thrown back
+      if (t < 5) return 'kratos-air-00';
+      if (t < 12) return 'kratos-air-01';
+      return t < impact ? 'kratos-hydra-haul-a' : 'kratos-hydra-haul-b';
+    case 'nail':
+      if (t < 4) return 'kratos-hydra-haul-b';
+      return t < impact ? 'kratos-hydra-raise' : 'kratos-hydra-nail';
+    case 'call':
+      if (t < 4) return 'kratos-hydra-nail';
+      return t < moves.call.ticks - 6 ? 'kratos-hydra-call' : 'kratos-land-a';
+  }
+}
+
 /** Texture key of Kratos' frame for a grab phase, or null when Kratos is not in a grab. */
 export function kratosGrabFrameKey(player: Readonly<EntityState>): string | null {
   const t = player.grabTicks;
@@ -69,6 +102,8 @@ export function kratosGrabFrameKey(player: Readonly<EntityState>): string | null
       if (t < 4) return 'kratos-grab-hold';
       if (t < grab.slamImpactTick - 5) return 'kratos-grab-slam-a';
       return t < grab.slamImpactTick ? 'kratos-grab-slam-c' : 'kratos-grab-slam-b';
+    case 'hydra':
+      return hydraFrameKey(player);
     case 'airgrab':
       return airGrabFrameKey(t);
     case 'recovery':

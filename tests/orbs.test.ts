@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { CONFIG } from '../src/config';
+import { burstOrbs, orbsForNeed } from '../src/sim/orbs';
 import { hydraAt } from '../src/sim/scenarios';
 import { PLAYER_ID } from '../src/sim/types';
 import type { EntityState, GameAction, OrbState } from '../src/sim/types';
@@ -316,5 +317,28 @@ describe('the hit chain and the green orb', () => {
       }
     }
     assert.fail('the legionnaire never hit');
+  });
+});
+
+describe('orbs by need', () => {
+  const { greenOrbHeal, blueOrbMana, needMinBlue } = CONFIG.economy.orbs;
+  const kratos = (hp: number, mp: number, more: object = {}): EntityState =>
+    ({ hp, maxHp: 100, mp, maxMp: 100, magicUnlocked: true, ...more }) as EntityState;
+
+  it('fill the health first and keep a couple for the magic', () => {
+    assert.deepEqual(orbsForNeed(kratos(5, 0), [], 6), { green: 6 - needMinBlue, blue: needMinBlue });
+    assert.deepEqual(orbsForNeed(kratos(5, 100), [], 6), { green: 6, blue: 0 });
+  });
+
+  it('turn to the magic when that is what he is short of', () => {
+    assert.deepEqual(orbsForNeed(kratos(100 - greenOrbHeal, 0), [], 6), { green: 1, blue: 5 });
+    assert.deepEqual(orbsForNeed(kratos(100, 100 - blueOrbMana), [], 6), { green: 0, blue: 1 });
+    assert.deepEqual(orbsForNeed(kratos(100, 100), [], 6), { green: 0, blue: 0 });
+  });
+
+  it('are never blue before the altar, and count the ones already on their way', () => {
+    assert.deepEqual(orbsForNeed(kratos(5, 0, { magicUnlocked: false }), [], 6), { green: 6, blue: 0 });
+    const flying = burstOrbs(0, 0, { red: 0, green: 1, blue: 0 }, 0);
+    assert.deepEqual(orbsForNeed(kratos(100 - greenOrbHeal * 2, 100), flying, 6), { green: 1, blue: 0 });
   });
 });

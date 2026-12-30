@@ -6,7 +6,7 @@ import { cloneCheckpoints, cloneChests, cloneEntities, DEFAULT_SCENARIO, getScen
 import type { CheckpointState, ChestState, CombatStats, EntityState, GameAction, GroundFireState, GameFlowState, OrbState, SealStrikeNotice, ArrowState, ContactNotice, Material, SavedPlayerData, WaveState, ArenaState, SimulationSnapshot } from './types';
 import { PLAYER_ID, sortActions } from './types';
 import { stepVertical, type VerticalParams } from './vertical';
-import { burstOrbs, collectAllOrbs, stepOrbs, type OrbCounts } from './orbs';
+import { burstOrbs, collectAllOrbs, orbsForNeed, stepOrbs, type OrbCounts } from './orbs';
 import { type ArcherPlace, stepArcher, stepArrows } from './archer';
 import { stepChests, collectGorgonEye, collectPhoenixFeather } from './chests';
 import { capturePlayerData, respawnAtCheckpoint, stepCheckpoints } from './checkpoint';
@@ -166,7 +166,7 @@ export class World {
   private hydraSlamImpactNotice = false;
   private finisherEvent: FinisherEvent = null;
   private hydraDefeatedNotice = false;
-  /** Kratos has got as far as the boss of its block: when he dies he comes back to it, not to the hordes. */
+  /** The boss of the block is out: if Kratos dies now, the game starts over (`getActiveCheckpoint`). */
   private bossReached = false;
   private resetNotice = false;
   private flowState: GameFlowState = 'playing';
@@ -349,6 +349,8 @@ export class World {
 
   /** Where Kratos comes back to: the entrance of the last block he closed or, in a scenario without blocks, a checkpoint. */
   getActiveCheckpoint(): CheckpointState | undefined {
+    // killed by the Hydra he loses the whole run (D-74)
+    if (this.bossReached && this.peekEntity(PLAYER_ID)?.isDead) return undefined;
     if (this.enteredBlock !== null) {
       const { name, entryX } = this.blocks[this.enteredBlock];
       return { id: `block-${this.enteredBlock + 1}`, x: entryX, y: CONFIG.map.level1.groundY, name, active: true };
@@ -450,7 +452,7 @@ export class World {
     this.entities = [kratos];
     this.targets = [];
     this.playerLastHp = kratos.hp;
-    if (index !== this.blockIndex) this.bossReached = false;
+    this.bossReached = false;
     this.blockIndex = index;
     this.endTicks = null;
     this.arenaManager = this.blockArenas[index];
@@ -521,7 +523,7 @@ export class World {
     if (!block || !this.arenaManager || this.arenaManager.isActive() || player.x < block.triggerX) return;
     if (block.needsMagic && !ownsMagic(player)) return;
     this.arenaManager.activate();
-    this.waveManager = new WaveManager(block.minX, this.bossReached ? [] : block.encounters);
+    this.waveManager = new WaveManager(block.minX, block.encounters);
     this.enteredBlock = this.blockIndex;
   }
 
@@ -585,10 +587,12 @@ export class World {
   private feelFinisher(event: FinisherEvent): void {
     if (!event) return;
     this.finisherEvent = event;
-    if (event === 'fail') return;
-    const { hitstop } = CONFIG.player.grab;
-    this.hitstopTicks = event === 'last-stab' ? hitstop.lastStab : hitstop.stab;
+    if (event === 'fail' || event === 'right') return;
+    const { hitstop, needOrbs, ridePx } = CONFIG.enemy.hydra.finisher;
+    this.hitstopTicks = hitstop[event];
     this.registerImpacts(1);
+    const hydra = this.getHydra();
+    if (event === 'wrench' && hydra) this.dropNeededOrbs(hydra.x, hydra.y - ridePx, 0, needOrbs);
   }
 
   /**
@@ -935,6 +939,12 @@ export class World {
     const player = this.peekEntity(PLAYER_ID);
     const blue = !player || ownsMagic(player) ? drop.blue : 0;
     this.spawnOrbs(x, y, drop.red * orbMultiplierForImpactCount(this.impactCount), drop.green, blue);
+  }
+
+  /** What the Hydra leaves: `red` orbs, and `count` of health and magic, the ones Kratos is short of (D-74). */
+  private dropNeededOrbs(x: number, y: number, red: number, count: number): void {
+    const player = this.peekEntity(PLAYER_ID);
+    if (player) this.dropOrbs(x, y, { red, ...orbsForNeed(player, this.orbs, count) });
   }
 
   getEntity(id: string): EntityState | undefined {
@@ -1924,7 +1934,8 @@ export class World {
           if (hydraRes.orbsSpawned) {
             this.totalKills += 1;
             this.combatPoints += 250;
-            this.dropOrbs(target.x, target.y - 30, CONFIG.enemy.hydra.dropOrbs);
+            const { red, need } = CONFIG.enemy.hydra.dropOrbs;
+            this.dropNeededOrbs(target.x, target.y - 30, red, need);
             this.hydraDefeatedNotice = true;
           }
         }

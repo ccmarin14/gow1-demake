@@ -231,7 +231,10 @@ export interface EntityState {
   magicUnlocked?: boolean;
   /** Last press made as the wave dies: it runs as soon as the recovery can be cut (`leaveMagic`). */
   magicBuffer?: GameAction;
-  grabPhase: 'none' | 'whiff' | 'hold' | 'pummel' | 'floorhold' | 'stab' | 'slam' | 'throw' | 'break' | 'recovery' | 'finisher_qte' | 'finisher_slam' | 'airgrab';
+  grabPhase: 'none' | 'whiff' | 'hold' | 'pummel' | 'floorhold' | 'stab' | 'slam' | 'throw' | 'break' | 'recovery' | 'finisher_qte' | 'finisher_slam' | 'airgrab' | 'hydra';
+  /** What Kratos is doing in the finisher of the Hydra (`grabPhase` 'hydra'), and where he was as it began. */
+  finisherMove?: 'leap' | 'plunge' | 'wrench' | 'heave' | 'nail' | 'call';
+  finisherFromX?: number;
   grabTicks: number;
   grabTargetId: string | null;
   /** Taps of the Circle chain so far: 1..3 punches, 4 the throw to the floor, 5..8 the stabs. */

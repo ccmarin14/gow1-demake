@@ -528,28 +528,42 @@ export const CONFIG = {
       bite: { warning: { x: 24, y: -8 }, lungeTicks: 10, damage: 15, climbPx: 90, coilTicks: 16, coilPx: 60 },
       slam: { warning: { x: -20, y: -84 }, fallTicks: 8, damage: 25, radiusPx: 40, heightPx: 60, throwVy: -120 },
       sweep: { warning: { x: 10, y: 44 }, speedPx: 7.5, damage: 20, clearPx: 28, restPx: 90, backTicks: 20 },
-      sinkFromTick: 24,
-      sinkTicks: 60,
+      sinkFromTick: 36,
+      sinkTicks: 50,
       finisher: {
         /** She lies there 4 s waiting for Circle, this far from where she waits standing. */
         promptTicks: 240,
         fallPx: 84,
         reachPx: 80,
-        standPx: 40,
         /** Real time for each button: two at half her health, four to kill her. */
         windowsMs: { half: [1000, 700], last: [1000, 900, 800, 700] },
         /** Pace of the game while a button is asked for. */
         speed: 0.5,
-        /** From one button landing to the next one showing. */
-        beatTicks: 12,
-        lastStabHoldTicks: 12,
+        /** The buttons are the same four, but what Kratos does with each is always the next of these. */
+        half: ['plunge', 'wrench'],
+        last: ['plunge', 'heave', 'nail', 'call'],
+        /** How long each one lasts, and the tick on which she feels it. The next button shows once it is over. */
+        moves: {
+          leap: { ticks: 18, impact: 17 },
+          plunge: { ticks: 26, impact: 10 },
+          wrench: { ticks: 34, impact: 9 },
+          heave: { ticks: 34, impact: 22 },
+          nail: { ticks: 26, impact: 13 },
+          call: { ticks: 54, impact: 22 },
+        },
+        /** How far from her head he is on the deck, and how high over it as he rides her. */
+        deckPx: 92,
+        ridePx: 48,
+        hitstop: { plunge: 5, wrench: 5, heave: 7, nail: 5, call: 10 },
+        /** Orbs she lets go of as the blade is wrenched out of her: the ones Kratos needs most (`orbsForNeed`). */
+        needOrbs: 6,
         woundDamage: 15,
         failDamage: 16,
         throwVx: 190,
         throwVy: -190,
         recoverFraction: 1 / 3,
       },
-      dropOrbs: { red: 15, green: 2, blue: 2 },
+      dropOrbs: { red: 15, need: 6 },
     },
   },
   combat: {
@@ -659,6 +673,8 @@ export const CONFIG = {
       blueOrbMana: 20,
       dropPerLegionnaire: { red: 4, green: 1, blue: 1 },
       dropPerArcher: { red: 3, green: 1, blue: 1 },
+      /** What is dropped by need fills his health first, but this many are kept for the magic if he is short of it. */
+      needMinBlue: 2,
       /** The burst: a fan `fanDeg` wide at most (`fanStepDeg` between two orbs), thrown at `burstSpeed` px/s and braked. */
       fanDeg: 170,
       fanStepDeg: 28,

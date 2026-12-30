@@ -3,8 +3,9 @@ import { enterHydra, hydraRecovers, isHydraWeakened } from './hydra';
 import type { EntityState, GameAction } from './types';
 
 /**
- * The finisher of the Hydra: Circle on her fallen head, and then the buttons the screen asks for, each in its time. Two
- * at half her health, four to kill her. A wrong button, or none, and she throws Kratos off and gets a third of her
+ * The finisher of the Hydra: Circle on her fallen head, and then the buttons the screen asks for, each in its time. At
+ * half her health there are two: Kratos rides her head, buries a blade in it and wrenches it out. To kill her, four: the
+ * blade stays in, he hauls her down by its chain, nails the other end to the deck and calls the lightning on it. A wrong button, or none, and she throws Kratos off and gets a third of her
  * health back. While a button is asked for, `Simulation` slows the game down.
  */
 
@@ -21,7 +22,10 @@ export interface FinisherPrompt {
   maxTicks: number;
 }
 
-export type FinisherEvent = 'stab' | 'last-stab' | 'fail' | null;
+export type FinisherMove = NonNullable<EntityState['finisherMove']>;
+
+/** The button was right, he was thrown off, or the move whose blow she has just felt. */
+export type FinisherEvent = 'right' | 'fail' | Exclude<FinisherMove, 'leap'> | null;
 
 /** Game ticks that go by in `ms` of real time while a button is asked for. */
 export function promptTicks(ms: number): number {
@@ -53,31 +57,53 @@ export function canFinishHydra(player: Readonly<EntityState>, hydra: Readonly<En
     && Math.abs(player.x - hydra.x) <= CONFIG.enemy.hydra.finisher.reachPx;
 }
 
+/** What Kratos does with each button of this finisher. */
+function moves(hydra: Readonly<EntityState>): readonly FinisherMove[] {
+  const { half, last } = CONFIG.enemy.hydra.finisher;
+  return hydra.fury ? last : half;
+}
+
+function begin(player: EntityState, move: FinisherMove): void {
+  Object.assign(player, { finisherMove: move, finisherFromX: player.x, grabTicks: 0, qteAction: null, qteTicksLeft: 0, qteMaxTicks: 0 });
+}
+
+/** On her head, from the leap until he jumps down with the blade or with its chain. */
+export function ridesHydra(player: Readonly<EntityState>): boolean {
+  const { moves: all } = CONFIG.enemy.hydra.finisher;
+  if (player.grabPhase !== 'hydra') return false;
+  if (player.finisherMove === 'leap') return player.grabTicks >= all.leap.impact;
+  return player.finisherMove === 'plunge' || (player.finisherMove === 'wrench' && player.grabTicks <= all.wrench.impact);
+}
+
 export function startHydraFinisher(player: EntityState, hydra: EntityState, seed: number): void {
   enterHydra(hydra, 'hydra_held');
   hydra.hitstunTicks = 0;
   hydra.finisherOrder = finisherOrder(seed, hydra.finisherOrder);
-  player.facing = player.x <= hydra.x ? 1 : -1;
   Object.assign(player, {
+    // whichever side he comes from, he does it all from the side of the deck
+    facing: 1,
     vx: 0, vy: 0, guardPhase: 'none', guardTicks: 0, parryActive: false, rollPhase: 'none', rollTicks: 0,
-    grabPhase: 'floorhold', grabTicks: 0, grabTargetId: hydra.id, grabPummelCount: CONFIG.player.grab.chain.punches + 1,
-    grabBuffer: null, qteAction: null, qteTicksLeft: 0, qteMaxTicks: 0, qteStep: 0,
+    grabPhase: 'hydra', grabTargetId: hydra.id, grabPummelCount: 0, grabBuffer: null, qteStep: 0,
   });
+  begin(player, 'leap');
   delete player.counterFrom;
 }
 
 function letGo(player: EntityState): void {
   Object.assign(player, { grabPhase: 'none', grabTicks: 0, grabTargetId: null, grabPummelCount: 0, grabBuffer: null, qteAction: null, qteTicksLeft: 0, qteMaxTicks: 0 });
   delete player.qteStep;
+  delete player.finisherMove;
+  delete player.finisherFromX;
 }
 
 function throwOff(player: EntityState, hydra: EntityState): FinisherEvent {
-  const { failDamage, throwVx, throwVy } = CONFIG.enemy.hydra.finisher;
+  const { failDamage, throwVx, throwVy, ridePx } = CONFIG.enemy.hydra.finisher;
   const { hurtHitstunTicks, hurtInvulTicks } = CONFIG.player.damage;
-  const away = player.x <= hydra.x ? -1 : 1;
+  // off her head, if that is where he was
+  if (ridesHydra(player)) player.y = hydra.y - ridePx;
   letGo(player);
   player.hp = Math.max(0, player.hp - failDamage);
-  Object.assign(player, { invulTicks: 0, hitstunTicks: hurtHitstunTicks, hurtInvulTicks, vx: away * throwVx, vy: throwVy, grounded: false });
+  Object.assign(player, { invulTicks: 0, hitstunTicks: hurtHitstunTicks, hurtInvulTicks, vx: -throwVx, vy: throwVy, grounded: false });
   if (player.hp === 0) player.isDead = true;
   hydraRecovers(hydra);
   return 'fail';
@@ -85,28 +111,32 @@ function throwOff(player: EntityState, hydra: EntityState): FinisherEvent {
 
 /** One tick of it. `pressed` are the buttons that went down on this tick. */
 export function stepHydraFinisher(player: EntityState, hydra: EntityState, pressed: readonly GameAction[]): FinisherEvent {
-  const cfg = CONFIG.enemy.hydra;
-  const { finisher } = cfg;
-  const { chain } = CONFIG.player.grab;
-  const steps = windows(hydra);
+  const { finisher } = CONFIG.enemy.hydra;
+  const steps = moves(hydra);
   const step = player.qteStep ?? 0;
-  const isLast = step === steps.length - 1;
+  const move = player.finisherMove ?? 'leap';
+  const { ticks, impact } = finisher.moves[move];
   player.invulTicks = Math.max(player.invulTicks, 2);
   player.vx = 0;
   player.grabBuffer = null;
   player.grabTicks += 1;
 
-  if (player.grabPhase === 'stab') {
-    if (player.grabTicks === chain.stabImpactTick) {
+  if (player.qteAction === null) {
+    // under her head while he rides it, and then back to where he pulls from: orbs and camera go with him
+    const standX = hydra.x - (move === 'leap' || move === 'plunge' ? 0 : finisher.deckPx);
+    player.x += (standX - player.x) * Math.min(1, player.grabTicks / ticks);
+    if (move !== 'leap' && player.grabTicks === impact) {
       hydra.wounds = (hydra.wounds ?? 0) + 1;
       hydra.hitstunTicks = 8;
       if (!hydra.fury) hydra.hp = Math.max(1, hydra.hp - finisher.woundDamage);
-      else if (isLast) hydra.hp = 0;
-      return isLast ? 'last-stab' : 'stab';
+      else if (step === steps.length) hydra.hp = 0;
+      return move;
     }
-    if (player.grabTicks < chain.stabTicks + (isLast ? finisher.lastStabHoldTicks : 0)) return null;
-    if (!isLast) {
-      Object.assign(player, { grabPhase: 'floorhold', grabTicks: 0, qteStep: step + 1 });
+    if (player.grabTicks < ticks) return null;
+    if (step < steps.length) {
+      player.qteMaxTicks = promptTicks(windows(hydra)[step]);
+      player.qteTicksLeft = player.qteMaxTicks;
+      player.qteAction = hydra.finisherOrder?.[step] ?? 'grab';
       return null;
     }
     letGo(player);
@@ -120,27 +150,12 @@ export function stepHydraFinisher(player: EntityState, hydra: EntityState, press
     return null;
   }
 
-  if (player.qteAction === null) {
-    const standX = hydra.x - player.facing * finisher.standPx;
-    const gap = standX - player.x;
-    player.x += Math.sign(gap) * Math.min(Math.abs(gap), 8);
-    if (player.grabTicks >= finisher.beatTicks) {
-      player.qteMaxTicks = promptTicks(steps[step]);
-      player.qteTicksLeft = player.qteMaxTicks;
-      player.qteAction = hydra.finisherOrder?.[step] ?? 'grab';
-    }
-    return null;
-  }
-
   const buttons = pressed.filter((action) => (FINISHER_BUTTONS as readonly GameAction[]).includes(action));
   if (buttons.some((action) => action !== player.qteAction)) return throwOff(player, hydra);
   if (buttons.length > 0) {
-    Object.assign(player, {
-      grabPhase: 'stab', grabTicks: 0, qteAction: null, qteTicksLeft: 0, qteMaxTicks: 0,
-      // the last one weighs like the stab that kills
-      grabPummelCount: chain.punches + (isLast ? chain.stabs : 1),
-    });
-    return null;
+    begin(player, steps[step]);
+    player.qteStep = step + 1;
+    return 'right';
   }
   player.qteTicksLeft -= 1;
   return player.qteTicksLeft <= 0 ? throwOff(player, hydra) : null;
@@ -151,6 +166,8 @@ export function finisherPrompt(player: Readonly<EntityState> | undefined, hydra:
   if (!player || !hydra || hydra.isDead) return null;
   const at = { x: hydra.x, y: hydra.y - CONFIG.enemy.hydra.body.halfHeight * 2 };
   if (player.grabTargetId === hydra.id && player.qteAction) {
+    // over Kratos while he rides her
+    if (ridesHydra(player)) at.y = hydra.y - CONFIG.enemy.hydra.finisher.ridePx - 52;
     return { kind: 'press', ...at, action: player.qteAction, ticksLeft: player.qteTicksLeft, maxTicks: player.qteMaxTicks };
   }
   if (!isHydraWeakened(hydra) || player.isDead) return null;

@@ -92,6 +92,8 @@ export const GRAB_KEYS: readonly string[] = [
   'kratos-grab-whiff-recover',
   'kratos-grab-toss-stab',
   'kratos-grab-toss-raise',
+  // the finisher of the Hydra
+  ...['grip', 'raise', 'plunge', 'wrench', 'haul-a', 'haul-b', 'nail', 'call'].map((name) => `kratos-hydra-${name}`),
 ];
 
 /** Body poses of the block (L1): raising and held with the blades crossed in front. */
@@ -162,6 +164,10 @@ export const ARCHER_FRAME_KEYS: readonly string[] = [
   ...numbered('spawn', 4),
 ].map((name) => `archer-${name}`);
 
+/** The head of the Hydra in her finisher (grids `grids/hydra/`), and where on their canvas the deck under it is. */
+export const HYDRA_FRAME_KEYS: readonly string[] = ['fall', 'down', 'jolt', 'bound', 'struck', 'dead', 'rear'].map((name) => `hydra-${name}`);
+export const HYDRA_CANVAS = { w: 224, feetX: 84 } as const;
+
 /** The altar of Poseidon, dark and with its light. */
 export const ALTAR_KEYS = { asleep: 'altar', lit: 'altar-lit' } as const;
 
@@ -186,6 +192,7 @@ export const ASSETS: Record<AssetDomain, readonly AssetEntry[]> = {
       key,
       path: `assets/characters/${key}.png`,
     })),
+    ...HYDRA_FRAME_KEYS.map((key) => ({ key, path: `assets/characters/${key}.png` })),
     ...LEGIONNAIRE_FRAME_KEYS.map((key) => ({
       key,
       path: `assets/characters/${key}.png`,

@@ -5,6 +5,7 @@ import { damageEnemy } from '../src/sim/damage';
 import { Simulation } from '../src/sim/engine';
 import { enterHydra } from '../src/sim/hydra';
 import { FINISHER_BUTTONS, finisherOrder } from '../src/sim/hydraFinisher';
+import { ownsMagic } from '../src/sim/magic';
 import type { EntityState, GameAction } from '../src/sim/types';
 import { World } from '../src/sim/world';
 
@@ -216,6 +217,49 @@ describe('the finisher', () => {
     assert.equal(asked(world), null);
   });
 
+  for (const last of [false, true]) {
+    const moves = last ? cfg.finisher.last : cfg.finisher.half;
+    it(`${last ? 'to kill her' : 'half way'} does ${moves.join(', ')} whatever the buttons are, and she feels each one once`, () => {
+      const orders = new Set<string>();
+      for (let seed = 0; seed < 6; seed += 1) {
+        const { world, kratos, hydra } = fight();
+        run(world, seed);
+        weaken(world, kratos, hydra, last);
+        world.step(['grab']);
+        const seen: string[] = [];
+        const felt: string[] = [];
+        const order: GameAction[] = [];
+        for (let i = 0; i < 400 && (kratos.grabPhase === 'hydra' || i === 0); i += 1) {
+          const action = asked(world);
+          if (action) order.push(action);
+          world.step(action ? [action] : []);
+          const event = world.consumeFinisherEvent();
+          if (event && event !== 'right') felt.push(event);
+          if (kratos.finisherMove && seen.at(-1) !== kratos.finisherMove) seen.push(kratos.finisherMove);
+        }
+        assert.deepEqual(seen, ['leap', ...moves]);
+        assert.deepEqual(felt, [...moves]);
+        orders.add(order.join());
+      }
+      assert.ok(orders.size > 1);
+    });
+  }
+
+  it('gives him health first and some magic as the blade comes out of her, and nothing he does not need', () => {
+    const { world, kratos, hydra } = fight();
+    weaken(world, kratos, hydra);
+    Object.assign(kratos, { hp: 30, mp: 20 });
+    answer(world, 2);
+    run(world, 150, ['guard']);
+    assert.deepEqual(world.peekOrbsCollected(), { red: 0, green: 4, blue: 2 });
+
+    const whole = fight();
+    weaken(whole.world, whole.kratos, whole.hydra);
+    answer(whole.world, 2);
+    run(whole.world, 60);
+    assert.deepEqual([whole.world.peekOrbs().length, whole.world.peekOrbsCollected()], [0, { red: 0, green: 0, blue: 0 }]);
+  });
+
   it('at the end asks for the four buttons, and only the fourth kills her', () => {
     const { world, kratos, hydra } = fight();
     weaken(world, kratos, hydra, true);
@@ -386,23 +430,29 @@ describe('the boss of the hordes', () => {
     assert.equal(world.getFlowState(), 'victory');
   });
 
-  it('waits for him if he dies: he does not play the hordes again', () => {
+  it('if she kills him the whole game starts over: from the bow, with nothing he had won', () => {
     const { world, kratos } = lastBlock();
     winWaves(world, kratos);
-    run(world, 60);
-    Object.assign(kratos(), { hp: 0, isDead: true });
+    Object.assign(kratos(), { hp: 0, isDead: true, redOrbs: 90 });
     run(world, 5);
-    assert.equal(world.respawnAtCheckpoint(), true);
-    world.setFlowState('playing');
+    assert.equal(world.getActiveCheckpoint(), undefined, 'the death screen offers no way back to her');
+    world.step(['restart']);
     assert.equal(world.getHydra(), undefined);
+    assert.equal(world.getFlowState(), 'playing');
+    const fresh = new World().peekEntity('player')!;
+    assert.deepEqual([kratos().x, kratos().hp, kratos().redOrbs, ownsMagic(kratos())], [fresh.x, fresh.maxHp, 0, false]);
+    assert.deepEqual(world.peekSeals().map(({ phase }) => phase), new World().peekSeals().map(({ phase }) => phase));
+  });
+
+  it('a block started over from the pause has its hordes again before her', () => {
+    const { world, kratos } = lastBlock();
+    winWaves(world, kratos);
+    assert.equal(world.respawnAtCheckpoint(), true);
     kratos().x = block.triggerX - 4;
     run(world, 6, ['move-right']);
     run(world, 130);
-    assert.equal(world.peekTargets().length, 1);
-    assert.equal(world.getHydra()?.hp, cfg.maxHp);
-    // but a new game has them again
-    world.reset();
     assert.equal(world.getHydra(), undefined);
+    assert.ok(world.peekTargets().length > 0);
   });
 
   it('stops Kratos before her neck', () => {
