@@ -220,3 +220,6 @@ export const PLAYER_KEY = STATIC_KEY;
 export const IDLE_KEY = 'kratos-idle';
 export const RUN_KEY = 'kratos-run';
 export const WALK_KEY = 'kratos-walk';
+
+/** The two layers of the music (`scripts/audio/music/build.mjs`); `SoundManager` loads them after the other sounds. */
+export const MUSIC_PATHS = { base: 'assets/audio/music/base.mp3', combat: 'assets/audio/music/combat.mp3' } as const;

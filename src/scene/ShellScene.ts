@@ -3,6 +3,7 @@ import {
   ASSET_DOMAINS,
   ASSETS,
   BACKGROUND_KEY,
+  MUSIC_PATHS,
 } from '../assets/manifest';
 import { CONFIG, setFlashScale } from '../config';
 import {
@@ -39,6 +40,7 @@ import { ridesHydra, type FinisherEvent } from '../sim/hydraFinisher';
 import { ParryClashLayer } from './ParryClashLayer';
 import { parryFeedbackCount } from './parryFeedback';
 import { RELEASE_LEAD_TICKS, RIP_LEAD_TICKS } from '../audio/blowSound';
+import { musicFor } from '../audio/music';
 import { SoundManager } from '../audio/SoundManager';
 import { WorldCues } from '../audio/worldCues';
 import { MENU_SOUND } from '../audio/worldSound';
@@ -192,7 +194,8 @@ export class ShellScene extends Phaser.Scene {
       (x, y) => this.vfxLayer.emitBloodBurst(x, y, 2),
     );
     this.soundManager = new SoundManager();
-    void this.soundManager.loadRecordings(ASSETS.audio);
+    // the music last: it weighs the most, and a blow without its sound is worse than a walk without music
+    void this.soundManager.loadRecordings(ASSETS.audio).then(() => this.soundManager.loadMusic(MUSIC_PATHS));
     this.applySettings();
 
     this.input.keyboard?.on('keydown-M', () => {
@@ -820,6 +823,7 @@ export class ShellScene extends Phaser.Scene {
       centerX: this.cameras.main.scrollX + CONFIG.internal.width / 2,
     }));
     this.soundManager.holdWorld(this.worldCues.held);
+    this.soundManager.playMusic(musicFor(flow, world.peekWave(), world.getHydra()));
 
     // the storm answers its own lightning, from afar: each one takes a little more or less to arrive
     const lightning = this.vfxLayer.isLightningActive();
