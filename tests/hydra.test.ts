@@ -3,11 +3,12 @@ import { describe, it } from 'node:test';
 import { CONFIG } from '../src/config';
 import { damageEnemy } from '../src/sim/damage';
 import { Simulation } from '../src/sim/engine';
-import { ATTACKS, enterHydra } from '../src/sim/hydra';
+import { enterHydra } from '../src/sim/hydra';
 import { FINISHER_BUTTONS, finisherOrder } from '../src/sim/hydraFinisher';
 import { kratosFrameKey } from '../src/sim/kratosPose';
 import { ownsMagic } from '../src/sim/magic';
 import { bodyAnchors, bodyOf, BOTTOM } from '../src/sim/hydraBody';
+import { attackOf } from '../src/sim/hydraTracks';
 import type { EntityState, GameAction } from '../src/sim/types';
 import { World } from '../src/sim/world';
 
@@ -41,7 +42,7 @@ function until(world: World, hydra: EntityState, state: EntityState['aiState'], 
   return assert.fail(`never in ${state}, still ${hydra.aiState}`);
 }
 
-/** The next attack is the `chain`th: 0 the bite, 1 the slam, 2 the double blow. */
+/** The next attack is the `chain`th: 0 and 1 are one bite, 2 is two of them. */
 function warns(hydra: EntityState, chain: number): void {
   hydra.attackChain = chain;
   enterHydra(hydra, 'hydra_roar');
@@ -108,7 +109,7 @@ describe('the bite', () => {
     const rolled = fight();
     warns(rolled.hydra, 0);
     until(rolled.world, rolled.hydra, 'hydra_bite');
-    run(rolled.world, 2);
+    run(rolled.world, 9);
     rolled.world.step(['dodge-back']);
     until(rolled.world, rolled.hydra, 'hydra_spent');
     assert.equal(rolled.kratos.hp, rolled.kratos.maxHp);
@@ -118,7 +119,7 @@ describe('the bite', () => {
     const { world, kratos, hydra } = fight();
     warns(hydra, 0);
     until(world, hydra, 'hydra_bite');
-    run(world, 2);
+    run(world, 12);
     world.step(['counter']);
     until(world, hydra, 'hydra_dazed');
     assert.equal(kratos.hp, kratos.maxHp);
@@ -127,91 +128,139 @@ describe('the bite', () => {
     assert.ok(cfg.dazedTicks > cfg.spentTicks * 2);
   });
 
-  it('comes twice, aimed again and announced sooner, once she is furious', () => {
-    const { world, kratos, hydra } = fight();
-    hydra.fury = true;
+  it('comes down on him in an arc: up and over first, and never straight', () => {
+    const { world, hydra } = fight();
     warns(hydra, 0);
-    assert.equal(until(world, hydra, 'hydra_bite'), cfg.telegraphTicksFury);
-    until(world, hydra, 'hydra_coil');
-    kratos.x = 240;
     until(world, hydra, 'hydra_bite');
-    const { x } = kratos;
-    until(world, hydra, 'hydra_spent');
-    assert.ok(kratos.hp < kratos.maxHp, `she missed him at ${x}`);
+    const from = bodyAnchors(bodyOf(hydra).now).mouth;
+    const path: (readonly [number, number])[] = [];
+    while (hydra.aiState === 'hydra_bite') {
+      path.push(bodyAnchors(bodyOf(hydra).now).mouth);
+      world.step([]);
+    }
+    const to = path.at(-1)!;
+    const above = path.map(([x, y]) => from[1] + ((to[1] - from[1]) * (x - from[0])) / (to[0] - from[0]) - y);
+    assert.ok(Math.max(...above) >= 30, `${Math.max(...above).toFixed(0)} px over the straight line`);
+    assert.ok(to[1] > Math.min(...path.map(([, y]) => y)) + 60, 'and down');
   });
 });
 
-describe('the slam', () => {
-  it('hurts under her and leaves her stuck in the deck for 0.8 s, within reach', () => {
+describe('the double bite', () => {
+  /** The first bite of the two, from its warning to its end. */
+  function first(world: World, kratos: EntityState, hydra: EntityState): void {
+    warns(hydra, 2);
+    until(world, hydra, 'hydra_pass');
+    const { x } = kratos;
+    let past = Infinity;
+    while (hydra.aiState === 'hydra_pass') {
+      world.step([]);
+      past = Math.min(past, mouthOf(hydra) - x);
+    }
+    assert.ok(past < -15, `she goes past him: ${past.toFixed(0)}`);
+    assert.equal(hydra.aiState, 'hydra_coil');
+  }
+
+  it('goes past over whoever stands on the deck, and comes back at him from the front', () => {
     const { world, kratos, hydra } = fight();
-    warns(hydra, 1);
-    run(world, 36);
-    assert.ok(hydra.y < hydra.homeY! - 60, 'she rises over him');
-    until(world, hydra, 'hydra_stuck');
-    assert.equal(kratos.hp, kratos.maxHp - cfg.slam.damage);
-    assert.ok(hydra.homeY! - hydra.y < 12);
-    assert.equal(until(world, hydra, 'hydra_back'), 48);
+    first(world, kratos, hydra);
+    assert.equal(kratos.hp, kratos.maxHp);
+    assert.equal(until(world, hydra, 'hydra_gulp'), cfg.coilTicks);
+    let gape = 0;
+    while (hydra.aiState === 'hydra_gulp') {
+      world.step([]);
+      gape = Math.max(gape, bodyOf(hydra).now.v[3]);
+    }
+    assert.equal(kratos.hp, kratos.maxHp - cfg.gulp.damage);
+    assert.ok(gape >= 1.7, `her mouth as wide as it goes: ${gape}`);
   });
 
-  it('misses whoever rolls out from under her, and he can strike her there', () => {
+  it('the first one meets whoever jumps into it', () => {
     const { world, kratos, hydra } = fight();
-    warns(hydra, 1);
-    until(world, hydra, 'hydra_slam');
-    world.step(['dodge-back']);
-    until(world, hydra, 'hydra_stuck');
-    assert.equal(kratos.hp, kratos.maxHp);
+    warns(hydra, 2);
+    until(world, hydra, 'hydra_pass');
+    Object.assign(kratos, { y: hydra.homeY! - 60, vy: 0, grounded: false });
+    until(world, hydra, 'hydra_coil');
+    assert.equal(kratos.hp, kratos.maxHp - cfg.pass.damage);
+  });
+
+  it('takes nothing from a raised guard, nor from who rolls away from the second one', () => {
+    const guarded = fight();
+    warns(guarded.hydra, 2);
+    until(guarded.world, guarded.hydra, 'hydra_spent', ['guard']);
+    assert.equal(guarded.kratos.hp, guarded.kratos.maxHp);
+    assert.equal(guarded.kratos.legionnaireBlocks, 1);
+
+    const rolled = fight();
+    warns(rolled.hydra, 2);
+    until(rolled.world, rolled.hydra, 'hydra_gulp');
+    run(rolled.world, 2);
+    rolled.world.step(['dodge-back']);
+    until(rolled.world, rolled.hydra, 'hydra_spent');
+    assert.equal(rolled.kratos.hp, rolled.kratos.maxHp);
+  });
+
+  it('leaves her spent for longer than one bite, within reach of the blades', () => {
+    const { world, kratos, hydra } = fight();
+    warns(hydra, 2);
+    until(world, hydra, 'hydra_spent', ['guard']);
     kratos.x = hydra.x - 45;
     kratos.facing = 1;
-    run(world, 30);
     const { hp } = hydra;
+    world.step([]);
     world.step(['light-attack']);
-    run(world, 14);
+    let spent = 0;
+    while (hydra.aiState === 'hydra_spent') {
+      spent = hydra.aiTicks;
+      world.step([]);
+    }
+    assert.equal(spent + 1, cfg.doubleSpentTicks);
     assert.ok(hydra.hp < hp);
-  });
-});
-
-describe('the double blow', () => {
-  it('is a slam and a bite aimed again, with nothing in between but her drawing back', () => {
-    const { world, kratos, hydra } = fight();
-    warns(hydra, 2);
-    until(world, hydra, 'hydra_coil');
-    assert.equal(kratos.hp, kratos.maxHp - cfg.slam.damage);
-    Object.assign(kratos, { x: 220, y: hydra.homeY, vy: 0, grounded: true, hitstunTicks: 0, hurtInvulTicks: 0, invulTicks: 0 });
-    assert.equal(until(world, hydra, 'hydra_bite'), cfg.bite.coilTicks);
-    until(world, hydra, 'hydra_spent');
-    assert.equal(kratos.hp, kratos.maxHp - cfg.slam.damage - cfg.bite.damage);
-  });
-
-  it('leaves her spent for longer than any other', () => {
-    const { world, hydra } = fight();
-    warns(hydra, 2);
-    until(world, hydra, 'hydra_spent');
-    assert.equal(until(world, hydra, 'hydra_back'), cfg.doubleSpentTicks);
-    for (const ticks of [cfg.spentTicks, cfg.stuckTicks]) assert.ok(cfg.doubleSpentTicks > ticks * 1.5);
+    assert.ok(cfg.doubleSpentTicks > cfg.spentTicks * 1.5);
   });
 });
 
 describe('the rhythm of the first head', () => {
-  it('a blow comes round every 4 to 5.5 s, and half of that she is within reach of the blades', () => {
+  it('all she does is bite: once, once and twice; furious, one after the other', () => {
+    for (const [fury, order] of [[false, 'bite bite double bite bite double'], [true, 'bite double bite double bite double']] as const) {
+      const { world, kratos, hydra } = fight();
+      hydra.fury = fury;
+      const seen: string[] = [];
+      const blows = new Set<string>();
+      let last = '';
+      while (seen.length < 6 || hydra.aiState !== 'hydra_back') {
+        kratos.hp = kratos.maxHp;
+        world.step([]);
+        const { aiState } = hydra;
+        if (aiState === last) continue;
+        last = aiState;
+        if (aiState === 'hydra_roar') seen.push(attackOf(hydra));
+        else blows.add(aiState);
+      }
+      assert.equal(seen.join(' '), order);
+      assert.deepEqual([...blows].sort(), ['hydra_back', 'hydra_bite', 'hydra_coil', 'hydra_gulp', 'hydra_idle', 'hydra_pass', 'hydra_spent']);
+    }
+  });
+
+  it('a blow comes round every 4 to 6 s, and half of that she is within reach of the blades', () => {
     const { world, kratos, hydra } = fight();
     until(world, hydra, 'hydra_back');
-    for (const attack of ['slam', 'double', 'bite']) {
+    for (const attack of ['bite', 'double', 'bite']) {
       until(world, hydra, 'hydra_idle');
-      assert.equal(ATTACKS[hydra.attackChain], attack);
+      assert.equal(attackOf(hydra), attack);
       let [ticks, open] = [0, 0];
       for (; ticks < 400 && (ticks === 0 || hydra.aiState !== 'hydra_back'); ticks += 1) {
         kratos.hp = kratos.maxHp;
-        if (['hydra_idle', 'hydra_stuck', 'hydra_spent'].includes(hydra.aiState)) open += 1;
+        if (['hydra_idle', 'hydra_spent'].includes(hydra.aiState)) open += 1;
         world.step([]);
       }
       ticks += cfg.backTicks;
-      assert.ok(ticks >= 240 && ticks <= 330, `${attack}: ${ticks}`);
+      assert.ok(ticks >= 240 && ticks <= 360, `${attack}: ${ticks}`);
       assert.ok(open >= ticks / 2, `${attack}: ${open} of ${ticks}`);
     }
   });
 
   it('does not reach the corner he comes in by', () => {
-    for (const chain of [0, 1, 2]) {
+    for (const chain of [0, 2]) {
       const { world, kratos, hydra } = fight();
       kratos.x = hydra.homeX! - 210;
       warns(hydra, chain);

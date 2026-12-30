@@ -520,10 +520,11 @@ export const CONFIG = {
       idleTicksFury: 84,
       telegraphTicks: 42,
       telegraphTicksFury: 32,
-      /** Where she can be struck: after a bite, after a double blow, with her fangs in the deck and turned away with R1. */
+      /** Where she can be struck: after one bite, after two, and turned away with R1. */
       spentTicks: 44,
       doubleSpentTicks: 84,
-      stuckTicks: 48,
+      /** Back to the middle, from the first bite of two to the second. */
+      coilTicks: 28,
       dazedTicks: 90,
       /** Back to where she waits, and rearing free of Kratos after a finisher. */
       backTicks: 30,
@@ -531,9 +532,13 @@ export const CONFIG = {
       /** Where her teeth close: this far before him, and up to this high when he is in the air. */
       aimPx: 5,
       liftPx: 74,
-      /** `reach`: how near to the middle of him her teeth have to be, across and up. `thrown`: how he goes off. */
-      bite: { lungeTicks: 10, damage: 15, coilTicks: 18, reach: [24, 32], thrown: { vx: 215, vy: -150 } },
-      slam: { fallTicks: 9, bounceTicks: 4, damage: 25, radiusPx: 44, heightPx: 60, thrown: { vx: 250, vy: -200 } },
+      /**
+       * One bite in an arc, and the two of a double: one that goes past over his head and one from the front. `reach`: how near
+       * to the middle of him her teeth have to be, across and up; `fromTick`: since when. `thrown`: how he goes off.
+       */
+      bite: { ticks: 20, damage: 15, reach: [17, 32], thrown: { vx: 215, vy: -150 } },
+      pass: { ticks: 20, fromTick: 7, damage: 15, reach: [28, 30], thrown: { vx: 215, vy: -150 } },
+      gulp: { ticks: 18, fromTick: 9, damage: 25, reach: [22, 34], thrown: { vx: 250, vy: -200 } },
       /** He slides back behind his guard, and ticks he is stunned when it is down. */
       blockedVx: 200,
       slideFade: 0.88,

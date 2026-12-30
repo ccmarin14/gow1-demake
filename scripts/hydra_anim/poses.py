@@ -78,21 +78,29 @@ WAIT = drawing((16, 86), w=0.85)
 TOWER = drawing((8, 0))
 HOWL = moved(drawing((0, 4), w=1.12), p=24)
 COIL = free((60, -124), [(92, -142), (117, -116), (106, -80), (72, -52), (52, -20), (54, 20), (60, 60)], p=-6, w=1.0)
-REACH = free((-106, -90), [(-68, -104), (-18, -106), (28, -84), (52, -44), (56, 2), (58, 44)], p=2, w=0.3)
+REACH = free((-106, -88), [(-70, -108), (-20, -114), (28, -90), (52, -46), (56, 2), (58, 44)], p=-9, w=0.3)
 SPENT = free((-99, None), [(-62, -64), (-18, -50), (28, -36), (58, -12), (66, 20), (64, 60)], p=3, w=0.5)
-CRASH = free((-99, None), [(-66, -112), (-20, -120), (28, -92), (52, -46), (56, 2), (58, 44)], p=-17, w=0.55)
-BITTEN = free((-96, None), [(-62, -96), (-18, -98), (28, -74), (54, -34), (58, 8), (58, 48)], p=-13, w=0.4)
 DOWN = free((-56, None), [(-22, -53), (16, -37), (48, -22), (68, 6), (70, 44)], p=1, w=0.42)
 LIMP = free((-56, None), [(-24, -45), (14, -28), (48, -14), (70, 14), (72, 50)], p=-5, w=0.4)
 UNDER = free((66, 84), [(68, 120), (66, 160), (64, 200)], p=62, w=0.4)
 
 POSES = {
-    "wait": WAIT, "tower": TOWER, "howl": HOWL, "coil": COIL, "reach": REACH, "spent": SPENT, "crash": CRASH, "bitten": BITTEN, "down": DOWN, "limp": LIMP, "under": UNDER,
+    "wait": WAIT, "tower": TOWER, "howl": HOWL, "coil": COIL, "reach": REACH, "spent": SPENT, "down": DOWN, "limp": LIMP, "under": UNDER,
     # out of the sea, the hump of the neck first
     "surge": free((42, -44), [(56, -10), (62, 34), (62, 80)], p=44, w=0.5),
     "arch": moved(drawing((-10, 14), w=0.7), p=9, bend=-10),
-    # the bite: the arch behind the head opens forward
-    "lunge": free((-20, -118), [(18, -140), (66, -128), (92, -88), (76, -44), (60, -2), (58, 42)], p=2, w=1.15),
+    # the bite in an arc: over the top, and down on him with the mouth open
+    "crest": free((22, -168), [(58, -178), (92, -152), (98, -108), (80, -60), (62, -10), (60, 40)], p=10, w=1.25),
+    "dive": free((-64, -146), [(-30, -168), (16, -164), (54, -128), (68, -78), (62, -20), (60, 36)], p=-20, w=1.3),
+    "divenear": free((-2, -138), [(32, -156), (70, -142), (90, -102), (78, -56), (62, -8), (60, 40)], p=-18, w=1.3),
+    # the one that goes past over him, and ends beyond
+    "over": free((-62, -146), [(-26, -162), (18, -158), (54, -124), (66, -74), (62, -18), (60, 38)], p=-6, w=1.15),
+    "overnear": free((10, -146), [(44, -160), (78, -142), (92, -100), (78, -54), (62, -6), (60, 42)], p=-6, w=1.15),
+    "past": free((-128, -134), [(-90, -144), (-36, -148), (18, -126), (50, -76), (58, -16), (58, 38)], p=12, w=0.3),
+    "pastnear": free((-54, -138), [(-16, -150), (32, -144), (68, -106), (72, -56), (62, -6), (60, 40)], p=12, w=0.3),
+    # the one from the front: as wide as her mouth goes, with him in it
+    "maw": free((-94, -92), [(-58, -86), (-12, -84), (30, -66), (56, -30), (60, 8), (58, 46)], p=20, w=1.9),
+    "mawnear": free((2, -92), [(38, -92), (74, -80), (90, -52), (78, -20), (62, 12), (60, 46)], p=20, w=1.9),
     # where the bite of a head that has only its neck to pull back goes through
     "draw": free((-14, -116), [(24, -126), (64, -118), (90, -86), (80, -44), (62, -4), (60, 44)], p=7, w=0.6),
     # off the deck, on the way back
@@ -100,12 +108,8 @@ POSES = {
     # the knees of a neck: about to fall
     "buckle": free((2, -130), [(40, -138), (78, -114), (88, -70), (70, -24), (62, 20), (62, 60)], p=8, w=0.9),
     # near her: the same with the neck folded over itself
-    "near": free((-10, -88), [(26, -110), (68, -104), (90, -70), (74, -32), (60, 6), (58, 44)], p=0, w=0.3),
-    # the fall of the head on the deck
-    "topple": free((-46, -172), [(-10, -196), (36, -186), (68, -140), (72, -84), (60, -26), (56, 32)], p=-24, w=1.05),
+    "near": free((-10, -86), [(26, -112), (68, -108), (90, -74), (74, -34), (60, 6), (58, 44)], p=-9, w=0.3),
     "spentnear": free((-16, None), [(18, -76), (54, -78), (84, -50), (82, -10), (66, 22), (62, 60)], p=1, w=0.5),
-    "bittennear": free((-14, None), [(18, -100), (56, -100), (84, -68), (78, -28), (62, 8), (58, 48)], p=-14, w=0.4),
-    "crashnear": free((-14, None), [(18, -122), (60, -118), (86, -80), (76, -38), (62, 2), (58, 44)], p=-20, w=0.5),
     # thrown back by a parry, by a wrenched blade or by the lightning
     "flung": free((-40, -146), [(-4, -136), (36, -114), (64, -76), (68, -32), (62, 12), (60, 50)], p=30, w=1.12),
     # pulled down by the chain

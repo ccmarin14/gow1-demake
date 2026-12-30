@@ -165,7 +165,6 @@ export class World {
   private endTicks: number | null = null;
   /** The restart button already took him back: until it is let go it does not also restart the level. */
   private restartSpent = false;
-  private hydraSlamImpactNotice = false;
   private hydraBlowNotice: HydraBlow | null = null;
   private finisherEvent: FinisherEvent = null;
   private hydraDefeatedNotice = false;
@@ -720,12 +719,6 @@ export class World {
     return blow;
   }
 
-  consumeHydraSlamNotice(): boolean {
-    const val = this.hydraSlamImpactNotice;
-    this.hydraSlamImpactNotice = false;
-    return val;
-  }
-
   /** Fire burning on the ground, read by the view. */
   peekGroundFires(): readonly GroundFireState[] {
     return this.groundFires;
@@ -991,7 +984,6 @@ export class World {
     this.savedPlayerData = null;
     this.savedOpenedChestIds.clear();
     this.checkpointActivatedNotice = null;
-    this.hydraSlamImpactNotice = false;
     this.hydraBlowNotice = null;
     this.hydraDefeatedNotice = false;
     this.blocks = [];
@@ -1961,9 +1953,6 @@ export class World {
             // whatever he was doing, he is not doing it any more
             if (hydraRes.blow.end === 'hurt') this.dropBlow();
             this.hitstopTicks = CONFIG.enemy.hydra.hitstop[hydraRes.blow.end];
-          }
-          if (hydraRes.slamImpact) {
-            this.hydraSlamImpactNotice = true;
           }
           if (hydraRes.orbsSpawned) {
             this.totalKills += 1;

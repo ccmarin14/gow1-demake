@@ -360,7 +360,7 @@ export function stepBody(hydra: EntityState, player: Readonly<EntityState> | und
   now.v[0] += body.look.x;
   now.v[1] += body.look.y;
   now.v[2] += body.look.p;
-  now.v[3] = clamp(now.v[3] + body.gapeKick, 0.12, 1.25);
+  now.v[3] = clamp(now.v[3] + body.gapeKick, 0.12, Math.max(1.25, base[3]));
 
   // the fins are soft: they stay behind as the neck under them turns, and swing past it
   const nowTurns = turnsOf(now);

@@ -30,7 +30,9 @@ interface Track {
 }
 
 /** Poses that are different when what she strikes is under her: the one near, and the one at the end of her reach. */
-const NEAR: Partial<Record<PoseName, PoseName>> = { reach: 'near', spent: 'spentnear', crash: 'crashnear', bitten: 'bittennear' };
+const NEAR: Partial<Record<PoseName, PoseName>> = { reach: 'near', spent: 'spentnear', maw: 'mawnear', dive: 'divenear', over: 'overnear', past: 'pastnear' };
+/** Those that end on him; the others are on the way, and only as near or as far as he is. */
+const ON_HIM: readonly PoseName[] = ['reach', 'spent', 'maw'];
 const WAVE = [5, 0.13] as const;
 
 export const TRACKS = {
@@ -41,30 +43,28 @@ export const TRACKS = {
     ticks: 120, loop: true, wave: [7, 0.09], blend: 22,
     keys: [[0, 'wait'], [30, 'wait', { x: -13, y: 5, p: -3, w: 0.5, bend: 6 }], [62, 'wait', { x: -4, y: 13, p: 2, w: 0.95, bend: 10 }], [92, 'wait', { x: 10, y: 4, p: 3, w: 0.55, bend: 2 }], [120, 'wait']],
   },
-  // the garter snake: a feint forward, the neck gathered behind the head, and the mouth open before she goes
+  // the garter snake: a feint forward, the head hooked back over the neck, and the mouth open before she goes
   'warn-bite': {
     ticks: 42, wave: [5, 0.2], blend: 14,
-    keys: [[0, 'wait', { x: -8, y: 4, w: 0.55 }], [8, 'wait', { x: -12, y: 10, p: -4, w: 0.45, bend: -6 }], [25, 'coil', { x: -2, y: 4, p: 2, w: 0.5 }], [35, 'coil', { x: 6, y: -3, p: -2, w: 1.05 }], [42, 'coil', { x: 9, y: -4, p: -3, w: 1.15 }]],
+    keys: [[0, 'wait', { x: -8, y: 4, w: 0.55 }], [8, 'wait', { x: -12, y: 10, p: -4, w: 0.45, bend: -6 }], [26, 'coil', { x: 4, y: -2, p: 6, w: 0.5 }], [36, 'coil', { x: 12, y: -8, p: 9, w: 0.95 }], [42, 'coil', { x: 13, y: -10, p: 10, w: 1.1 }]],
   },
-  bite: { ticks: 10, wave: [0, 0.2], blend: 7, keys: [[0, 'coil', { x: 8, y: -4, p: -3, w: 1.15 }], [5, 'lunge'], [10, 'reach']] },
+  // not straight at him: over the top and down across him, and the mouth shuts where he is
+  bite: { ticks: 20, wave: [0, 0.2], blend: 9, keys: [[0, 'coil', { x: 13, y: -10, p: 10, w: 1.1 }], [9, 'crest'], [15, 'dive'], [20, 'reach']] },
   spent: {
     ticks: 44, wave: [5, 0.16], blend: 14, carry: 0.35,
     keys: [[0, 'reach', { x: 5, y: 2, p: 5, w: 0.5 }], [14, 'spent', { x: 2, p: -2, w: 0.78 }], [25, 'spent', { x: -2, y: -5, p: 3, w: 0.42 }], [35, 'spent', { x: 1, p: -1, w: 0.78 }], [44, 'spent', { y: -3 }]],
   },
   back: { ticks: 30, wave: WAVE, blend: 14, keys: [[0, 'spent'], [11, 'lift'], [22, 'wait', { x: 9, y: -9, p: 4, w: 0.6, bend: -6 }], [30, 'wait']] },
-  recoil: { ticks: 18, wave: WAVE, blend: 8, carry: 0.2, keys: [[0, 'reach'], [9, 'draw'], [18, 'coil', { x: 6, y: -3, w: 1.1 }]] },
-  // the cobra that stretches up before it falls on what it strikes
-  'warn-slam': {
+  // the cobra that stretches up before it falls on what it strikes: two are coming
+  'warn-double': {
     ticks: 42, wave: [5, 0.2], blend: 14,
     keys: [[0, 'wait', { y: 6, w: 0.6 }], [9, 'wait', { x: -8, y: 13, p: -6, w: 0.5, bend: 10 }], [27, 'tower', { x: -2, y: 7, p: 12, w: 0.8, bend: -6 }], [36, 'tower', { x: 4, y: -4, p: 6, w: 1.15 }], [42, 'tower', { x: 7, y: -6, p: 4, w: 1.18 }]],
   },
-  slam: { ticks: 13, wave: [0, 0.2], blend: 6, keys: [[0, 'tower', { x: 6, y: -5, p: 4, w: 1.15 }], [5, 'topple'], [9, 'crash'], [13, 'crash', { x: 3, y: -5, p: 4, w: 0.45 }]] },
-  stuck: {
-    ticks: 48, wave: [6, 0.24], blend: 8, carry: 0.5,
-    keys: [[0, 'crash', { x: 3, y: -5, p: 4, w: 0.45 }], [8, 'bitten', { y: 1, p: -2 }], [16, 'bitten', { x: 9, y: -6, p: -9, w: 0.5, bend: -8 }], [23, 'bitten', { p: 1 }], [32, 'bitten', { x: 11, y: -7, p: -11, w: 0.52, bend: -10 }], [39, 'bitten', { x: 1, p: 1 }], [48, 'bitten', { x: 12, y: -8, p: -11, w: 0.5, bend: -8 }]],
-  },
-  tear: { ticks: 30, wave: WAVE, blend: 10, keys: [[0, 'bitten', { x: 12, y: -8, p: -11, w: 0.5, bend: -8 }], [9, 'lift', { y: -22, p: 7, w: 0.95 }], [19, 'wait', { x: -10, y: -28, p: 10, w: 0.9, bend: -10 }], [30, 'wait']] },
-  gather: { ticks: 18, wave: WAVE, blend: 8, carry: 0.2, keys: [[0, 'crash', { x: 3, y: -6, p: 4, w: 0.45 }], [9, 'draw'], [18, 'coil', { x: 6, y: -3, w: 1.1 }]] },
+  // the first one goes past over his head, and bites the air behind him
+  pass: { ticks: 20, wave: [0, 0.2], blend: 8, keys: [[0, 'tower', { x: 6, y: -5, p: 4, w: 1.15 }], [10, 'over'], [16, 'past', { x: 8, y: -6, p: -8, w: 1 }], [20, 'past']] },
+  // back to the middle, and the mouth opens as it never did
+  recoil: { ticks: 28, wave: WAVE, blend: 10, carry: 0.6, keys: [[0, 'past'], [12, 'draw', { x: 6, y: -8 }], [22, 'coil', { x: 4, y: 6, p: 2, w: 0.9 }], [28, 'coil', { x: 6, y: 8, p: 12, w: 1.4 }]] },
+  gulp: { ticks: 18, wave: [0, 0.2], blend: 7, keys: [[0, 'coil', { x: 6, y: 8, p: 12, w: 1.4 }], [5, 'draw', { x: -2, y: 14, p: 16, w: 1.8 }], [11, 'maw'], [14, 'maw', { x: -2, y: 1, p: -2, w: 1.8 }], [18, 'maw', { y: 4, p: -20, w: 0.3 }]] },
   // her own strength thrown back at her: up and away, and then a head that weighs
   dazed: {
     ticks: 90, wave: [7, 0.16], blend: 8, carry: 0,
@@ -127,20 +127,28 @@ function heldTrack(player: Readonly<EntityState> | undefined): TrackTime {
   }
 }
 
+/** What she does, in the order she does it: as the first head of the original, one bite or two, and nothing else. */
+export const ATTACKS = ['bite', 'bite', 'double'] as const;
+export const ATTACKS_FURY = ['bite', 'double'] as const;
+export const attackOf = ({ attackChain, fury }: Readonly<EntityState>): 'bite' | 'double' => {
+  const order = fury ? ATTACKS_FURY : ATTACKS;
+  return order[attackChain % order.length];
+};
+
 /** Which moment of which track she is in, from the state of the fight alone. */
 export function hydraTrack(hydra: Readonly<EntityState>, player: Readonly<EntityState> | undefined): TrackTime {
   const t = hydra.aiTicks;
   const fury = hydra.fury === true;
   switch (hydra.aiState) {
     case 'hydra_rise': return { track: 'rise', at: t / cfg.riseTicks };
-    case 'hydra_roar': return { track: hydra.attackChain % 3 === 0 ? 'warn-bite' : 'warn-slam', at: t / (fury ? cfg.telegraphTicksFury : cfg.telegraphTicks) };
-    case 'hydra_bite': return { track: 'bite', at: t / cfg.bite.lungeTicks };
-    case 'hydra_coil': return { track: hydra.cameFrom === 'slam' ? 'gather' : 'recoil', at: t / cfg.bite.coilTicks };
-    case 'hydra_slam': return { track: 'slam', at: t / (cfg.slam.fallTicks + cfg.slam.bounceTicks) };
-    case 'hydra_stuck': return { track: 'stuck', at: t / cfg.stuckTicks };
-    case 'hydra_spent': return { track: 'spent', at: t / (hydra.attackChain % 3 === 2 ? cfg.doubleSpentTicks : cfg.spentTicks) };
+    case 'hydra_roar': return { track: attackOf(hydra) === 'bite' ? 'warn-bite' : 'warn-double', at: t / (fury ? cfg.telegraphTicksFury : cfg.telegraphTicks) };
+    case 'hydra_bite': return { track: 'bite', at: t / cfg.bite.ticks };
+    case 'hydra_coil': return { track: 'recoil', at: t / cfg.coilTicks };
+    case 'hydra_pass': return { track: 'pass', at: t / cfg.pass.ticks };
+    case 'hydra_gulp': return { track: 'gulp', at: t / cfg.gulp.ticks };
+    case 'hydra_spent': return { track: 'spent', at: t / (attackOf(hydra) === 'double' ? cfg.doubleSpentTicks : cfg.spentTicks) };
     case 'hydra_dazed': return { track: 'dazed', at: t / cfg.dazedTicks };
-    case 'hydra_back': return { track: hydra.cameFrom === 'slam' ? 'tear' : 'back', at: t / cfg.backTicks };
+    case 'hydra_back': return { track: 'back', at: t / cfg.backTicks };
     case 'hydra_loose': return { track: hydra.cameFrom === 'high' ? 'calm' : 'loose', at: t / cfg.looseTicks };
     case 'hydra_stagger':
       return t < cfg.fallTicks ? { track: hydra.cameFrom === 'low' ? 'fall-low' : 'fall-high', at: t / cfg.fallTicks } : lying(t);
@@ -172,11 +180,13 @@ export function poseAt(name: PoseName, { x = 0, y = 0, p = 0, w, bend = 0 }: Twe
   const near = NEAR[name];
   let out: PoseVector;
   if (near && aim) {
-    const k = between(name, aim.x);
+    const on = ON_HIM.includes(name);
+    const k = between(on ? name : 'reach', aim.x);
     out = far.map((v, i) => poses[near][i] + (v - poses[near][i]) * k);
-    out[0] = aim.x;
+    if (on) out[0] = aim.x;
     // only a bite goes up to him: what lies on the deck stays on it
-    if (name === 'reach') out[1] += aim.y;
+    if (name === 'reach' || name === 'maw') out[1] += aim.y;
+    else if (name === 'dive') out[1] += aim.y * 0.5;
   } else out = [...far];
   out[0] += x;
   out[1] += y;

@@ -416,15 +416,6 @@ export class ShellScene extends Phaser.Scene {
         for (const dx of [0, 8]) this.vfxLayer?.emitDust((player?.x ?? x) + dx, CONFIG.map.level1.groundY);
       }
     }
-    if (this.simulation.world.consumeHydraSlamNotice()) {
-      this.shakeCamera(150, 0.012);
-      if (this.vfxLayer) {
-        this.vfxLayer.emitCombatSparks(hydra?.x ?? 380, 262, 12);
-        if (hydra) for (const dx of [-24, 0, 24]) this.vfxLayer.emitDust(hydra.x + dx, 262);
-      }
-      this.soundManager.playWorld([{ sound: 'hydraSlam', x: hydra?.x }]);
-    }
-
     this.soundManager?.setView(this.cameras.main.scrollX);
     const activeStrike = this.simulation.world.peekStrike();
     // By the blow itself and not by its tick 0: a screen frame can cover several ticks, and triangle can follow triangle.

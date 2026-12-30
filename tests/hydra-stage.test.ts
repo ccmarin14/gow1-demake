@@ -156,7 +156,7 @@ describe('the Hydra on screen as she fights', () => {
     });
   }
 
-  const STRIKES = ['hydra_bite', 'hydra_slam'];
+  const STRIKES = ['hydra_bite', 'hydra_pass', 'hydra_gulp'];
 
   for (const fury of [false, true]) {
     for (const offset of [-60, -130, -200]) {
@@ -189,7 +189,7 @@ describe('the Hydra on screen as she fights', () => {
     const seen = fight(-130, false);
     for (let i = 2; i < seen.length; i += 1) {
       // the blows, and what stops them, are meant to be sudden
-      if (seen[i].state === seen[i - 1].state || ['hydra_bite', 'hydra_slam', 'hydra_spent', 'hydra_stuck', 'hydra_coil'].includes(seen[i].state)) continue;
+      if (seen[i].state === seen[i - 1].state || ['hydra_bite', 'hydra_pass', 'hydra_gulp', 'hydra_spent', 'hydra_coil'].includes(seen[i].state)) continue;
       const [p, q, r] = [noseOf(seen[i - 2].stage), noseOf(seen[i - 1].stage), noseOf(seen[i].stage)];
       const jerk = Math.hypot(r[0] - 2 * q[0] + p[0], r[1] - 2 * q[1] + p[1]);
       assert.ok(jerk <= 1.5, `${seen[i - 1].state} to ${seen[i].state}: ${jerk.toFixed(2)} px`);
@@ -275,14 +275,14 @@ describe('two bodies that meet', () => {
     assert.equal(touchHydra(hydra, [x - 60, y], [x - 25, y], 3), null);
   });
 
-  for (const [chain, by] of [[0, 'bite'], [1, 'slam']] as const) {
+  for (const [chain, by] of [[0, 'bite'], [2, 'gulp']] as const) {
     for (const offset of [60, 100, 140]) {
       it(`the ${by} meets him ${offset} px away: the world stops, he goes off backwards and slides`, () => {
         const { world, kratos, hydra } = facing(offset);
         hydra.attackChain = chain;
         enterHydra(hydra, 'hydra_roar');
         let blow = world.consumeHydraBlow();
-        for (let i = 0; i < 80 && !blow; i += 1) {
+        for (let i = 0; i < 130 && !blow; i += 1) {
           world.step([]);
           blow = world.consumeHydraBlow();
         }

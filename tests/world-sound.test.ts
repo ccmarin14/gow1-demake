@@ -110,7 +110,7 @@ describe('what the others sound like', () => {
     const hydra = (over: Partial<EntityState>) => ({ targets: [soldier({ kind: 'hydra', hp: 100, ...over })] });
     assert.deepEqual(show(hydra({})), []);
     assert.deepEqual(show(hydra({ aiState: 'hydra_roar' })), ['hydraRoar']);
-    assert.deepEqual(show(hydra({ aiState: 'hydra_slam' })), ['hydraSweep']);
+    assert.deepEqual(show(hydra({ aiState: 'hydra_pass' })), ['hydraSweep']);
     assert.deepEqual(show(hydra({ aiState: 'hydra_stagger', hp: 50 })), ['hydraHurt']);
     assert.deepEqual(show(hydra({ aiState: 'hydra_defeat', hp: 0 })), ['hydraDefeat']);
   });

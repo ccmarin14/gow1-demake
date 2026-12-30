@@ -209,8 +209,8 @@ export interface EntityState {
     | 'hydra_roar'
     | 'hydra_bite'
     | 'hydra_coil'
-    | 'hydra_slam'
-    | 'hydra_stuck'
+    | 'hydra_pass'
+    | 'hydra_gulp'
     | 'hydra_back'
     | 'hydra_loose'
     | 'hydra_spent'
@@ -286,8 +286,7 @@ export interface EntityState {
   /** Hydra: her neck and her head on this tick and on the last one (`hydraBody.ts`). */
   body?: HydraBody;
   /** Hydra: what she did before, when a state has a track for each. */
-  cameFrom?: 'high' | 'low' | 'bite' | 'slam';
-  bitesLeft?: number;
+  cameFrom?: 'high' | 'low';
   /** Hydra: furious, since the first finisher. */
   fury?: boolean;
   /** Blows do not take a boss below this: from there on it is the finisher's. */

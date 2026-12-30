@@ -33,22 +33,22 @@ for (const facing of [-1, 1] as const) {
 }
 
 /** The whole blow, from the last tick of its warning: the health it takes. */
-function hydraBlow(hydra: EntityState, player: EntityState, attack: 'hydra_slam' | 'hydra_bite'): number {
-  Object.assign(hydra, { aiState: 'hydra_roar', aiTicks: CONFIG.enemy.hydra.telegraphTicks - 1, attackChain: attack === 'hydra_bite' ? 0 : 1 });
+function hydraBlow(hydra: EntityState, player: EntityState, attack: 'hydra_gulp' | 'hydra_bite'): number {
+  Object.assign(hydra, { aiState: 'hydra_roar', aiTicks: CONFIG.enemy.hydra.telegraphTicks - 1, attackChain: attack === 'hydra_bite' ? 0 : 2 });
   let dealt = 0;
   do dealt += stepHydra(hydra, player, 1 / 60).damageDealt;
-  while (hydra.aiState === attack);
+  while (hydra.aiState !== 'hydra_spent');
   assert.deepEqual(hydra.attackHits, [player.id], 'it reaches him');
   return dealt;
 }
 
-for (const attack of ['hydra_slam', 'hydra_bite'] as const) {
+for (const attack of ['hydra_gulp', 'hydra_bite'] as const) {
   it(`blocks the hydra ${attack} without losing health`, () => {
     const world = new World();
     world.loadScenario('legionnaire');
     const player = world.snapshot().entities.find((entity) => entity.kind === 'player')!;
     const hydra = createHydraState('hydra', 360, player.y);
-    player.x = attack === 'hydra_slam' ? 225 : 240;
+    player.x = 240;
     player.facing = 1;
     player.grounded = true;
     player.vy = 0;
@@ -65,7 +65,7 @@ for (const attack of ['hydra_slam', 'hydra_bite'] as const) {
     world.loadScenario('legionnaire');
     const player = world.snapshot().entities.find((entity) => entity.kind === 'player')!;
     const hydra = createHydraState('hydra', 360, player.y);
-    player.x = attack === 'hydra_slam' ? 225 : 240;
+    player.x = 240;
     player.facing = -1;
     player.grounded = true;
     player.vy = 0;

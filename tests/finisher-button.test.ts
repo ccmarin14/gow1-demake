@@ -33,7 +33,7 @@ describe('the hydra is heard', () => {
     const cues = new WorldCues();
     const sounds = (tick: number, over: object) => cues.update(view(tick, over)).map(({ sound }) => sound);
     assert.deepEqual(sounds(0, { aiState: 'hydra_rise' }), ['hydraRoar']);
-    assert.deepEqual(sounds(60, { aiState: 'hydra_bite' }), []);
+    assert.deepEqual(sounds(60, { aiState: 'hydra_bite' }), ['hydraSweep']);
     assert.deepEqual(sounds(70, { aiState: 'hydra_spent' }), ['hydraSlam']);
     assert.deepEqual(sounds(200, {}), []);
     assert.deepEqual(sounds(210, { wounds: 1 }), ['hydraHurt']);

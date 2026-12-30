@@ -286,17 +286,18 @@ Recorrido decidido, fiel al del primer *God of War*. **Respaldo:** *Original* (f
 
 ### La jefa de las hordas (D-74)
 
-Una sola cabeza, distinta del combate de tres cabezas de arriba, que cierra el nivel de hordas en la proa. La pelea sigue a la primera cabeza del original en ritmo, ataques, avisos, ventanas y remate; el nombre, la escena, la forma, la cara y los colores son propios.
+Una sola cabeza, distinta del combate de tres cabezas de arriba, que cierra el nivel de hordas en la proa. La pelea traduce a la vista lateral lo que hace la primera cabeza del original, la del interior del barco: solo muerde, una o dos veces por ataque. El nombre, la escena, la forma, la cara y los colores son propios.
 
-**Ritmo.** Espera delante de Kratos, al alcance de las hojas, 2 s (1,4 s en la segunda mitad), avisa 0,7 s (0,53 s), golpea en menos de 0,25 s, queda tendida en la cubierta y vuelve en 0,5 s. Un ciclo dura entre 4 y 5 s. Siempre repite el mismo orden: mordisco, cabezazo, golpe doble.
+**Ritmo.** Espera delante de Kratos, al alcance de las hojas, 2 s (1,4 s en la segunda mitad), avisa 0,7 s (0,53 s), muerde, se queda sobre él y vuelve en 0,5 s. Un ciclo dura entre 4 y 6 s, y al menos la mitad es ventana para golpearla. El orden es fijo: mordida, mordida, doble. En la segunda mitad alterna mordida y doble.
 
-| Ataque | Aviso | Cómo se evita | Qué abre |
-| --- | --- | --- | --- |
-| Mordisco, 15 de daño (dos seguidos en la segunda mitad) | Recoge el cuello en S y levanta la cresta | Bloquear, rodar o desviar con R1 | 0,73 s tendida; 1,5 s si se desvía |
-| Cabezazo a la cubierta, 25 de daño | Se alza sobre Kratos con la boca abierta | Rodar fuera de su sombra (la guardia de frente también lo detiene) | Colmillos clavados 0,8 s |
-| Golpe doble | El del cabezazo | Los dos golpes: cabezazo y, enseguida, mordisco | 1,4 s sin aliento: la ventana más larga |
+| Ataque | Aviso | Qué hace | Cómo se evita | Qué abre |
+| --- | --- | --- | --- | --- |
+| Mordida, 15 de daño | Engancha la cabeza hacia atrás, sobre el cuello, y abre la boca | En arco: sube, pasa por encima y cae sobre Kratos en 0,33 s | Bloquear, rodar o desviar con R1 | 0,73 s sobre él; 1,5 s si se desvía |
+| Doble, 15 y 25 de daño | Se alza sobre Kratos con la boca abierta | La primera le pasa por encima de la cabeza y solo alcanza a quien salta; vuelve al centro en 0,47 s y la segunda lo cierra de frente, con la boca lo más abierta que puede | La primera, no saltar; la segunda, bloquear, rodar o desviar | 1,4 s sin aliento: la ventana más larga |
 
-- **Alcance:** 145 px desde el cuello. Los dientes se cierran sobre donde está Kratos al empezar el golpe, en la cubierta o en el aire, y el cabezazo le cae encima. El ojo le destella mientras avisa.
+**Qué se midió en el original** (video `f5Gq_zox7bI`, de 3:55 a 5:11, sin guardar): espera unos 2 a 2,5 s; la mordida simple recoge 0,7 s, cruza en arco en 0,35 a 0,4 s y se queda de 0,5 a 0,7 s; en la doble la primera pasa de largo, vuelve al centro en unos 0,5 s y la segunda es frontal, con la boca enorme. Casi todas son simples y cada tanto hay una doble; el orden exacto no se pudo confirmar. La guía de gow-ash dice lo mismo: «one or two-chomp attack». Los números de daño, el orden y la segunda mitad más rápida son criterio nuestro. El cabezazo contra la cubierta es de las cabezas de afuera, y no se usa aquí.
+
+- **Alcance:** 145 px desde el cuello. Los dientes se cierran sobre donde está Kratos al empezar cada mordida, en la cubierta o en el aire; la segunda de la doble vuelve a apuntar. El ojo le destella mientras avisa.
 - **Los golpes se sienten en los dos:**
   - **Ella recibe:** la hoja cuenta donde toca el dibujo, en la cabeza o en cualquier parte del cuello (en el cuello, la mitad del daño). El cuello se dobla desde ese punto, la cabeza cabecea, la zona se ilumina 3 ticks y el golpe recorre el cuerpo hasta apagarse.
   - **Kratos recibe:** el juego se detiene 8 ticks, sale despedido doblado sobre el golpe, cae sobre una rodilla y se levanta. En guardia retrocede deslizándose (pausa de 6 ticks) y la cabeza de ella rebota.
@@ -330,7 +331,7 @@ Una sola cabeza, distinta del combate de tres cabezas de arriba, que cierra el n
 | Salida del mar | [morena moteada](<https://commons.wikimedia.org/wiki/File:Gymnothorax_isingteena_-_spotted_moray_eel_-_aug_29_2016.webm>) (Nesnad, CC BY-SA 4.0) | La joroba del cuello sube primero y la cabeza se nivela al final |
 | Espera y cabeza alzada | [cobra](<https://commons.wikimedia.org/wiki/File:Cobra_video_2017.webm>) (Ganesh Subramaniam, CC BY 2.0) | El cuello se mece en arco y la cabeza queda a nivel |
 | Onda del cuello | [morena de las Maldivas](<https://commons.wikimedia.org/wiki/File:Moray_eel_in_the_Maldives.webm>) (Eric Falconi, CC BY 3.0) y [krait marino](<https://commons.wikimedia.org/wiki/File:Colubrine_sea_krait_(Laticauda_colubrina).webm>) (operation blue, CC BY 3.0) | Una sola curva recorre el cuerpo entero, sin cortarse |
-| Aviso y mordisco | [culebra de jarretera que ataca](<https://commons.wikimedia.org/wiki/File:Angry_Eastern_Garter_Snake.webm>) (Roger McKee, CC BY 3.0) | Junta el cuello en arco, abre la boca antes de salir y el arco se desenrolla hacia adelante |
+| Aviso y mordisco | [culebra de jarretera que ataca](<https://commons.wikimedia.org/wiki/File:Angry_Eastern_Garter_Snake.webm>) (Roger McKee, CC BY 3.0) | Junta el cuello en arco, abre la boca antes de salir y el arco se desenrolla hacia adelante; la mordida cae en arco, como en el original |
 | Boca y respiración | [morena moteada](<https://commons.wikimedia.org/wiki/File:Gymnothorax_isingteena_-_spotted_moray_eel_-_aug_29_2016.webm>) (Nesnad, CC BY-SA 4.0) y [morena leopardo](<https://commons.wikimedia.org/wiki/File:Leopard_moray_eel_(Enchelycore_pardalis).webm>) (Christopher, Tania and Isabelle Luna, CC BY 2.0) | La mandíbula se abre y se cierra sin parar |
 
 Los videos no se guardan en el proyecto.
