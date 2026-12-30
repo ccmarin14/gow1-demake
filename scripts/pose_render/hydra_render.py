@@ -5,9 +5,10 @@ Usage:
 
 The model is a long skull with a hooked snout, a separate jaw, a crest of branching coral, barnacles and broken harpoons on
 a thick neck. She looks to the left of the picture; +X is the right of it, +Z is up and the camera looks along +Y.
-A pose places the skull (`at`, `pitch`), opens the jaw (`jaw`) and draws the neck through `neck`, all in sprite pixels from
-the point of the deck under the skull. Every material is flat, one palette colour per tone, so `hydra_grid.py` only has to
-pick the letter. Next to each picture, `<pose>.points.json` says where the crown and the brow fall on the canvas.
+A pose places the skull (`at`, `pitch`, `yaw`), opens the jaw (`jaw`), lays the crest back (`crest`, degrees) and draws the
+neck through `neck`, all in sprite pixels from the point of the deck under the head. `photo` is the real one it was drawn
+from (docs/direccion.md §8) and `read` what was taken from it. Every material is flat, one palette colour per tone, so `hydra_grid.py` only has to
+pick the letter.
 """
 
 import json
@@ -129,7 +130,7 @@ def branch(material, parent, at, direction, length, radius, depth, rng):
         branch(material, parent, tip, turned, length * rng.uniform(0.6, 0.85), radius * 0.78, depth - 1, rng)
 
 
-def build_head(mats, jaw_deg, eye) -> bpy.types.Object:
+def build_head(mats, jaw_deg, eye, fold) -> bpy.types.Object:
     """The skull at the origin (the hinge of the jaw), looking to -X. Units are sprite pixels."""
     head = bpy.data.objects.new("head", None)
     bpy.context.scene.collection.objects.link(head)
@@ -183,6 +184,7 @@ def build_head(mats, jaw_deg, eye) -> bpy.types.Object:
     # crest of coral, tallest over the nape
     rng = random.Random(7)
     for x, z, length, lean, depth in cfg["crest"]:
+        lean = min(lean + fold, 66)
         for y in (-2.5, 2.5):
             direction = Vector((math.sin(math.radians(lean)), y * 0.09, math.cos(math.radians(lean)))).normalized()
             branch(mats["coral"], head, Vector((x + y * 0.6, y, z)), direction, length, 1.75, depth, rng)
@@ -223,7 +225,7 @@ def build_neck(mats, points, radii):
             continue
         travelled = 0
         along = (mesh_points[i + 1][0] - mesh_points[i - 1][0]).normalized()
-        under = Vector((-along.z, 0, along.x)) * (1 if along.x < 0 else -1)
+        under = Vector((along.z, 0, -along.x))
         plate = ball(mats["belly"], None, at + under * radius * 0.62 + Vector((0, -radius * 0.34, 0)), (3.6, radius * 0.72, radius * 0.5))
         plate.rotation_euler = (0, -math.atan2(along.z, along.x), 0)
         ring += 1
@@ -236,8 +238,14 @@ def build_neck(mats, points, radii):
                 spot = at + Vector((dx, -radius * 0.9, dz)) + over * radius * 0.15
                 add(bpy.ops.mesh.primitive_cone_add, mats["bone"], None, spot, (1, 1, 1), (90, 0, 0), vertices=10, radius1=3.0, radius2=1.7, depth=3.2)
                 ball(mats["socket"], None, spot + Vector((0, -1.7, 0)), (1.1, 0.6, 1.1))
-    for share, lean, length in cfg["harpoons"]:
-        at, radius = mesh_points[int(share * (len(mesh_points) - 1))]
+    for reach, lean, length in cfg["harpoons"]:
+        # always the same wound, however the neck bends
+        walked, (at, radius) = 0.0, mesh_points[0]
+        for a, b in zip(mesh_points, mesh_points[1:]):
+            walked += (b[0] - a[0]).length
+            if walked >= reach:
+                at, radius = b
+                break
         direction = Vector((math.sin(math.radians(lean)), -0.35, math.cos(math.radians(lean)))).normalized()
         base = at + direction * radius * 0.7
         for part, start, end, thick in (("iron", 0, 0.35, 1.0), ("wood", 0.35, 1, 1.25)):
@@ -247,7 +255,7 @@ def build_neck(mats, points, radii):
 
 def shoot(name: str, pose: dict) -> None:
     mats = fresh_scene()
-    head = build_head(mats, pose["jaw"], pose.get("eye", "open"))
+    head = build_head(mats, pose["jaw"], pose.get("eye", "open"), pose.get("crest", 0))
     x, z = pose["at"]
     head.location = (x, 0, z)
     head.scale = (cfg["head_scale"],) * 3
@@ -259,8 +267,8 @@ def shoot(name: str, pose: dict) -> None:
     sun_obj = bpy.data.objects.new("sun", sun)
     scene.collection.objects.link(sun_obj)
     sun_obj.rotation_euler = (-Vector(cfg["light"]).normalized()).to_track_quat("Z", "Y").to_euler()
-    w, h = cfg["canvas"]["w"], cfg["canvas"]["h"]
-    left, ground = cfg["canvas"]["feet_x"], cfg["canvas"]["ground"]
+    w, h = cfg["canvases"][pose["canvas"]]
+    left, ground = cfg["feet_x"], h - 1
     camera = bpy.data.cameras.new("cam")
     camera.type, camera.ortho_scale, camera.clip_end = "ORTHO", max(w, h), 2000
     camera_obj = bpy.data.objects.new("cam", camera)
@@ -277,13 +285,6 @@ def shoot(name: str, pose: dict) -> None:
     scene.render.image_settings.color_mode = "RGBA"
     scene.render.filepath = os.path.join(out_dir, f"{name}.png")
     bpy.ops.render.render(write_still=True)
-    bpy.context.view_layer.update()
-    spots = {}
-    for spot, local in cfg["spots"].items():
-        world = head.matrix_world @ Vector(local)
-        spots[spot] = [round(world.x + left, 1), round(ground + 1 - world.z, 1)]
-    with open(os.path.join(out_dir, f"{name}.points.json"), "w", encoding="utf-8") as handle:
-        json.dump(spots, handle)
 
 
 for pose_name in wanted:

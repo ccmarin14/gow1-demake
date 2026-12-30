@@ -335,7 +335,7 @@ export class ShellScene extends Phaser.Scene {
     const altar = this.simulation.world.peekAltar();
     const fallen = this.simulation.world.getHydra();
     const hydraScene = hydraStage(player ?? undefined, fallen, this.hydraDown);
-    this.hydraDown = hydraScene !== null;
+    this.hydraDown = hydraScene !== null && !hydraScene.fighting;
     this.hydraLayer.update(hydraScene, this.simulation.world.currentMap ? this.simulation.world.cameraScrollX : 0, this.simulation.world.frame);
     const caster = player && posedOnHydra(posedByAltar(player, altar), hydraScene);
     if (caster && this.playerView) {
@@ -814,7 +814,6 @@ export class ShellScene extends Phaser.Scene {
     const halfW = CONFIG.combat.target.halfWidth;
     const halfH = CONFIG.combat.target.halfHeight;
     const enemy = CONFIG.presentation.enemyPlaceholder;
-    const { body: hydraBody } = CONFIG.enemy.hydra;
 
     for (const [id, view] of this.enemyViews.entries()) {
       if (!targets.some((t) => t.id === id)) {
@@ -848,26 +847,20 @@ export class ShellScene extends Phaser.Scene {
         continue;
       }
 
-      if (target.kind === 'hydra' && this.hydraDown) {
-        // her finisher has art of its own (`HydraLayer`)
-        this.targetRects.get(target.id)?.setVisible(false);
-        continue;
-      }
-      const boxHalfW = target.kind === 'hydra' ? hydraBody.halfWidth : halfW;
-      const boxHalfH = target.kind === 'hydra' ? hydraBody.halfHeight : halfH;
+      // drawn by `HydraLayer`
+      if (target.kind === 'hydra') continue;
       let rect = this.targetRects.get(target.id);
       if (!rect) {
-        rect = this.add.rectangle(0, 0, boxHalfW * 2, boxHalfH * 2, CONFIG.presentation.targetColor);
+        rect = this.add.rectangle(0, 0, halfW * 2, halfH * 2, CONFIG.presentation.targetColor);
         rect.setOrigin(0.5, 0.5).setDepth(1);
         this.targetRects.set(target.id, rect);
       }
       const shakeX = target.hitstunTicks > 0 && target.hitstunTicks % 2 === 1 ? 1 : 0;
-      rect.setVisible(true).setPosition(target.x + shakeX, target.y - boxHalfH);
+      rect.setVisible(true).setPosition(target.x + shakeX, target.y - halfH);
 
-      const telegraphing = ['windup', 'aim', 'hydra_roar', 'hydra_coil'].includes(target.aiState);
+      const telegraphing = ['windup', 'aim'].includes(target.aiState);
       let color: number = CONFIG.presentation.targetColor;
       if (telegraphing) color = enemy.telegraphColor;
-      else if (['hydra_stuck', 'hydra_dazed', 'hydra_stagger', 'hydra_held'].includes(target.aiState)) color = enemy.openColor;
       if (target.hitstunTicks > 0) {
         color = player && player.magicPhase === 'active' ? 0x67e8f9 : CONFIG.presentation.targetHitColor;
       }

@@ -5,12 +5,14 @@ Usage:
     python3 scripts/pose_render/hydra_grid.py <render_dir> [--write]
 
 Each 8x8 block of a render takes the letter most of its pixels have, and an outline goes round the silhouette. `--write`
-rewrites `grids/hydra/*.txt` and `src/assets/hydra-anchors.json` (for each frame, where her crown, brow and nose are from
-the point of the deck under her skull: x right, y down); without it they are only compared.
+rewrites `grids/hydra/*.txt` and `src/assets/hydra-anchors.json` (for each frame, where her wound (where the blade goes in), brow, nose and eye are from
+the point of the deck under her: x right, y down, and `tilt`, the degrees her snout is up); without it they are only compared.
 """
 
 import json
+import math
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from PIL import Image
@@ -53,23 +55,31 @@ def reduce_render(path: Path) -> list[str]:
     return ["".join(row) for row in outlined]
 
 
+def spots_of(pose: dict) -> dict:
+    """Where the points of the skull (`spots`) fall in a pose, from the deck under it: x right, y down."""
+    pitch, yaw = math.radians(pose["pitch"]), math.radians(pose.get("yaw", CFG["yaw"]))
+    found = {}
+    for name, (x, y, z) in CFG["spots"].items():
+        x, y, z = (v * CFG["head_scale"] for v in (x, y, z))
+        ahead, up = x * math.cos(pitch) + z * math.sin(pitch), z * math.cos(pitch) - x * math.sin(pitch)
+        found[name] = [round(pose["at"][0] + ahead * math.cos(yaw) - y * math.sin(yaw), 1), round(-pose["at"][1] - up, 1)]
+    return {**found, "tilt": pose["pitch"]}
+
+
 def main() -> int:
     source, write = Path(sys.argv[1]), "--write" in sys.argv
-    left, ground = CFG["canvas"]["feet_x"], CFG["canvas"]["ground"]
-    anchors = json.loads(ANCHORS.read_text(encoding="utf-8")) if ANCHORS.exists() else {}
+    anchors = {f"hydra-{name}": spots_of(pose) for name, pose in CFG["poses"].items()}
     drifted = []
-    for name in CFG["poses"]:
-        render = source / f"{name}.png"
-        if not render.exists():
-            continue
-        rows = reduce_render(render)
-        grid = ROOT / "grids/hydra" / f"{name}.txt"
-        if write:
-            grid.write_text("\n".join(rows) + "\n", encoding="utf-8")
-        elif grid.read_text(encoding="utf-8").splitlines() != rows:
-            drifted.append(name)
-        spots = json.loads((source / f"{name}.points.json").read_text(encoding="utf-8"))
-        anchors[f"hydra-{name}"] = {spot: [round(x - left, 1), round(y - ground - 1, 1)] for spot, (x, y) in spots.items()}
+    names = [name for name in CFG["poses"] if (source / f"{name}.png").exists()]
+    with ProcessPoolExecutor(4) as pool:
+        for name, rows in zip(names, pool.map(reduce_render, [source / f"{name}.png" for name in names])):
+            grid = ROOT / "grids/hydra" / f"{name}.txt"
+            if write:
+                grid.write_text("\n".join(rows) + "\n", encoding="utf-8")
+            elif grid.read_text(encoding="utf-8").splitlines() != rows:
+                drifted.append(name)
+    if not write and json.loads(ANCHORS.read_text(encoding="utf-8")) != anchors:
+        drifted.append(ANCHORS.name)
     if write:
         ANCHORS.write_text(json.dumps(anchors, indent=2) + "\n", encoding="utf-8")
     print("FAIL " + ", ".join(drifted) if drifted else "ok")

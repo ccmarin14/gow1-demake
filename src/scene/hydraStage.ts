@@ -6,14 +6,19 @@ import { kratosGrabFrameKey } from '../sim/kratosPose';
 import type { EntityState } from '../sim/types';
 
 /**
- * Where everything of the finisher of the Hydra is drawn (D-74), from the state of the simulation alone. There Kratos
- * never leaves the deck: that he leaps onto her head, rides it and jumps down again is only seen here.
+ * Where the Hydra is drawn as she fights, and everything of her finisher (D-74), from the state of the simulation alone.
+ * There Kratos never leaves the deck: that he leaps onto her head, rides it and jumps down again is only seen here.
  */
 
 export type Point = readonly [number, number];
-export interface PlacedBlade { x: number; y: number; deg: number }
+/** `sunk`: pixels of its point that are not seen, inside of what it is nailed to. */
+export interface PlacedBlade { x: number; y: number; deg: number; sunk?: number }
 
 export interface HydraStage {
+  /** She is on her feet: only her head is on the stage. */
+  fighting: boolean;
+  /** The spark in her eye that announces a blow, or null. */
+  glint: Point | null;
   head: { key: string; x: number; y: number };
   /** Kratos on her: where his feet are, and whether they are on something. */
   kratos: { x: number; y: number; standing: boolean } | null;
@@ -26,9 +31,11 @@ export interface HydraStage {
   bolt: { at: Point; age: number } | null;
 }
 
-const { finisher } = CONFIG.enemy.hydra;
-/** From the brow of the head to the feet of whoever stands on it. */
-const RIDE: Point = [3, 4];
+const { finisher, bite, slam, sweep, returnTicks } = CONFIG.enemy.hydra;
+/** The blade in her skull: how it leans when she is level, how much of it is inside, and from its middle to the hilt. */
+const PLANTED_DEG = 67.5;
+const PLANTED_SUNK = 4;
+const HILT_PX = 7;
 /** Ticks the wrenched blade is held high before he falls back with it, and of each jump down. */
 const WRENCH_HOLD = 5;
 const HEAVE_JUMP = 12;
@@ -39,7 +46,18 @@ const SLIDE = 2.6;
 const FALL_TICKS = 12;
 const JOLT_TICKS = 16;
 
-const spot = (key: string, name: 'brow' | 'crown'): Point => (HEAD_ANCHORS as unknown as Record<string, Record<string, Point>>)[key][name];
+/** Where the simulation has the head, from the deck, when each drawing is at the height it was drawn at (0 if it is not here). */
+const REST: Readonly<Record<string, number>> = {
+  'hydra-warn-bite': bite.warning.y,
+  'hydra-coil': bite.warning.y,
+  'hydra-warn-slam': slam.warning.y,
+  'hydra-warn-sweep': sweep.warning.y,
+  'hydra-sweep': sweep.warning.y,
+};
+/** Ticks of each half of her breath as she waits. */
+const BREATH_TICKS = 24;
+
+const spot = (key: string, name: 'wound' | 'eye'): Point => (HEAD_ANCHORS as unknown as Record<string, Record<string, Point>>)[key][name];
 
 /** A hand of Kratos (or the point between both) from his feet, in one of his drawings. */
 function hands(frame: string, which: 'both' | 'near'): Point {
@@ -67,6 +85,39 @@ function headKey(hydra: Readonly<EntityState>, player: Readonly<EntityState> | u
   }
 }
 
+/** The drawing of each moment of the fight. */
+function fightKey(hydra: Readonly<EntityState>): string {
+  const hurt = hydra.hitstunTicks > 0;
+  switch (hydra.aiState) {
+    case 'hydra_rise': return 'hydra-rise';
+    // the order of `ATTACKS` in the simulation
+    case 'hydra_roar': return ['hydra-warn-bite', 'hydra-warn-slam', 'hydra-warn-sweep'][hydra.attackChain % 3];
+    case 'hydra_bite': return 'hydra-bite';
+    case 'hydra_coil': return 'hydra-coil';
+    case 'hydra_slam': return hydra.aiTicks < slam.fallTicks ? 'hydra-slam' : 'hydra-stuck';
+    case 'hydra_stuck': return 'hydra-stuck';
+    case 'hydra_sweep': return 'hydra-sweep';
+    case 'hydra_spent': return hurt ? 'hydra-hurt-low' : 'hydra-spent';
+    case 'hydra_dazed': return hurt ? 'hydra-hurt-low' : 'hydra-dazed';
+    default:
+      if (hurt) return 'hydra-hurt';
+      return Math.floor(hydra.aiTicks / BREATH_TICKS) % 2 === 0 ? 'hydra-idle' : 'hydra-idle-b';
+  }
+}
+
+function fightStage(hydra: Readonly<EntityState>): HydraStage {
+  const key = fightKey(hydra);
+  const deckY = hydra.homeY ?? hydra.y;
+  const x = hydra.x + (hydra.hitstunTicks % 2 === 1 ? 1 : 0);
+  // only as she comes out of the sea is she lower than the deck
+  const y = hydra.aiState === 'hydra_rise' ? hydra.y : Math.min(deckY, hydra.y - (REST[key] ?? 0));
+  const warns = hydra.aiState === 'hydra_roar' || hydra.aiState === 'hydra_coil';
+  const eye = spot(key, 'eye');
+  return {
+    fighting: true, glint: warns ? [x + eye[0], y + eye[1]] : null, head: { key, x, y }, kratos: null, blades: [], chain: null, bladesOff: 0, bolt: null,
+  };
+}
+
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /** Where he is `t` (0..1) of the way through a jump. */
@@ -74,11 +125,11 @@ function jump(from: Point, to: Point, t: number, height: number): Point {
   return [mix(from[0], to[0], t), mix(from[1], to[1], t) - Math.sin(Math.PI * t) * height];
 }
 
-/** The stage of now, or `null` while she fights. `loose`: her finisher has just let go of her and she rears up. */
+/** The stage of now, or `null` without her. `loose`: her finisher has just let go of her and she rears up. */
 export function hydraStage(player: Readonly<EntityState> | undefined, hydra: Readonly<EntityState> | undefined, loose = false): HydraStage | null {
   if (!hydra) return null;
-  const rearing = loose && hydra.aiState === 'hydra_idle' && hydra.aiTicks < CONFIG.enemy.hydra.returnTicks;
-  if (!rearing && !['hydra_stagger', 'hydra_held', 'hydra_defeat'].includes(hydra.aiState)) return null;
+  const rearing = loose && hydra.aiState === 'hydra_idle' && hydra.aiTicks < returnTicks;
+  if (!rearing && !['hydra_stagger', 'hydra_held', 'hydra_defeat'].includes(hydra.aiState)) return fightStage(hydra);
 
   const deckY = hydra.homeY ?? hydra.y;
   const dead = hydra.aiState === 'hydra_defeat';
@@ -91,11 +142,19 @@ export function hydraStage(player: Readonly<EntityState> | undefined, hydra: Rea
     x: hydra.x + (dead ? Math.max(0, hydra.y - deckY) * SLIDE : 0) + (tugged || shaking ? 1 : 0),
     y: dead ? deckY : hydra.y,
   };
-  const stage: HydraStage = { head, kratos: null, blades: [], chain: null, bladesOff: 0, bolt: null };
-  /** On her head, wherever this drawing of it has the brow. */
-  const seat: Point = [head.x + spot(key, 'brow')[0] + RIDE[0], head.y + spot(key, 'brow')[1] + RIDE[1]];
+  const stage: HydraStage = { fighting: false, glint: null, head, kratos: null, blades: [], chain: null, bladesOff: 0, bolt: null };
+  const inSkull = (drawing: string, x: number, y: number): PlacedBlade => {
+    const deg = PLANTED_DEG + (HEAD_ANCHORS as unknown as Record<string, { tilt: number }>)[drawing].tilt;
+    const [dx, dy] = spot(drawing, 'wound');
+    const out = HILT_PX - PLANTED_SUNK;
+    return { x: x + dx - Math.cos((deg * Math.PI) / 180) * out, y: y + dy - Math.sin((deg * Math.PI) / 180) * out, deg, sunk: PLANTED_SUNK };
+  };
+  const hiltOf = ({ x, y, deg }: PlacedBlade): Point => [x - Math.cos((deg * Math.PI) / 180) * HILT_PX, y - Math.sin((deg * Math.PI) / 180) * HILT_PX];
+  const planted = inSkull(key, head.x, head.y);
+  /** On her head, where his hands reach the hilt. */
   const grip = hands('kratos-hydra-plunge', 'both');
-  const planted: PlacedBlade = { x: seat[0] + grip[0] + 2, y: seat[1] + grip[1] + 4, deg: 67.5 };
+  const seatOf = (blade: PlacedBlade): Point => [hiltOf(blade)[0] - grip[0], hiltOf(blade)[1] - grip[1]];
+  const seat = seatOf(planted);
   // once he lets go both blades are on his back again
   if (!held || !player) return stage;
 
@@ -114,7 +173,7 @@ export function hydraStage(player: Readonly<EntityState> | undefined, hydra: Rea
   else if (move === 'plunge') feet = seat;
   else if (move === 'wrench') {
     // the head throws him up as it breaks loose, so the jump begins where he was standing on it
-    const from: Point = [hydra.x + spot('hydra-jolt', 'brow')[0] + RIDE[0], hydra.y + spot('hydra-jolt', 'brow')[1] + RIDE[1]];
+    const from = seatOf(inSkull('hydra-jolt', hydra.x, hydra.y));
     if (ridesHydra(player) || t < impact + WRENCH_HOLD) feet = seat;
     else flies(from, deck, (t - impact - WRENCH_HOLD) / (ticks - 6 - impact - WRENCH_HOLD), JUMP_HEIGHT);
   } else if (move === 'heave') flies(seat, deck, t / HEAVE_JUMP, JUMP_HEIGHT / 2);
@@ -137,7 +196,7 @@ export function hydraStage(player: Readonly<EntityState> | undefined, hydra: Rea
     else stage.bladesOff = 0;
   } else {
     stage.blades.push(planted);
-    const hilt: Point = [planted.x - 3, planted.y - 6];
+    const hilt = hiltOf(planted);
     const nailedDown = move === 'call' || (move === 'nail' && t >= impact);
     const hold = hands(move === 'nail' && t >= 4 ? 'kratos-hydra-nail' : frame.startsWith('kratos-hydra') ? frame : 'kratos-hydra-haul-a', 'both');
     stage.chain = {

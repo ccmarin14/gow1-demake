@@ -2,7 +2,7 @@
   "character": "hydra",
   "palette": "hydra.json",
   "frame_size": {
-    "w": 224,
+    "w": 250,
     "h": 150
   },
   "anchors": {
@@ -10,10 +10,164 @@
   },
   "frames": [
     {
+      "file": "idle.txt",
+      "state": "fight",
+      "grounded": true,
+      "png": "hydra-idle",
+      "size": {
+        "w": 496,
+        "h": 160
+      }
+    },
+    {
+      "file": "idle-b.txt",
+      "state": "fight",
+      "grounded": false,
+      "png": "hydra-idle-b",
+      "size": {
+        "w": 496,
+        "h": 160
+      }
+    },
+    {
+      "file": "rise.txt",
+      "state": "fight",
+      "grounded": false,
+      "png": "hydra-rise",
+      "size": {
+        "w": 250,
+        "h": 200
+      }
+    },
+    {
+      "file": "warn-bite.txt",
+      "state": "fight",
+      "grounded": false,
+      "png": "hydra-warn-bite",
+      "size": {
+        "w": 250,
+        "h": 200
+      }
+    },
+    {
+      "file": "coil.txt",
+      "state": "fight",
+      "grounded": false,
+      "png": "hydra-coil",
+      "size": {
+        "w": 496,
+        "h": 150
+      }
+    },
+    {
+      "file": "bite.txt",
+      "state": "fight",
+      "grounded": false,
+      "png": "hydra-bite",
+      "size": {
+        "w": 496,
+        "h": 150
+      }
+    },
+    {
+      "file": "spent.txt",
+      "state": "fight",
+      "grounded": true,
+      "png": "hydra-spent",
+      "size": {
+        "w": 496,
+        "h": 150
+      }
+    },
+    {
+      "file": "warn-slam.txt",
+      "state": "fight",
+      "grounded": false,
+      "png": "hydra-warn-slam",
+      "size": {
+        "w": 250,
+        "h": 230
+      }
+    },
+    {
+      "file": "slam.txt",
+      "state": "fight",
+      "grounded": false,
+      "png": "hydra-slam",
+      "size": {
+        "w": 496,
+        "h": 150
+      }
+    },
+    {
+      "file": "stuck.txt",
+      "state": "fight",
+      "grounded": true,
+      "png": "hydra-stuck",
+      "size": {
+        "w": 496,
+        "h": 150
+      }
+    },
+    {
+      "file": "warn-sweep.txt",
+      "state": "fight",
+      "grounded": true,
+      "png": "hydra-warn-sweep",
+      "size": {
+        "w": 496,
+        "h": 150
+      }
+    },
+    {
+      "file": "sweep.txt",
+      "state": "fight",
+      "grounded": true,
+      "png": "hydra-sweep",
+      "size": {
+        "w": 496,
+        "h": 150
+      }
+    },
+    {
+      "file": "dazed.txt",
+      "state": "fight",
+      "grounded": false,
+      "png": "hydra-dazed",
+      "size": {
+        "w": 496,
+        "h": 150
+      }
+    },
+    {
+      "file": "hurt.txt",
+      "state": "fight",
+      "grounded": false,
+      "png": "hydra-hurt",
+      "size": {
+        "w": 496,
+        "h": 150
+      }
+    },
+    {
+      "file": "hurt-low.txt",
+      "state": "fight",
+      "grounded": false,
+      "png": "hydra-hurt-low",
+      "size": {
+        "w": 496,
+        "h": 150
+      }
+    },
+    {
       "file": "fall.txt",
       "state": "finisher",
       "grounded": false,
-      "png": "hydra-fall"
+      "png": "hydra-fall",
+      "size": {
+        "w": 496,
+        "h": 150
+      }
     },
     {
       "file": "down.txt",
@@ -30,7 +184,7 @@
     {
       "file": "bound.txt",
       "state": "finisher",
-      "grounded": true,
+      "grounded": false,
       "png": "hydra-bound"
     },
     {
@@ -49,7 +203,11 @@
       "file": "rear.txt",
       "state": "finisher",
       "grounded": false,
-      "png": "hydra-rear"
+      "png": "hydra-rear",
+      "size": {
+        "w": 250,
+        "h": 200
+      }
     }
   ]
 }

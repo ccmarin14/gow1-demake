@@ -165,8 +165,14 @@ export const ARCHER_FRAME_KEYS: readonly string[] = [
 ].map((name) => `archer-${name}`);
 
 /** The head of the Hydra in her finisher (grids `grids/hydra/`), and where on their canvas the deck under it is. */
-export const HYDRA_FRAME_KEYS: readonly string[] = ['fall', 'down', 'jolt', 'bound', 'struck', 'dead', 'rear'].map((name) => `hydra-${name}`);
-export const HYDRA_CANVAS = { w: 224, feetX: 84 } as const;
+export const HYDRA_FRAME_KEYS: readonly string[] = [
+  // as she fights
+  'idle', 'idle-b', 'rise', 'warn-bite', 'coil', 'bite', 'spent', 'warn-slam', 'slam', 'stuck', 'warn-sweep', 'sweep', 'dazed', 'hurt', 'hurt-low',
+  // in her finisher
+  'fall', 'down', 'jolt', 'bound', 'struck', 'dead', 'rear',
+].map((name) => `hydra-${name}`);
+/** Column of every drawing that falls under her head: they are as wide as the neck of each one needs. */
+export const HYDRA_CANVAS = { feetX: 110 } as const;
 
 /** The altar of Poseidon, dark and with its light. */
 export const ALTAR_KEYS = { asleep: 'altar', lit: 'altar-lit' } as const;

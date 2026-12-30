@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import HEADS from '../src/assets/hydra-anchors.json' with { type: 'json' };
 import KRATOS from '../src/assets/kratos-anchors.json' with { type: 'json' };
-import { GRAB_KEYS, HYDRA_FRAME_KEYS } from '../src/assets/manifest';
+import MANIFEST from '../grids/hydra/manifest.json' with { type: 'json' };
+import { GRAB_KEYS, HYDRA_CANVAS, HYDRA_FRAME_KEYS } from '../src/assets/manifest';
 import { CONFIG } from '../src/config';
 import { hydraStage, posedOnHydra, type HydraStage } from '../src/scene/hydraStage';
 import { damageEnemy } from '../src/sim/damage';
+import { risingHydra, stepHydra } from '../src/sim/hydra';
 import { kratosGrabFrameKey } from '../src/sim/kratosPose';
 import type { EntityState } from '../src/sim/types';
 import { World } from '../src/sim/world';
@@ -65,7 +68,7 @@ describe('the finisher of the Hydra on screen', () => {
   it('he is on her head for the blade and on the deck for the chain', () => {
     const { seen, hydra } = play(true);
     for (const { move, tick, y } of seen) {
-      if (move === 'plunge') assert.ok(y < hydra.homeY! - 30);
+      if (move === 'plunge') assert.ok(y < hydra.homeY! - 24);
       if (move === 'heave' && tick >= 12) assert.equal(y, hydra.homeY);
       if (move === 'nail' || move === 'call') assert.equal(y, hydra.homeY);
     }
@@ -85,6 +88,24 @@ describe('the finisher of the Hydra on screen', () => {
     }
   });
 
+  it('the blade stays in the same wound however her head turns, and he holds it by the hilt', () => {
+    const wounds = HEADS as unknown as Record<string, { wound: number[] }>;
+    for (const last of [false, true]) {
+      for (const { move, tick, frame, stage, x, y } of play(last).seen) {
+        const [blade] = stage.blades;
+        if (blade?.sunk === undefined) continue;
+        const { key, x: hx, y: hy } = stage.head;
+        const rad = (blade.deg * Math.PI) / 180;
+        const point = [blade.x + Math.cos(rad) * (7 - blade.sunk), blade.y + Math.sin(rad) * (7 - blade.sunk)];
+        assert.ok(Math.hypot(point[0] - hx - wounds[key].wound[0], point[1] - hy - wounds[key].wound[1]) < 0.01, `${move} ${tick}`);
+        if (frame !== 'kratos-hydra-plunge') continue;
+        const { hand, farHand } = (KRATOS as unknown as Record<string, { hand: number[]; farHand: number[] }>)[frame];
+        const hilt = [blade.x - Math.cos(rad) * 7, blade.y - Math.sin(rad) * 7];
+        assert.ok(Math.hypot(x + (hand[0] + farHand[0]) / 2 - 32 - hilt[0], y + (hand[1] + farHand[1]) / 2 - 56 - hilt[1]) <= 1, `${move} ${tick}`);
+      }
+    }
+  });
+
   it('never shows more than two blades, and the lightning falls on the one in her skull', () => {
     for (const last of [false, true]) {
       const { seen } = play(last);
@@ -98,16 +119,72 @@ describe('the finisher of the Hydra on screen', () => {
   it('half way she rears up and the fight goes on; dead, she slides over the edge', () => {
     const half = play(false).after;
     assert.equal(half[0]?.head.key, 'hydra-rear');
-    assert.equal(half[CONFIG.enemy.hydra.returnTicks], null);
+    assert.ok(half[CONFIG.enemy.hydra.returnTicks]?.fighting);
     const dead = play(true).after;
     assert.equal(dead.at(-1)?.head.key, 'hydra-dead');
     assert.ok(dead.at(-1)!.head.x - dead[0]!.head.x > 200);
     assert.ok(dead.every((stage, i) => i === 0 || stage!.head.x >= dead[i - 1]!.head.x - 1));
   });
 
-  it('is not there while she fights', () => {
+  it('is empty without her', () => {
+    assert.equal(hydraStage(undefined, undefined), null);
+  });
+});
+
+describe('the Hydra on screen as she fights', () => {
+  const SIZES = new Map(MANIFEST.frames.map((f) => [f.png, (f as { size?: { w: number } }).size?.w ?? MANIFEST.frame_size.w]));
+
+  /** A whole round of attacks in the level, with Kratos standing at `x`, and what is drawn on each tick. */
+  function fight(x: number, fury: boolean): { state: string; attack: number; tick: number; stage: HydraStage; deck: number }[] {
+    const hydra = risingHydra('hydra-boss', 1400, CONFIG.map.level1.groundY);
+    if (fury) Object.assign(hydra, { fury, hp: 100, hpFloor: 1 });
     const world = new World();
     world.loadScenario('hydra');
-    assert.equal(hydraStage(world.peekEntity('player')!, world.getHydra()), null);
+    const standing = { ...(world.peekEntity('player') as EntityState), x, y: CONFIG.map.level1.groundY };
+    const seen = [];
+    for (let i = 0; i < 900; i += 1) {
+      const kratos = { ...standing };
+      seen.push({ state: hydra.aiState, attack: hydra.attackChain, tick: hydra.aiTicks, stage: hydraStage(kratos, hydra)!, deck: hydra.homeY! });
+      stepHydra(hydra, kratos, 1 / 60);
+    }
+    return seen;
+  }
+
+  it('each state has its drawing, and all of them are loaded', () => {
+    const seen = [...fight(1100, false), ...fight(1350, true)];
+    const drawn = new Set(seen.map(({ stage }) => stage.head.key));
+    for (const name of ['rise', 'idle', 'idle-b', 'warn-bite', 'bite', 'coil', 'spent', 'warn-slam', 'slam', 'stuck', 'warn-sweep', 'sweep']) assert.ok(drawn.has(`hydra-${name}`), name);
+    for (const key of drawn) assert.ok(HYDRA_FRAME_KEYS.includes(key), key);
+    const { hydra } = play(false);
+    for (const [aiState, key] of [['hydra_idle', 'hydra-hurt'], ['hydra_spent', 'hydra-hurt-low'], ['hydra_dazed', 'hydra-hurt-low'], ['hydra_stuck', 'hydra-stuck']] as const) {
+      assert.equal(hydraStage(undefined, { ...hydra, aiState, hitstunTicks: 5 })!.head.key, key);
+    }
+    assert.equal(hydraStage(undefined, { ...hydra, aiState: 'hydra_dazed', hitstunTicks: 0 })!.head.key, 'hydra-dazed');
+  });
+
+  it('the warning she draws is that of the blow that comes, with a spark in her eye only then', () => {
+    const seen = fight(1200, true);
+    for (let i = 1; i < seen.length; i += 1) {
+      const [before, now] = [seen[i - 1], seen[i]];
+      if (before.state === 'hydra_roar' && now.state !== 'hydra_roar') assert.equal(before.stage.head.key, `hydra-warn-${now.state.replace('hydra_', '')}`);
+      assert.equal(now.stage.glint !== null, now.state === 'hydra_roar' || now.state === 'hydra_coil', now.state);
+    }
+  });
+
+  it('wherever she is her neck reaches the edge of the ship, and she never sinks into the deck', () => {
+    for (const x of [1080, 1200, 1350]) {
+      for (const { state, stage, deck } of fight(x, true)) {
+        const { head } = stage;
+        assert.ok(head.x + SIZES.get(head.key)! - HYDRA_CANVAS.feetX >= CONFIG.map.level1.width, `${state} at ${head.x}`);
+        if (state !== 'hydra_rise') assert.ok(head.y <= deck, state);
+      }
+    }
+  });
+
+  it('she lies where the blow lands: the slam ends on the deck and the sweep runs along it', () => {
+    for (const { state, tick, stage, deck } of fight(1200, false)) {
+      if (state === 'hydra_stuck') assert.equal(stage.head.y, deck);
+      if (state === 'hydra_sweep' && tick > 0) assert.equal(stage.head.y, deck);
+    }
   });
 });

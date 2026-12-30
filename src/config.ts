@@ -508,7 +508,7 @@ export const CONFIG = {
       maxHp: 300,
       /** Fraction of her health at which she collapses the first time; from there on she is furious. */
       halfAt: 0.5,
-      /** The head: what the blades reach and, until it has art, the box that is drawn. */
+      /** The head: what the blades reach. */
       body: { halfWidth: 28, halfHeight: 36 },
       kratosHalfWidth: 10,
       /** How near her neck Kratos can get, and how far from it she reaches: the whole arena. */
@@ -981,8 +981,6 @@ export const CONFIG = {
     enemyPlaceholder: {
       legionnaireColor: 0x8a9bb0,
       telegraphColor: 0xfacc15,
-      /** The Hydra stuck, dazed or fallen: the moment to strike her. */
-      openColor: 0x6fc7a8,
       deadAlpha: 0.35,
     },
     playerShadow: { enabled: true, width: 36, height: 6, color: 0x000000, alpha: 0.35 },
