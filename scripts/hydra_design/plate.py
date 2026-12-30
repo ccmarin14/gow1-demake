@@ -6,6 +6,7 @@ D=[(1,165,'LA MORENA','Cabeza abombada, ojo hundido, piel ciruela con manchas de
    (2,90,'EL ARIETE','Cráneo de placas de hueso con proa, cuchillas en vez de dientes. Embiste bajo.'),
    (3,130,'LA CORONADA','Víbora de bronce, corona de púas, colmillos que no caben en la boca, ojo ciego.')]
 D4=(4,90,'LA MEZCLA','Cuerpo del 2, cabeza y corona del 3 más chicas, pico de proa, dientes de tiburón, ojo azul perlado.')
+D5=(5,90,'LA SERPIENTE MARINA','Cabeza y cuello de una pieza, verde azulado, vientre claro, dientes de tiburón, ojo azul perlado.')
 K=3; BAR=74
 def frame(n,kx,stage):
     im=Image.open(OUT/f'd{n}.png').convert('RGBA'); s=scene(im,kx)
@@ -26,3 +27,4 @@ def plate(out,stage,D=D,zoom=None):
 if __name__=='__main__':
     plate('hidra-diseno-lamina.png',False); plate('hidra-diseno-en-escena.png',True)
     plate('hidra-mezcla-lamina.png',False,[D4],(142,48,382,224)); plate('hidra-mezcla-en-el-barco.png',True,[D4])
+    plate('hidra-serpiente-lamina.png',False,[D5],(150,40,390,216)); plate('hidra-serpiente-en-el-barco.png',True,[D5])

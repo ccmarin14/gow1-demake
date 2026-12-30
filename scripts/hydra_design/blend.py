@@ -1,6 +1,6 @@
 """Design 4, the blend: trunk of the ram, head and crown of the viper made smaller, a prow-like beak, rows of shark teeth, a pearl blue eye."""
 from pixels import *
-from parts import trunk, quill, tone, TRUNK
+from parts import trunk, quill, teeth, tone, TRUNK
 import pixels, random
 pal=dict(o='#1d0717',s='#c1b8ac',m='#9f8d7c',d='#584841',a='#22212d',b='#3b404e',e='#5b6673',c='#472420',p='#83502f',v='#b98546',r='#b03028',R='#5c161e',y='#d6e8f2',Y='#86a9c4')
 pal['l']='#6b3324'
@@ -31,16 +31,7 @@ mouth=poly([(208,150,1),(250,150),(300,152),(350,154),(378,166),(356,184),(304,2
 A.part(mouth,'R',[(tone([(256,150),(340,150),(376,164),(340,186),(296,198),(258,184)],2,1.5),'o')])
 UP=[(210,160),(236,161),(262,161),(290,161),(318,163),(344,168),(366,177)]
 LO=[(212,207),(236,207),(262,205),(290,202),(318,196),(344,188),(362,182)]
-def along(P,f):
-    q=spline(P,False); i=f*(len(q)-1); a=int(min(i,len(q)-2)); return q[a][0]+(q[a+1][0]-q[a][0])*(i-a),q[a][1]+(q[a+1][1]-q[a][1])*(i-a)
-def row(P,n,up,size,back=False,f0=.02,f1=.9):
-    """A row of shark teeth: broad triangles that lean back and shrink toward the corner of the mouth."""
-    k=-1 if up else 1
-    for i in reversed(range(n)):
-        a,b=along(P,f0+(f1-f0)*i/n),along(P,f0+(f1-f0)*(i+1)/n); g=i/(n-1); h=size*(1-.55*g)*(.9 if i%3==1 else 1)
-        tip=(a[0]*.4+b[0]*.6+1.5,(a[1]+b[1])/2+k*h); base=k*-5
-        m=poly([(a[0]-.5,a[1]+base,1),(a[0]-.5,a[1]),tip,(b[0]+.5,b[1]),(b[0]+.5,b[1]+base,1)],False)
-        A.part(m,'m' if back else 's',[(poly([(tip[0]-1.5,tip[1]+k*2),(b[0]-3,b[1]),(b[0]-3,b[1]+base),(b[0]+9,b[1]+base),(b[0]+9,b[1]+k*h)],False),'d' if back else 'm')])
+def row(*a): teeth(A,*a)
 row([(x+9,y) for x,y in UP],8,False,17,True); row([(x+9,y) for x,y in LO],8,True,16,True)      # second row, in the gaps
 row(UP,8,False,21); row(LO,8,True,20)
 # --- lower jaw, with its own short beak

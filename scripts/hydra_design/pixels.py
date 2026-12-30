@@ -104,9 +104,9 @@ class Art:
             if not (0<=x<W and 0<=y<H): continue
             h=s.pal[c]; px[x,y]=(int(h[1:3],16),int(h[3:5],16),int(h[5:7],16),255)
         return im
-def neck(spec,step=1.0):
-    """spec: (x,y,r). Returns {pixel:(s,t)}: s along the body, t across (-1 left side of travel .. 1)."""
-    spec=[T((a,b))+(r*FX[0],) for a,b,r in spec]; q=spline([(a,b) for a,b,_ in spec],False,24); N=len(q); n=len(spec)-1
+def neck(spec,full=False):
+    """spec: (x,y,r); full adds the direction of travel to each pixel. Returns {pixel:(s,t)}: s along the body, t across (-1 left side of travel .. 1)."""
+    spec=[T((a,b))+(r*FX[0],) for a,b,r in spec]; q=spline([(a,b) for a,b,_ in spec],False,96 if full else 24); N=len(q); n=len(spec)-1
     S=[0]
     for a,b in zip(q,q[1:]): S.append(S[-1]+math.dist(a,b))
     R=[]
@@ -122,8 +122,8 @@ def neck(spec,step=1.0):
                 k=d/(r*r)
                 o=best.get((xx,yy))
                 if o is None or k<o[0]:
-                    best[(xx,yy)]=(k,S[i]+dx*tx+dy*ty,(dx*-ty+dy*tx)/r)
-    return {p:(v[1],v[2]) for p,v in best.items()},S[-1]
+                    best[(xx,yy)]=(k,S[i]+dx*tx+dy*ty,(dx*-ty+dy*tx)/r,tx,ty)
+    return {p:v[1:] if full else v[1:3] for p,v in best.items()},S[-1]
 KR=ROOT/'public/assets/characters/kratos-idle-00.png'
 def neck_pos(spec):
     """Point of the body, in design units, at s along and t across (|t|>1 is outside the skin)."""

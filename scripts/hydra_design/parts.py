@@ -48,3 +48,13 @@ def quill(A,b,t,w,bend,far=False):
         u=U(q); i=min(range(n+1),key=lambda k:math.dist(C[k],u)); f=i/n; ring=.16<f<.34 or .5<f<.66 or f>.86
         dark=q in sh
         A.p[q]=(('c' if ring else 'd') if dark else ('c' if ring else 'm')) if far else ((('R' if f>.86 else 'c') if ring else 'm') if dark else (('r' if f>.86 else 'l') if ring else 's'))
+def along(P,f):
+    q=spline(P,False); i=f*(len(q)-1); a=int(min(i,len(q)-2)); return q[a][0]+(q[a+1][0]-q[a][0])*(i-a),q[a][1]+(q[a+1][1]-q[a][1])*(i-a)
+def teeth(A,P,n,up,size,back=False,f0=.02,f1=.9):
+    """A row of shark teeth: broad triangles that lean back and shrink toward the corner of the mouth."""
+    k=-1 if up else 1
+    for i in reversed(range(n)):
+        a,b=along(P,f0+(f1-f0)*i/n),along(P,f0+(f1-f0)*(i+1)/n); g=i/(n-1); h=size*(1-.55*g)*(.9 if i%3==1 else 1)
+        tip=(a[0]*.4+b[0]*.6+1.5,(a[1]+b[1])/2+k*h); base=k*-5
+        m=poly([(a[0]-.5,a[1]+base,1),(a[0]-.5,a[1]),tip,(b[0]+.5,b[1]),(b[0]+.5,b[1]+base,1)],False)
+        A.part(m,'m' if back else 's',[(poly([(tip[0]-1.5,tip[1]+k*2),(b[0]-3,b[1]),(b[0]-3,b[1]+base),(b[0]+9,b[1]+base),(b[0]+9,b[1]+k*h)],False),'d' if back else 'm')])

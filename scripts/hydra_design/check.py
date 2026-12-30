@@ -1,7 +1,7 @@
 """Checks of the designs: hard alpha, number of colours, closed dark outline."""
 from pixels import *
 from collections import Counter
-for n in(1,2,3,4):
+for n in(1,2,3,4,5):
     im=Image.open(OUT/f'd{n}.png'); px=im.load(); c=Counter(); 
     for y in range(270):
         for x in range(480): c[px[x,y]]+=1
