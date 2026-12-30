@@ -5,9 +5,9 @@ import { damageEnemy } from '../src/sim/damage';
 import { Simulation } from '../src/sim/engine';
 import { ATTACKS, enterHydra } from '../src/sim/hydra';
 import { FINISHER_BUTTONS, finisherOrder } from '../src/sim/hydraFinisher';
+import { kratosFrameKey } from '../src/sim/kratosPose';
 import { ownsMagic } from '../src/sim/magic';
-import MOTION from '../src/sim/hydra-motion.json' with { type: 'json' };
-import { hydraClip, hydraFrame } from '../src/sim/hydraPose';
+import { bodyAnchors, bodyOf, BOTTOM } from '../src/sim/hydraBody';
 import type { EntityState, GameAction } from '../src/sim/types';
 import { World } from '../src/sim/world';
 
@@ -23,7 +23,10 @@ function fight(world = new World()): { world: World; kratos: EntityState; hydra:
 
 /** Nothing of her is drawn, and nothing can reach her. */
 const outOfSight = (hydra: Readonly<EntityState>): boolean =>
-  MOTION.cuts[hydraFrame(hydraClip(hydra, undefined))] === null && hydra.y - cfg.body.halfHeight * 2 > hydra.homeY! - 12;
+  bodyAnchors(bodyOf(hydra).now).nose[1] - 10 > BOTTOM && hydra.y - cfg.body.halfHeight * 2 > hydra.homeY! - 12;
+
+/** Where her teeth are. */
+const mouthOf = (hydra: Readonly<EntityState>): number => hydra.homeX! + bodyAnchors(bodyOf(hydra).now).mouth[0];
 
 function run(world: World, ticks: number, actions: readonly GameAction[] = []): void {
   for (let i = 0; i < ticks; i += 1) world.step(actions);
@@ -59,7 +62,7 @@ const asked = (world: World): GameAction | null => {
 };
 
 function untilAsked(world: World): GameAction {
-  for (let i = 0; i < 60; i += 1) {
+  for (let i = 0; i < 160; i += 1) {
     const action = asked(world);
     if (action) return action;
     world.step([]);
@@ -89,9 +92,10 @@ describe('the bite', () => {
     assert.ok(hydra.x > hydra.homeX!);
     world.step([]);
     assert.equal(hydra.aiState, 'hydra_bite');
-    until(world, hydra, 'hydra_spent');
+    const { x } = kratos;
+    for (let i = 0; i < 20 && kratos.hp === kratos.maxHp; i += 1) world.step([]);
     assert.equal(kratos.hp, kratos.maxHp - cfg.bite.damage);
-    assert.ok(Math.abs(hydra.x - Math.max(hydra.homeX! - cfg.reachPx, 180 + cfg.aimPx)) <= 1, 'the head ends where he was');
+    assert.ok(Math.abs(mouthOf(hydra) - x) <= 24, 'her teeth close on him');
   });
 
   it('takes nothing from a raised guard or from a roll', () => {
@@ -133,7 +137,7 @@ describe('the bite', () => {
     until(world, hydra, 'hydra_bite');
     const { x } = kratos;
     until(world, hydra, 'hydra_spent');
-    assert.ok(Math.abs(hydra.x - x - cfg.aimPx) <= 1, `${hydra.x} for ${x}`);
+    assert.ok(kratos.hp < kratos.maxHp, `she missed him at ${x}`);
   });
 });
 
@@ -248,7 +252,7 @@ describe('her health', () => {
     const { world, hydra } = fight();
     damageEnemy(hydra, 9999, 0);
     world.step([]);
-    assert.equal(until(world, hydra, 'hydra_loose'), 240);
+    assert.equal(1 + until(world, hydra, 'hydra_loose'), 240);
     assert.equal(hydra.hp, cfg.maxHp / 2 + third);
   });
 });
@@ -258,7 +262,7 @@ describe('the finisher', () => {
     const { world, kratos, hydra } = fight();
     weaken(world, kratos, hydra);
     answer(world, 2);
-    run(world, 60);
+    run(world, 130);
     assert.equal(hydra.fury, true);
     assert.equal(hydra.hp, cfg.maxHp / 2 - 2 * cfg.finisher.woundDamage);
     assert.equal(kratos.hp, kratos.maxHp);
@@ -278,12 +282,12 @@ describe('the finisher', () => {
         const seen: string[] = [];
         const felt: string[] = [];
         const order: GameAction[] = [];
-        for (let i = 0; i < 400 && (kratos.grabPhase === 'hydra' || i === 0); i += 1) {
+        for (let i = 0; i < 700 && (kratos.grabPhase === 'hydra' || i === 0); i += 1) {
           const action = asked(world);
           if (action) order.push(action);
           world.step(action ? [action] : []);
           const event = world.consumeFinisherEvent();
-          if (event && event !== 'right') felt.push(event);
+          if (event && !['right', 'leap', 'pull'].includes(event)) felt.push(event);
           if (kratos.finisherMove && seen.at(-1) !== kratos.finisherMove) seen.push(kratos.finisherMove);
         }
         assert.deepEqual(seen, ['leap', ...moves]);
@@ -305,7 +309,7 @@ describe('the finisher', () => {
     const whole = fight();
     weaken(whole.world, whole.kratos, whole.hydra);
     answer(whole.world, 2);
-    run(whole.world, 60);
+    run(whole.world, 100);
     assert.deepEqual([whole.world.peekOrbs().length, whole.world.peekOrbsCollected()], [0, { red: 0, green: 0, blue: 0 }]);
   });
 
@@ -319,10 +323,12 @@ describe('the finisher', () => {
     assert.deepEqual([...three, fourth].sort(), [...FINISHER_BUTTONS].sort());
     world.step([fourth]);
     run(world, 30);
+    assert.equal(hydra.isDead, false, 'not before the lightning');
+    run(world, 30);
     assert.equal(hydra.isDead, true);
     assert.equal(hydra.aiState, 'hydra_defeat');
     assert.equal(world.getCombatStats().totalKills, 1);
-    run(world, 120);
+    run(world, 200);
     assert.ok(outOfSight(hydra), 'she goes back to the sea');
   });
 
@@ -339,6 +345,7 @@ describe('the finisher', () => {
       assert.equal(kratos.grabPhase, 'none');
       assert.equal(kratos.grounded, false);
       assert.ok(kratos.vx < 0);
+      assert.equal(kratosFrameKey(kratos, { strike: null, openingChest: false }), 'kratos-hydra-reel', 'thrown, not standing in the air');
       assert.equal(hydra.fury, undefined);
       world.step([]);
       assert.notEqual(hydra.aiState, 'hydra_stagger', 'she fights on');

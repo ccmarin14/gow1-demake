@@ -18,7 +18,7 @@ import { stepLandingPose } from './landingPose';
 import { isRolling, startRoll, stepRoll } from './roll';
 import { isCounterCommitted, isGuarding, startCounter, startGuard, stepGuard } from './guard';
 import { stepLegionnaire } from './legionnaire';
-import { holdBeforeHydra, risingHydra, stepHydra } from './hydra';
+import { holdBeforeHydra, type HydraBlow, risingHydra, stepHydra } from './hydra';
 import { canFinishHydra, finisherPace, finisherPrompt, type FinisherEvent, type FinisherPrompt, startHydraFinisher, stepHydraFinisher } from './hydraFinisher';
 import { bufferMagicExit, canStartMagic, isCastingMagic, leaveMagic, ownsMagic, stepMagic } from './magic';
 import { startAirGrab } from './airGrab';
@@ -110,6 +110,8 @@ export class World {
   private directionTicks = 0;
   /** Ticks the whole world stays frozen after a strike connects. */
   private hitstopTicks = 0;
+  /** The last tick went by with the world stopped. */
+  private stood = false;
   /** Current connected-hit chain and the ticks left before it resets. */
   private impactCount = 0;
   private impactResetTicks = 0;
@@ -164,6 +166,7 @@ export class World {
   /** The restart button already took him back: until it is let go it does not also restart the level. */
   private restartSpent = false;
   private hydraSlamImpactNotice = false;
+  private hydraBlowNotice: HydraBlow | null = null;
   private finisherEvent: FinisherEvent = null;
   private hydraDefeatedNotice = false;
   /** The boss of the block is out: if Kratos dies now, the game starts over (`getActiveCheckpoint`). */
@@ -571,6 +574,11 @@ export class World {
     return finisherPrompt(this.peekEntity(PLAYER_ID), this.getHydra());
   }
 
+  /** Whether a blow held the world still on the last tick. */
+  standsStill(): boolean {
+    return this.stood;
+  }
+
   /** How fast the game goes in the finisher of the Hydra. */
   finisherPace(): number {
     return this.flowState === 'playing' ? finisherPace(this.peekEntity(PLAYER_ID), this.getHydra()) : 1;
@@ -587,9 +595,10 @@ export class World {
   private feelFinisher(event: FinisherEvent): void {
     if (!event) return;
     this.finisherEvent = event;
-    if (event === 'fail' || event === 'right') return;
+    if (event === 'fail' || event === 'right' || event === 'leap') return;
     const { hitstop, needOrbs, ridePx } = CONFIG.enemy.hydra.finisher;
     this.hitstopTicks = hitstop[event];
+    if (event === 'pull') return;
     this.registerImpacts(1);
     const hydra = this.getHydra();
     if (event === 'wrench' && hydra) this.dropNeededOrbs(hydra.x, hydra.y - ridePx, 0, needOrbs);
@@ -702,6 +711,13 @@ export class World {
 
   getHydra(): EntityState | undefined {
     return this.entities.find((e) => e.kind === 'hydra');
+  }
+
+  /** Her last blow that met Kratos. */
+  consumeHydraBlow(): HydraBlow | null {
+    const blow = this.hydraBlowNotice;
+    this.hydraBlowNotice = null;
+    return blow;
   }
 
   consumeHydraSlamNotice(): boolean {
@@ -976,6 +992,7 @@ export class World {
     this.savedOpenedChestIds.clear();
     this.checkpointActivatedNotice = null;
     this.hydraSlamImpactNotice = false;
+    this.hydraBlowNotice = null;
     this.hydraDefeatedNotice = false;
     this.blocks = [];
     this.blockArenas = [];
@@ -1171,6 +1188,7 @@ export class World {
 
     // A strike that connects freezes the whole world for a few ticks; a press
     // made meanwhile still queues the next strike of the combo.
+    this.stood = this.hitstopTicks > 0;
     if (this.hitstopTicks > 0) {
       const frozenPlayer = this.entities.find((entity) => entity.id === PLAYER_ID);
       if (frozenPlayer) {
@@ -1213,6 +1231,10 @@ export class World {
       }
       if (player.hitstunTicks > 0) {
         player.hitstunTicks -= 1;
+      }
+      if (player.reelTicks !== undefined) {
+        player.reelTicks += 1;
+        if (player.hitstunTicks === 0 || player.isDead) delete player.reelTicks;
       }
 
       if (player.isDead) {
@@ -1744,6 +1766,12 @@ export class World {
         ) {
           player.vx = 0;
         }
+        // behind his guard, the head of the Hydra pushes him along the deck until his feet hold
+        if (player.slideVx !== undefined) {
+          if (nowGuarding) player.vx = player.slideVx;
+          player.slideVx *= CONFIG.enemy.hydra.slideFade;
+          if (!nowGuarding || Math.abs(player.slideVx) < 12) delete player.slideVx;
+        }
         this.closeBlock(player);
         const horizontalLocked =
           nowRolling ||
@@ -1928,6 +1956,12 @@ export class World {
           }
         } else if (target.kind === 'hydra') {
           const hydraRes = stepHydra(target, player, TICK_DT);
+          if (hydraRes.blow) {
+            this.hydraBlowNotice = hydraRes.blow;
+            // whatever he was doing, he is not doing it any more
+            if (hydraRes.blow.end === 'hurt') this.dropBlow();
+            this.hitstopTicks = CONFIG.enemy.hydra.hitstop[hydraRes.blow.end];
+          }
           if (hydraRes.slamImpact) {
             this.hydraSlamImpactNotice = true;
           }

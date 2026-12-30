@@ -21,37 +21,34 @@ export function stabOutFrom(player: Readonly<EntityState>): number {
 /** The whiff ends in a neutral guard only for its last ticks. */
 const WHIFF_IDLE_TICKS = 4;
 
-/** The finisher of the Hydra, move by move; each one holds its last drawing while the next button is asked for. */
-function hydraFrameKey(player: Readonly<EntityState>): string {
-  const t = player.grabTicks;
-  const { moves } = CONFIG.enemy.hydra.finisher;
-  const move = player.finisherMove ?? 'leap';
-  const { impact } = moves[move];
-  switch (move) {
-    case 'leap':
-      if (t < 9) return 'kratos-air-00';
-      return t < impact ? 'kratos-air-01' : 'kratos-hydra-grip';
-    case 'plunge':
-      if (t < 2) return 'kratos-hydra-grip';
-      return t < impact ? 'kratos-hydra-raise' : 'kratos-hydra-plunge';
-    case 'wrench':
-      // rips it out with both hands and falls back to the deck with it
-      if (t < impact) return 'kratos-hydra-plunge';
-      if (t < impact + 5) return 'kratos-hydra-wrench';
-      if (t < moves.wrench.ticks - 6) return 'kratos-air-01';
-      return 'kratos-land-a';
-    case 'heave':
-      // down from her head with the chain in his hands; the pull is the two drawings, taut and thrown back
-      if (t < 5) return 'kratos-air-00';
-      if (t < 12) return 'kratos-air-01';
-      return t < impact ? 'kratos-hydra-haul-a' : 'kratos-hydra-haul-b';
-    case 'nail':
-      if (t < 4) return 'kratos-hydra-haul-b';
-      return t < impact ? 'kratos-hydra-raise' : 'kratos-hydra-nail';
-    case 'call':
-      if (t < 4) return 'kratos-hydra-nail';
-      return t < moves.call.ticks - 6 ? 'kratos-hydra-call' : 'kratos-land-a';
-  }
+type Beat = readonly [from: number, drawing: string];
+
+/** The finisher of the Hydra: from which tick each drawing of a move is seen. The last one stays while a button is asked for. */
+const HYDRA_BEATS: Readonly<Record<NonNullable<EntityState['finisherMove']>, readonly Beat[]>> = {
+  // sinks, leaps with an arm drawn back, and lands on her head with all his weight
+  leap: [[0, 'land-a'], [9, 'air-00'], [15, 'hydra-dive'], [30, 'hydra-grip']],
+  // gets up on her, the blade behind his head and held there, in to the hilt, and leans on it
+  plunge: [[0, 'hydra-grip'], [6, 'hydra-raise'], [12, 'hydra-windup'], [31, 'hydra-raise'], [34, 'hydra-plunge'], [46, 'hydra-grip'], [64, 'hydra-plunge']],
+  // crouches over the hilt and throws himself back, twice; it comes out, and he goes off her head with it
+  wrench: [[0, 'hydra-plunge'], [6, 'hydra-pull'], [18, 'hydra-wrench'], [29, 'hydra-pull'], [38, 'hydra-wrench'], [54, 'hydra-windup'], [66, 'air-01'], [84, 'hydra-skid'], [92, 'land-a']],
+  // down with the chain; takes it, pulls, is dragged, and hangs all his weight from it until her head comes down
+  heave: [[0, 'hydra-pull'], [4, 'air-00'], [15, 'air-01'], [26, 'hydra-haul-a'], [39, 'hydra-haul-b'], [51, 'hydra-haul-a'], [62, 'hydra-haul-b'], [69, 'hydra-haul-c'], [92, 'hydra-haul-b']],
+  // the other end, over his head and into the deck
+  nail: [[0, 'hydra-haul-b'], [8, 'hydra-raise'], [14, 'hydra-windup'], [33, 'hydra-raise'], [36, 'hydra-nail']],
+  // draws the fist back, sinking, and up: the sky answers
+  call: [[0, 'hydra-nail'], [8, 'hydra-gather'], [30, 'hydra-call'], [104, 'land-a']],
+};
+
+function hydraFrameKey({ grabTicks, finisherMove = 'leap' }: Readonly<EntityState>): string {
+  const beats = HYDRA_BEATS[finisherMove];
+  return `kratos-${beats.reduce((now, beat) => (grabTicks >= beat[0] ? beat : now), beats[0])[1]}`;
+}
+
+/** Thrown by a blow of the Hydra: folded over it in the air, and then skidding on a knee; `null` when he is not. */
+export function reelFrameKey({ reelTicks, grounded, hitstunTicks, isDead }: Readonly<EntityState>): string | null {
+  if (reelTicks === undefined || isDead) return null;
+  if (!grounded) return 'kratos-hydra-reel';
+  return hitstunTicks > 5 ? 'kratos-hydra-skid' : 'kratos-land-a';
 }
 
 /** Texture key of Kratos' frame for a grab phase, or null when Kratos is not in a grab. */
@@ -152,6 +149,8 @@ export const NO_ACTS: KratosActs = { strike: null, openingChest: false };
 
 /** Texture key of the frame Kratos shows, or `null` while a loop plays (standing, walking, running). Magic has its own (`magicPose`). */
 export function kratosFrameKey(player: Readonly<EntityState>, { strike, openingChest }: KratosActs): string | null {
+  const reeling = reelFrameKey(player);
+  if (reeling) return reeling;
   const rolling = player.rollPhase !== 'none';
   if (strike) {
     // Strike body pose by phase (D-37); the weapon layer draws the blades.

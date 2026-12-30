@@ -18,6 +18,8 @@ export class Simulation {
   /** A button pressed too early to bring time back: it does as soon as it can. */
   private parryAnswered = false;
   private pace = 1;
+  /** How much of the last tick has been shown. */
+  private shown = 1;
   private parrySlowPlayer: object | undefined;
   private slowInputs: GameAction[][] = [];
   private lastSlowInput: GameAction[] = [];
@@ -83,6 +85,9 @@ export class Simulation {
       ticks += 1;
     }
     this.carried = ticks === 0 ? first : [];
+    // at full speed a screen is a tick; when it goes slower, what is seen goes from one tick to the next
+    const along = this.pace < 1 && !this.world.standsStill() ? Math.min(1, this.accumulatorMicros / CONFIG.sim.tickMicros) : 1;
+    this.shown = ticks === 0 ? Math.max(this.shown, along) : along;
     if (this.accumulatorMicros > CONFIG.sim.maxAccumulatorMicros) {
       this.accumulatorMicros = CONFIG.sim.maxAccumulatorMicros;
     }
@@ -92,6 +97,11 @@ export class Simulation {
   /** How fast the game went on the last frame, from 0 (stopped) to 1: the scene slows what is only seen with it. */
   timeScale(): number {
     return this.pace;
+  }
+
+  /** In slow motion, how much of the way from the last tick to this one is on screen (0..1). */
+  betweenTicks(): number {
+    return this.shown;
   }
 
   /** Game time that goes by in `real` us. */
@@ -139,6 +149,7 @@ export class Simulation {
     this.accumulatorMicros = 0;
     this.parryClock = null;
     this.pace = 1;
+    this.shown = 1;
     this.parrySlowPlayer = undefined;
     this.slowInputs = [];
     this.lastSlowInput = [];

@@ -296,7 +296,11 @@ Una sola cabeza, distinta del combate de tres cabezas de arriba, que cierra el n
 | Cabezazo a la cubierta, 25 de daño | Se alza sobre Kratos con la boca abierta | Rodar fuera de su sombra (la guardia de frente también lo detiene) | Colmillos clavados 0,8 s |
 | Golpe doble | El del cabezazo | Los dos golpes: cabezazo y, enseguida, mordisco | 1,4 s sin aliento: la ventana más larga |
 
-- **Alcance:** 145 px desde el cuello; cae donde está Kratos al empezar el golpe. El ojo le destella mientras avisa.
+- **Alcance:** 145 px desde el cuello. Los dientes se cierran sobre donde está Kratos al empezar el golpe, en la cubierta o en el aire, y el cabezazo le cae encima. El ojo le destella mientras avisa.
+- **Los golpes se sienten en los dos:**
+  - **Ella recibe:** la hoja cuenta donde toca el dibujo, en la cabeza o en cualquier parte del cuello (en el cuello, la mitad del daño). El cuello se dobla desde ese punto, la cabeza cabecea, la zona se ilumina 3 ticks y el golpe recorre el cuerpo hasta apagarse.
+  - **Kratos recibe:** el juego se detiene 8 ticks, sale despedido doblado sobre el golpe, cae sobre una rodilla y se levanta. En guardia retrocede deslizándose (pausa de 6 ticks) y la cabeza de ella rebota.
+  - **Entre golpes:** ella lo sigue con la cabeza, la levanta si él salta y la baja si lo tiene cerca, hasta donde llegan sus hojas.
 - **Vida:** 300. Ningún golpe la baja de la mitad ni la mata: ahí se desploma 4 s con la boca abierta y ○ aparece sobre su cabeza. Si nadie lo pulsa, se levanta con un tercio de vida más.
 - **Remate:** 2 botones a la mitad (1 y 0,7 s) y 4 al final (1, 0,9, 0,8 y 0,7 s de tiempo real). Son □, △, ○ y ✕ en un orden que cambia en cada intento. Fallar o tardar arroja a Kratos, le quita 16 de vida y le devuelve a ella un tercio de la suya.
 - **Qué se ve en el remate:** los botones cambian de orden, pero cada paso hace siempre lo mismo. ○ lo sube de un salto a la cabeza.
@@ -309,12 +313,16 @@ Una sola cabeza, distinta del combate de tres cabezas de arriba, que cierra el n
 | Final | 3 | Clava la otra hoja en la cubierta: la cadena queda tensa | No puede levantarse |
 | Final | 4 | Alza el puño a la tormenta | El rayo baja por la hoja y la cadena; queda inerte, cierra el ojo y se hunde de vuelta en el mar |
 
-- **Puesta en escena de cada botón** (`src/scene/finisherCamera.ts`, valores en `presentation.finisher` y `enemy.hydra.finisher`): mientras espera el botón, el juego va al 30 % de su velocidad, la cámara se acerca al doble a Kratos y la Hidra, entran barras arriba y abajo y el botón aparece grande y se asienta. Cada acierto da un destello, una sacudida y un tirón de cámara, y el golpe que sigue vuelve a velocidad normal y se detiene un instante al entrar. El último golpe de cada remate es el más fuerte: el juego baja al 20 %, con destello blanco, sacudida larga y el mayor acercamiento. Los destellos respetan el ajuste de accesibilidad.
+- **Puesta en escena** (`src/scene/finisherCamera.ts`, `src/scene/hydraStage.ts`; valores en `presentation.finisher` y `enemy.hydra.finisher`): todo el remate es **una sola toma**. La cámara se acerca una vez al doble mientras Kratos salta (0,65 s), se queda ahí siguiéndolo con suavidad y se abre una vez con el último golpe (0,8 s). Ni los botones ni los aciertos tocan el acercamiento.
+  - **Botón:** el juego baja poco a poco al 30 % y el botón aparece en el cielo vacío, a un lado de Kratos, nunca sobre sus manos.
+  - **Acción:** después de cada acierto se ve entera, con preparación, golpe, pausa y resto: entre 0,7 y 1,4 s hasta el golpe.
+  - **Tirones:** la hoja y la cadena se resisten una o dos veces antes de ceder, y ella se dobla en cada tirón.
+  - **Último golpe:** el juego baja al 20 %, con destello y sacudida. Los destellos respetan el ajuste de accesibilidad.
 - **Orbes:** los que más le faltan a Kratos (`orbsForNeed`): primero vida, con 2 guardados para la magia si no la tiene llena, y ninguno de lo que ya tiene completo. Son 6 al arrancarle la hoja a la mitad y 6 al morir, junto a los 15 rojos.
 - **Si Kratos muere** después de que ella apareció, la partida empieza de nuevo desde el primer bloque, sin lo que había ganado. Si muere en las tres oleadas anteriores, vuelve al inicio del bloque, como en los demás.
 - **Aspecto:** el diseño 6 aprobado, sin agregar ni quitar nada (`scripts/hydra_design/reference.txt`): una sola cabeza de dragón marino verde azulada con cuernos, cresta de aletas y boca con colmillos, vientre claro de escudos y ojo azul perlado claro. Son 16 colores planos con contorno de un píxel; no debe volver a verse 3D.
-- **Método:** se dobla el dibujo aprobado, sin modelo 3D. `scripts/hydra_anim/split.py` lo separa en capas (cuello, cabeza y cinco aletas, en `layers/`); `skin.py` tiende el cuello como una sola tira sobre una curva, estira la mandíbula y gira cada aleta con el cuello donde nace, sin mezclar colores y rehaciendo el contorno; `motion.py` define las 25 animaciones. `build.py` escribe los 644 cuadros en las láminas `public/assets/characters/hydra-N.png` y `src/sim/hydra-motion.json`; nada de eso se edita a mano. `build.py --check` exige que en reposo salga el diseño 6 idéntico.
-- **Movimiento:** una pose es la dirección del cuello en cada punto, no un conjunto de articulaciones, y se pasa de una a otra cambiando las curvas. El largo es constante; lo que falta o sobra viene de abajo de la pantalla. La base se mueve primero, la cabeza al final y una onda recorre el cuello siempre. Cada animación empieza donde termina la anterior. La simulación usa la posición de la cabeza de cada cuadro (`src/sim/hydraPose.ts`), así que se golpea lo que se ve.
+- **Método:** se dobla el dibujo aprobado, sin modelo 3D, y se dibuja **en el momento** (`src/entities/hydraSkin.ts`): el cuello es una sola tira sobre una curva, la mandíbula se estira y cada aleta gira con el cuello donde nace, sin mezclar colores y rehaciendo el contorno. No hay cuadros guardados: hay un dibujo nuevo por cuadro de pantalla, también en cámara lenta. `scripts/hydra_anim/build.py` escribe las capas (`src/entities/hydra-skin.json`) y las poses clave (`src/sim/hydra-poses.json`, desde `poses.py`); no se editan a mano. Una prueba exige que en reposo salga el diseño 6 idéntico, píxel por píxel.
+- **Movimiento** (`src/sim/hydraTracks.ts` y `src/sim/hydraBody.ts`): cada acción es una serie de poses con anticipación, exceso y asentamiento. Al cambiar de acción, ella sigue con la velocidad que traía: nunca frena para empezar otra. La onda del cuello no se corta, las aletas quedan atrás y los golpes doblan el cuello encima de todo eso. La base se mueve primero y la cabeza al final. Se golpea lo que se ve, porque la simulación y el dibujo usan el mismo cuerpo.
 - **La hoja clavada** queda fija en un punto del cráneo aunque la cabeza gire, y Kratos se ubica donde sus manos alcanzan la empuñadura. Las fotos de las poses de Kratos son las de su tabla, abajo.
 
 | Movimiento | Video o estudio del que sale | Qué se tomó |
@@ -336,6 +344,12 @@ Los videos no se guardan en el proyecto.
 | tira de la cadena | [cinchada, agachado](<https://commons.wikimedia.org/wiki/File:101_Days_of_Summer_comes_to_a_close_140822-M-TH981-001.jpg>) (Kristen Wong, dominio público); [arrastre de cadenas](<https://commons.wikimedia.org/wiki/File:Coast_Guard_crews_compete_during_2014_Sector_Jacksonville_Cutter_Roundup_140429-G-JG957-511.jpg>) (Lauren Jorgensen, dominio público) |
 | clava la hoja en la cubierta | [obrero de vías](<https://commons.wikimedia.org/wiki/File:Montague_Tube_Work-_April_29,_2014_(13888323519).jpg>) (MTA de Nueva York, CC BY 2.0) |
 | llama al rayo | [jugador con maza en alto](<https://commons.wikimedia.org/wiki/File:Baldwin_Wallace_Yellow_Jackets_vs._Heidelberg_Student_Princes_(48835006917).jpg>) (Erik Drost, CC BY 2.0) |
+| salta sobre ella | [remate de vóley](<https://commons.wikimedia.org/wiki/File:Volleyball_spike.jpg>) (druchoy / Andrew Choy, CC BY-SA 2.0) |
+| la hoja detrás de la cabeza | [golpe con mazo](<https://commons.wikimedia.org/wiki/File:East_Side_Access_Update-_November_23,_2013_(23061188769).jpg>) (Metropolitan Transportation Authority, CC BY 2.0) |
+| se agacha sobre la empuñadura; junta fuerza | [cinchada](<https://commons.wikimedia.org/wiki/File:Tug-of-war.jpg>) (Dan Neely, dominio público) |
+| cuelga su peso de la cadena | [cinchada, casi acostado](<https://commons.wikimedia.org/wiki/File:Fort_Meade_Soldiers_participate_in_Annapolis_tug-of-war.jpg>) (Fort George G. Meade, CC BY 2.0) |
+| despedido por un golpe | [proyección de judo](<https://commons.wikimedia.org/wiki/File:Judo_throw_01.jpg>) (parhessiastes, CC BY-SA 2.0) |
+| cae sobre una rodilla | [boxeador derribado](<https://commons.wikimedia.org/wiki/File:SingletonBox-knockout.jpg>) (Jason Huffine, dominio público) |
 
 ### Enemigos, recolectables y guardado
 

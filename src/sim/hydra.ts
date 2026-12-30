@@ -1,11 +1,12 @@
 import { CONFIG } from '../config';
 import { applyDamageToPlayer } from './damage';
-import { headAt, hydraClip, reachOf } from './hydraPose';
+import { bodyAnchors, bodyOf, stepBody, strikeBody } from './hydraBody';
+import { poseAt } from './hydraTracks';
 import type { EntityState } from './types';
 
 /**
  * The boss of the hordes: one head on a long neck that rises from the sea, from below the deck. The entity is the
- * head itself, so a blow lands where the head is, and the head is where the clip of each state has it (`hydraPose.ts`).
+ * head itself, so a blow lands where the head is, and the head is where her body has it on that tick (`hydraBody.ts`).
  * As the first head of the original, she waits within reach of the blades, rears back to announce a blow and stays down
  * after it: the bite (blocked, rolled through or turned away), the slam (she gets stuck in the deck) and the double blow,
  * a slam and a bite, that leaves her spent for longest. No blow kills her: at half her health and at the end she
@@ -15,8 +16,17 @@ import type { EntityState } from './types';
 /** What she does, in the order she does it. */
 export const ATTACKS = ['bite', 'slam', 'double'] as const;
 
+/** Her blow met Kratos: where, and what came of it. */
+export interface HydraBlow {
+  x: number;
+  y: number;
+  by: 'bite' | 'slam';
+  end: 'hurt' | 'blocked' | 'parried';
+}
+
 export interface HydraStepResult {
   slamImpact: boolean;
+  blow: HydraBlow | null;
   damageDealt: number;
   defeated: boolean;
   orbsSpawned: boolean;
@@ -90,31 +100,17 @@ export function risingHydra(id: string, x: number, y: number): EntityState {
   return hydra;
 }
 
-const mix = (a: number, b: number, t: number): number => a + (b - a) * Math.max(0, Math.min(1, t));
-
-/** `shiftTo`: where the clip of `state` takes the shift; as it is, if nothing is said. */
-export function enterHydra(hydra: EntityState, state: EntityState['aiState'], shiftTo = hydra.shift ?? 0): void {
+export function enterHydra(hydra: EntityState, state: EntityState['aiState']): void {
   hydra.aiState = state;
   hydra.aiTicks = 0;
-  hydra.shiftFrom = hydra.shift ?? 0;
-  hydra.shiftTo = shiftTo;
+  // what comes after a blow goes on from where the blow was
+  if (state === 'hydra_idle' || state === 'hydra_held' || state === 'hydra_coil') delete hydra.aim;
 }
 
-/** The clip got to its end: so did its shift. */
-function endClip(hydra: EntityState, next: EntityState['aiState'], shiftTo?: number): void {
-  hydra.shift = hydra.shiftTo ?? 0;
-  enterHydra(hydra, next, shiftTo);
-}
-
-/** Puts the head where its clip has it now. */
-function placeHead(hydra: EntityState, player?: Readonly<EntityState>): void {
-  const pose = hydraClip(hydra, player);
-  const head = headAt(pose);
-  const { shiftFrom = 0, shiftTo = 0 } = hydra;
-  // a blow gathers its shift as the head goes forward, and the rest little by little
-  const t = pose.clip === 'bite' || pose.clip === 'slam' ? reachOf(pose) : Math.min(1, pose.at);
-  hydra.shift = shiftFrom === shiftTo ? shiftTo : mix(shiftFrom, shiftTo, t * t * (3 - 2 * t));
-  hydra.x = (hydra.homeX ?? hydra.x) + head[0] + hydra.shift;
+/** The entity is where her head is now. */
+function placeHead(hydra: EntityState): void {
+  const { head } = bodyAnchors(bodyOf(hydra).now);
+  hydra.x = (hydra.homeX ?? hydra.x) + head[0];
   // on the deck at the lowest, unless the whole head is still in the sea
   hydra.y = (hydra.homeY ?? hydra.y) + Math.min(0, head[1] + CONFIG.enemy.hydra.body.halfHeight) + Math.max(0, head[1]);
 }
@@ -128,7 +124,7 @@ export function isHydraWeakened(hydra: Readonly<EntityState>): boolean {
 export function hydraRecovers(hydra: EntityState): void {
   hydra.hp = Math.min(hydra.maxHp, hydra.hp + Math.round(hydra.maxHp * CONFIG.enemy.hydra.finisher.recoverFraction));
   hydra.cameFrom = 'low';
-  enterHydra(hydra, 'hydra_loose', 0);
+  enterHydra(hydra, 'hydra_loose');
 }
 
 /** Kratos does not walk past her neck: he stops before it, and if he was already there he is moved out of the way. */
@@ -140,36 +136,68 @@ export function holdBeforeHydra(player: EntityState, hydra: Readonly<EntityState
   if (player.vx > 0) player.vx = 0;
 }
 
-/** The shift that takes the end of a blow to where Kratos is now, as far as her neck reaches. */
-function aimAt(clip: 'bite' | 'slam', player: Readonly<EntityState> | undefined, homeX: number): number {
-  const { reachPx, keepOutPx, aimPx } = CONFIG.enemy.hydra;
-  const at = Math.max(homeX - reachPx, Math.min(homeX - keepOutPx, (player?.x ?? homeX - 90) + aimPx));
-  return at - homeX - headAt({ clip, at: 1 })[0];
+/** From the joint of her head to between her teeth as a blow of hers ends, aimed there. */
+function toTeeth(blow: 'bite' | 'slam', aim: EntityState['aim']): number {
+  const v = poseAt(blow === 'bite' ? 'reach' : 'crash', undefined, aim);
+  return bodyAnchors({ v, wave: 0, phase: 0, dents: new Array<number>(18).fill(0), nod: 0, fins: [], shut: false }).mouth[0] - v[0];
 }
 
-/** One hit per attack at most. Returns what it took from him, and whether he turned it away. */
-function strikeKratos(hydra: EntityState, player: EntityState, damage: number, throwVy = 0): { dealt: number; parried: boolean } {
+/** Aims the end of a blow at where Kratos is now, on the deck or in the air, as far as her neck reaches. */
+function aimAt(hydra: EntityState, player: Readonly<EntityState> | undefined, blow: 'bite' | 'slam'): void {
+  const { reachPx, keepOutPx, aimPx, liftPx } = CONFIG.enemy.hydra;
+  const away = player ? player.x - hydra.homeX! : -90;
+  const teeth = Math.max(-reachPx, Math.min(-keepOutPx, away)) + aimPx;
+  hydra.aim = { x: teeth, y: player ? Math.max(-liftPx, Math.min(0, player.y - hydra.homeY!)) : 0 };
+  // how her head leans depends on how far it goes
+  for (let i = 0; i < 4; i += 1) hydra.aim.x = teeth - toTeeth(blow, hydra.aim);
+}
+
+/** One hit per attack at most. Kratos is thrown back, slides behind his guard or turns it away; her head comes off him. */
+function strikeKratos(hydra: EntityState, player: EntityState, by: HydraBlow['by'], result: HydraStepResult): boolean {
+  const { damage, thrown } = CONFIG.enemy.hydra[by];
+  const { blockedVx, hurtTicks } = CONFIG.enemy.hydra;
   const { vx } = hydra;
   const state = hydra.aiState;
   const ticks = hydra.aiTicks;
   const { hit, blocked, parried, damageDealt } = applyDamageToPlayer(player, hydra, damage, { attackFacing: hydra.facing });
   // that answer is a soldier's: she neither reels nor steps back
   Object.assign(hydra, { vx, aiState: state, aiTicks: ticks, hitstunTicks: 0, attackCooldownTicks: 0 });
-  if (hit || parried) hydra.attackHits = [player.id];
-  if (blocked) player.legionnaireBlocks = (player.legionnaireBlocks ?? 0) + 1;
-  if (damageDealt > 0 && throwVy !== 0 && !player.isDead) {
-    player.vy = throwVy;
+  if (!hit && !parried) return false;
+  hydra.attackHits = [player.id];
+  result.damageDealt = damageDealt;
+  const { mouth } = bodyAnchors(bodyOf(hydra).now);
+  result.blow = {
+    // between her teeth and him
+    x: (hydra.homeX! + mouth[0] + player.x) / 2,
+    y: Math.min(player.y - 12, Math.max(player.y - 38, hydra.homeY! + mouth[1])),
+    by, end: parried ? 'parried' : blocked ? 'blocked' : 'hurt',
+  };
+  // he faces what hit him
+  player.facing = hydra.homeX! >= player.x ? 1 : -1;
+  if (parried) {
+    strikeBody(hydra, 0, [16, -20], 22, 0.5);
+    enterHydra(hydra, 'hydra_dazed');
+  } else if (blocked) {
+    player.legionnaireBlocks = (player.legionnaireBlocks ?? 0) + 1;
+    player.slideVx = -player.facing * blockedVx;
+    strikeBody(hydra, 0, [18, -12], 14, 0.3);
+  } else if (!player.isDead) {
+    player.vx = -player.facing * thrown.vx;
+    player.vy = thrown.vy;
     player.grounded = false;
+    player.hitstunTicks = hurtTicks;
+    player.reelTicks = 0;
+    // the jaws close on him
+    strikeBody(hydra, 0, [-5, 2], -8, 0);
   }
-  return { dealt: damageDealt, parried };
+  return true;
 }
 
 export function stepHydra(hydra: EntityState, player: EntityState | undefined, _dt: number): HydraStepResult {
-  const result: HydraStepResult = { slamImpact: false, damageDealt: 0, defeated: false, orbsSpawned: false };
+  const result: HydraStepResult = { slamImpact: false, blow: null, damageDealt: 0, defeated: false, orbsSpawned: false };
   hydra.homeX ??= hydra.x;
   hydra.homeY ??= hydra.y;
   act(hydra, player, result);
-  placeHead(hydra, player);
   return result;
 }
 
@@ -184,6 +212,10 @@ function act(hydra: EntityState, player: EntityState | undefined, result: HydraS
       enterHydra(hydra, 'hydra_defeat');
     }
     hydra.aiTicks += 1;
+    // the lightning shakes her
+    if (hydra.aiTicks < cfg.shockTicks && hydra.aiTicks % 5 === 1) strikeBody(hydra, 60 * (hydra.aiTicks % 3), hydra.aiTicks % 2 === 0 ? [6, -3] : [-6, 3], hydra.aiTicks % 2 === 0 ? 6 : -6, 0.1);
+    stepBody(hydra, player);
+    placeHead(hydra);
     result.defeated = true;
     result.orbsSpawned = hydra.aiTicks === 1;
     return;
@@ -192,21 +224,20 @@ function act(hydra: EntityState, player: EntityState | undefined, result: HydraS
   const down = hydra.aiState === 'hydra_stagger' || hydra.aiState === 'hydra_held';
   if (!down && hydra.aiState !== 'hydra_rise' && hydra.hp <= (hydra.hpFloor ?? 0)) {
     hydra.cameFrom = ['hydra_spent', 'hydra_stuck', 'hydra_dazed', 'hydra_bite', 'hydra_back'].includes(hydra.aiState) ? 'low' : 'high';
-    enterHydra(hydra, 'hydra_stagger', 0);
-    return;
+    enterHydra(hydra, 'hydra_stagger');
   }
 
   const target = player && !player.isDead ? player : undefined;
   const fury = hydra.fury === true;
   const attack = ATTACKS[hydra.attackChain % ATTACKS.length];
-  const { halfWidth, halfHeight } = cfg.body;
   hydra.aiTicks += 1;
   // the blow lands where the head is on this tick
-  placeHead(hydra, player);
+  stepBody(hydra, player);
+  placeHead(hydra);
 
   switch (hydra.aiState) {
     case 'hydra_rise':
-      if (hydra.aiTicks >= cfg.riseTicks) endClip(hydra, 'hydra_idle');
+      if (hydra.aiTicks >= cfg.riseTicks) enterHydra(hydra, 'hydra_idle');
       break;
 
     // Within reach of the blades: between two blows is when most of the fight goes on.
@@ -220,27 +251,22 @@ function act(hydra: EntityState, player: EntityState | undefined, result: HydraS
       const blow = attack === 'bite' ? 'bite' : 'slam';
       hydra.attackHits = [];
       hydra.bitesLeft = attack === 'bite' && fury ? 2 : 1;
-      enterHydra(hydra, `hydra_${blow}`, aimAt(blow, target, homeX));
+      enterHydra(hydra, `hydra_${blow}`);
+      aimAt(hydra, target, blow);
       break;
     }
 
     case 'hydra_bite': {
-      const { lungeTicks, damage } = cfg.bite;
-      const near = target && Math.abs(target.x - hydra.x) <= halfWidth + cfg.kratosHalfWidth
-        && target.y > hydra.y - halfHeight * 2 && target.y - 40 < hydra.y;
-      if (near && hydra.attackHits.length === 0) {
-        const { dealt, parried } = strikeKratos(hydra, target, damage);
-        result.damageDealt = dealt;
-        if (parried) {
-          enterHydra(hydra, 'hydra_dazed');
-          break;
-        }
+      const { lungeTicks, reach } = cfg.bite;
+      if (target && hydra.attackHits.length === 0 && hydra.aiTicks >= lungeTicks - 3) {
+        const { mouth } = bodyAnchors(bodyOf(hydra).now);
+        const near = Math.abs(homeX + mouth[0] - target.x) <= reach[0] && Math.abs(homeY + mouth[1] - (target.y - 24)) <= reach[1];
+        if (near && strikeKratos(hydra, target, 'bite', result) && hydra.aiState !== 'hydra_bite') break;
       }
       if (hydra.aiTicks < lungeTicks) break;
       hydra.bitesLeft = (hydra.bitesLeft ?? 1) - 1;
       hydra.cameFrom = 'bite';
-      if (hydra.bitesLeft > 0) endClip(hydra, 'hydra_coil', 0);
-      else endClip(hydra, 'hydra_spent');
+      enterHydra(hydra, hydra.bitesLeft > 0 ? 'hydra_coil' : 'hydra_spent');
       break;
     }
 
@@ -248,26 +274,22 @@ function act(hydra: EntityState, player: EntityState | undefined, result: HydraS
     case 'hydra_coil':
       if (hydra.aiTicks < cfg.bite.coilTicks) break;
       hydra.attackHits = [];
-      endClip(hydra, 'hydra_bite', aimAt('bite', target, homeX));
+      enterHydra(hydra, 'hydra_bite');
+      aimAt(hydra, target, 'bite');
       break;
 
     case 'hydra_slam': {
-      const { fallTicks, bounceTicks, radiusPx, heightPx, damage, throwVy } = cfg.slam;
+      const { fallTicks, bounceTicks, radiusPx, heightPx } = cfg.slam;
       if (hydra.aiTicks === fallTicks) {
         result.slamImpact = true;
-        if (target && Math.abs(target.x - hydra.x) <= radiusPx && homeY - target.y <= heightPx) {
-          const { dealt, parried } = strikeKratos(hydra, target, damage, throwVy);
-          result.damageDealt = dealt;
-          if (parried) {
-            enterHydra(hydra, 'hydra_dazed');
-            break;
-          }
-        }
+        // the deck throws her head back
+        strikeBody(hydra, 0, [3, -8], 9, 0.2);
+        if (target && Math.abs(target.x - hydra.x) <= radiusPx && homeY - target.y <= heightPx
+          && strikeKratos(hydra, target, 'slam', result) && hydra.aiState !== 'hydra_slam') break;
       }
       if (hydra.aiTicks < fallTicks + bounceTicks) break;
       hydra.cameFrom = 'slam';
-      if (attack === 'double') endClip(hydra, 'hydra_coil', 0);
-      else endClip(hydra, 'hydra_stuck');
+      enterHydra(hydra, attack === 'double' ? 'hydra_coil' : 'hydra_stuck');
       break;
     }
 
@@ -281,17 +303,17 @@ function act(hydra: EntityState, player: EntityState | undefined, result: HydraS
       if (hydra.aiTicks >= (attack === 'double' ? cfg.doubleSpentTicks : cfg.spentTicks)) goBack(hydra, 'bite');
       break;
 
-    // Turned away: she reels on the deck, where he is.
+    // Turned away: her head flies back and she reels.
     case 'hydra_dazed':
       if (hydra.aiTicks >= cfg.dazedTicks) goBack(hydra, 'bite');
       break;
 
     case 'hydra_back':
-      if (hydra.aiTicks >= cfg.backTicks) endClip(hydra, 'hydra_idle');
+      if (hydra.aiTicks >= cfg.backTicks) enterHydra(hydra, 'hydra_idle');
       break;
 
     case 'hydra_loose':
-      if (hydra.aiTicks >= cfg.looseTicks) endClip(hydra, 'hydra_idle');
+      if (hydra.aiTicks >= cfg.looseTicks) enterHydra(hydra, 'hydra_idle');
       break;
 
     case 'hydra_stagger':
@@ -304,7 +326,7 @@ function act(hydra: EntityState, player: EntityState | undefined, result: HydraS
       break;
 
     default:
-      enterHydra(hydra, 'hydra_idle', 0);
+      enterHydra(hydra, 'hydra_idle');
   }
 }
 
@@ -312,5 +334,5 @@ function act(hydra: EntityState, player: EntityState | undefined, result: HydraS
 function goBack(hydra: EntityState, cameFrom: 'bite' | 'slam'): void {
   hydra.attackChain = (hydra.attackChain + 1) % ATTACKS.length;
   hydra.cameFrom = cameFrom;
-  enterHydra(hydra, 'hydra_back', 0);
+  enterHydra(hydra, 'hydra_back');
 }

@@ -9,11 +9,11 @@ const RIGHT_MS = 180;
 const WRONG_MS = 520;
 
 /** What the camera shows of the world, and how much bigger. */
-export interface ButtonView { left: number; top: number; right: number; bottom: number; zoom: number }
+export interface ButtonView { left: number; top: number; right: number; bottom: number; zoom: number; /** He is on her head. */ rides: boolean }
 
 /**
- * The button of the finisher, big over the head of the Hydra: Circle while she lies there, and then the one to press now,
- * with a ring that closes on it as its time runs out. White when it lands, a red cross when it does not.
+ * The button of the finisher: Circle over the head of the Hydra while she lies there, and then the one to press now, big in
+ * the empty sky beside them so that it covers neither, with a ring that closes on it as its time runs out. White when it lands, a red cross when it does not.
  */
 export class FinisherLayer {
   private readonly gfx: Phaser.GameObjects.Graphics;
@@ -22,7 +22,7 @@ export class FinisherLayer {
   private answer: { event: 'right' | 'wrong'; at: FinisherPrompt; ms: number } | null = null;
   private clockMs = 0;
   private sinceAsked = 0;
-  private view: ButtonView = { left: 0, top: 0, right: 0, bottom: 0, zoom: 1 };
+  private view: ButtonView = { left: 0, top: 0, right: 0, bottom: 0, zoom: 1, rides: false };
 
   constructor(scene: Phaser.Scene) {
     const { depth } = CONFIG.presentation.finisher;
@@ -52,9 +52,16 @@ export class FinisherLayer {
   }
 
   /** Puts the button where it is seen whole, always as big however close the camera is. What is drawn next goes around (0, 0). */
-  private place({ x, y }: FinisherPrompt, pop = 1): void {
-    const { abovePx, radius, ringPx, camera } = CONFIG.presentation.finisher;
-    const { left, top, right, bottom, zoom } = this.view;
+  private place({ kind, x, y }: FinisherPrompt, pop = 1): void {
+    const { abovePx, radius, ringPx, camera, place } = CONFIG.presentation.finisher;
+    const { left, top, right, bottom, zoom, rides } = this.view;
+    if (kind === 'press') {
+      const [dx, dy] = rides ? place.ride : place.deck;
+      const at = [(left + right) / 2 + (right - left) * dx, (top + bottom) / 2 + (bottom - top) * dy] as const;
+      this.gfx.setPosition(at[0], at[1]).setScale(pop / zoom);
+      this.letter.setPosition(at[0], at[1]).setScale(pop / zoom);
+      return;
+    }
     const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
     const margin = (radius + ringPx) / zoom;
     const bar = zoom > 1 ? camera.barPx / zoom : 0;

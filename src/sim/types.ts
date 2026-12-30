@@ -1,4 +1,5 @@
 import type { AltarState } from './altar';
+import type { HydraBody } from './hydraBody';
 import type { SealState } from './seal';
 import type { StrikeEntry, StrikeId } from './strike';
 
@@ -236,6 +237,12 @@ export interface EntityState {
   /** What Kratos is doing in the finisher of the Hydra (`grabPhase` 'hydra'), and where he was as it began. */
   finisherMove?: 'leap' | 'plunge' | 'wrench' | 'heave' | 'nail' | 'call';
   finisherFromX?: number;
+  /** Where the wound of the Hydra was as he let go of her head, and how the head leaned. */
+  finisherOff?: { x: number; y: number; tilt: number };
+  /** Kratos, thrown by a blow of the Hydra: ticks since then; gone once he is back on his feet. */
+  reelTicks?: number;
+  /** Kratos, pushed along the deck behind his guard (px/s). */
+  slideVx?: number;
   grabTicks: number;
   grabTargetId: string | null;
   /** Taps of the Circle chain so far: 1..3 punches, 4 the throw to the floor, 5..8 the stabs. */
@@ -274,11 +281,11 @@ export interface EntityState {
   /** Hydra: where her head waits, on the deck. */
   homeX?: number;
   homeY?: number;
-  /** Hydra: how far from where its clip was drawn she plays it, so that a blow lands on Kratos; where from and to. */
-  shift?: number;
-  shiftFrom?: number;
-  shiftTo?: number;
-  /** Hydra: what she did before, when a state has a clip for each. */
+  /** Hydra: where a blow takes the joint of her head, from `homeX`, `homeY`; what she does after it stays there. */
+  aim?: { x: number; y: number };
+  /** Hydra: her neck and her head on this tick and on the last one (`hydraBody.ts`). */
+  body?: HydraBody;
+  /** Hydra: what she did before, when a state has a track for each. */
   cameFrom?: 'high' | 'low' | 'bite' | 'slam';
   bitesLeft?: number;
   /** Hydra: furious, since the first finisher. */

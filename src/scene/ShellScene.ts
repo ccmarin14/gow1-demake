@@ -35,7 +35,7 @@ import { FinisherLayer, type ButtonView } from './FinisherLayer';
 import { HydraLayer } from './HydraLayer';
 import { FinisherScreen, FinisherZoom } from './finisherCamera';
 import { hydraStage, posedOnHydra, type HydraStage } from './hydraStage';
-import type { FinisherEvent } from '../sim/hydraFinisher';
+import { ridesHydra, type FinisherEvent } from '../sim/hydraFinisher';
 import { ParryClashLayer } from './ParryClashLayer';
 import { parryFeedbackCount } from './parryFeedback';
 import { RELEASE_LEAD_TICKS, RIP_LEAD_TICKS } from '../audio/blowSound';
@@ -336,7 +336,7 @@ export class ShellScene extends Phaser.Scene {
     // the altar casts the magic on him: what is seen and heard of it is that of his own
     const altar = this.simulation.world.peekAltar();
     const fallen = this.simulation.world.getHydra();
-    const hydraScene = hydraStage(player ?? undefined, fallen);
+    const hydraScene = hydraStage(player ?? undefined, fallen, this.simulation.betweenTicks());
     this.hydraLayer.update(hydraScene, this.simulation.world.currentMap ? this.simulation.world.cameraScrollX : 0, this.simulation.world.frame);
     const caster = player && posedOnHydra(posedByAltar(player, altar), hydraScene);
     if (caster && this.playerView) {
@@ -406,6 +406,16 @@ export class ShellScene extends Phaser.Scene {
       );
     }
 
+    const bitten = this.simulation.world.consumeHydraBlow();
+    if (bitten) {
+      const { x, y, end } = bitten;
+      this.shakeCamera(end === 'hurt' ? 190 : 120, end === 'hurt' ? 0.011 : 0.006, true);
+      if (end === 'hurt') this.vfxLayer?.emitBloodBurst(x, y, 18);
+      else if (end === 'blocked') {
+        this.vfxLayer?.emitCombatSparks(x, y, 16, true);
+        for (const dx of [0, 8]) this.vfxLayer?.emitDust((player?.x ?? x) + dx, CONFIG.map.level1.groundY);
+      }
+    }
     if (this.simulation.world.consumeHydraSlamNotice()) {
       this.shakeCamera(150, 0.012);
       if (this.vfxLayer) {
@@ -630,13 +640,12 @@ export class ShellScene extends Phaser.Scene {
     if (finisher && hydra) this.feelHydraFinisher(finisher, hydra, hydraScene);
     const asked = flowState === 'playing' || flowState === 'paused' ? this.simulation.world.peekFinisherPrompt() : null;
     if (flowState !== 'paused') {
-      const active = player?.grabPhase === 'hydra' && hydra !== undefined;
-      const kratosX = hydraScene?.kratos?.x ?? player?.x ?? 0;
-      this.finisherZoom.step({ active, asked: asked?.kind === 'press', x: active ? (kratosX + (hydra.homeX ?? hydra.x) - CONFIG.enemy.hydra.finisher.fallPx) / 2 : 0 }, delta);
+      const shot = hydraScene?.shot;
+      this.finisherZoom.step(shot ? { active: true, x: shot[0], y: shot[1] } : { active: false, x: 0, y: 0 }, delta);
     }
     this.applyCamera();
     this.finisherScreen.update(this.cameras.main.zoom, flowState === 'paused' ? 0 : delta);
-    this.finisherLayer.update(asked, finisher, this.inputManager.device, delta, flowState === 'paused', this.buttonView());
+    this.finisherLayer.update(asked, finisher, this.inputManager.device, delta, flowState === 'paused', this.buttonView(player !== null && ridesHydra(player)));
 
     if (this.simulation.world.consumeHydraDefeatNotice()) {
       this.hydraVictoryTimer = 4.0;
@@ -713,17 +722,25 @@ export class ShellScene extends Phaser.Scene {
     const wound = stage?.blades[0] ?? { x, y: hydra.y - CONFIG.enemy.hydra.finisher.ridePx };
     const nail = stage?.blades[1] ?? wound;
     const { feel } = CONFIG.presentation.finisher;
-    const { kick, white, whiteMs, shakeMs, shake } = event === 'right' ? feel.right : event === 'wrench' || event === 'call' ? feel.last : feel.blow;
+    const { white, whiteMs, shakeMs, shake } = event === 'right' ? feel.right : event === 'pull' || event === 'leap' ? feel.pull : event === 'wrench' || event === 'call' ? feel.last : feel.blow;
     if (event !== 'fail') {
-      this.finisherZoom.punch(kick);
-      this.finisherScreen.flash(white, whiteMs);
-      this.shakeCamera(shakeMs, shake, true);
+      if (white > 0) this.finisherScreen.flash(white, whiteMs);
+      if (shakeMs > 0) this.shakeCamera(shakeMs, shake, true);
     }
     switch (event) {
       case 'right':
         // the answer is heard as steel, whatever comes next
-        this.vfxLayer.emitCombatSparks(wound.x, wound.y, 10, true);
         this.soundManager.playBlows([{ blow: 'counter', material: 'steel', x, y: wound.y }]);
+        return;
+      case 'leap':
+        for (const dx of [-10, 6]) this.vfxLayer.emitDust((stage?.kratos?.x ?? x) + dx, stage?.kratos?.y ?? wound.y);
+        this.soundManager.playBlows([{ blow: 'stab', material: 'flesh', x, y: wound.y }]);
+        return;
+      case 'pull':
+        // the blade gives a little, or the chain goes taut
+        this.vfxLayer.emitBloodBurst(wound.x, wound.y, 7);
+        if (stage?.chain) this.vfxLayer.emitDust(stage.chain.from[0] - 6, CONFIG.map.level1.groundY);
+        this.soundManager.playBlows([{ blow: stage?.chain ? 'counter' : 'stab', material: stage?.chain ? 'steel' : 'flesh', x, y: wound.y }]);
         return;
       case 'plunge':
       case 'wrench':
@@ -893,11 +910,11 @@ export class ShellScene extends Phaser.Scene {
   }
 
   /** What the camera shows, for whatever has to stay on screen as it closes in. */
-  private buttonView(): ButtonView {
+  private buttonView(rides: boolean): ButtonView {
     const { zoom, scrollX, scrollY } = this.cameras.main;
     const { width, height } = CONFIG.internal;
     const [x, y] = [scrollX + width / 2, scrollY + height / 2];
-    return { left: x - width / 2 / zoom, right: x + width / 2 / zoom, top: y - height / 2 / zoom, bottom: y + height / 2 / zoom, zoom };
+    return { left: x - width / 2 / zoom, right: x + width / 2 / zoom, top: y - height / 2 / zoom, bottom: y + height / 2 / zoom, zoom, rides };
   }
 
   private redrawPlatforms(): void {

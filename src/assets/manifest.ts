@@ -1,4 +1,3 @@
-import HYDRA from '../sim/hydra-motion.json' with { type: 'json' };
 import { BLOW_RECORDINGS } from '../audio/recordings';
 import { WORLD_SOUND_NAMES, soundsAtTheTitle, type WorldSound } from '../audio/worldSound';
 import { PLAYER_SPRITE_HEIGHT, PLAYER_SPRITE_WIDTH } from '../config';
@@ -94,7 +93,7 @@ export const GRAB_KEYS: readonly string[] = [
   'kratos-grab-toss-stab',
   'kratos-grab-toss-raise',
   // the finisher of the Hydra
-  ...['grip', 'raise', 'plunge', 'wrench', 'haul-a', 'haul-b', 'nail', 'call'].map((name) => `kratos-hydra-${name}`),
+  ...['grip', 'raise', 'plunge', 'wrench', 'haul-a', 'haul-b', 'nail', 'call', 'dive', 'windup', 'pull', 'haul-c', 'reel', 'skid', 'gather'].map((name) => `kratos-hydra-${name}`),
 ];
 
 /** Body poses of the block (L1): raising and held with the blades crossed in front. */
@@ -165,9 +164,6 @@ export const ARCHER_FRAME_KEYS: readonly string[] = [
   ...numbered('spawn', 4),
 ].map((name) => `archer-${name}`);
 
-/** The atlas of the Hydra: every frame of her clips (`scripts/hydra_anim/build.py`), cut by `HydraLayer`. */
-export const HYDRA_PAGE_KEYS: readonly string[] = Array.from({ length: HYDRA.pages }, (_, i) => `hydra-${i}`);
-
 /** The altar of Poseidon, dark and with its light. */
 export const ALTAR_KEYS = { asleep: 'altar', lit: 'altar-lit' } as const;
 
@@ -192,7 +188,6 @@ export const ASSETS: Record<AssetDomain, readonly AssetEntry[]> = {
       key,
       path: `assets/characters/${key}.png`,
     })),
-    ...HYDRA_PAGE_KEYS.map((key) => ({ key, path: `assets/characters/${key}.png` })),
     ...LEGIONNAIRE_FRAME_KEYS.map((key) => ({
       key,
       path: `assets/characters/${key}.png`,

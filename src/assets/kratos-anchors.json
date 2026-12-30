@@ -2827,5 +2827,166 @@
       33.4,
       22.5
     ]
+  },
+  "kratos-hydra-dive": {
+    "back": [
+      29.4,
+      24.4
+    ],
+    "spineRad": 1.491,
+    "hand": [
+      24.8,
+      10.3
+    ],
+    "farHand": [
+      42.9,
+      16.5
+    ],
+    "shoulder": [
+      25.9,
+      21.7
+    ],
+    "farShoulder": [
+      32.1,
+      21.6
+    ]
+  },
+  "kratos-hydra-windup": {
+    "back": [
+      29.2,
+      29.5
+    ],
+    "spineRad": 1.469,
+    "hand": [
+      26.7,
+      13.8
+    ],
+    "farHand": [
+      30.2,
+      13.9
+    ],
+    "shoulder": [
+      25.6,
+      26.8
+    ],
+    "farShoulder": [
+      31.8,
+      26.7
+    ]
+  },
+  "kratos-hydra-pull": {
+    "back": [
+      32.1,
+      34.7
+    ],
+    "spineRad": 1.763,
+    "hand": [
+      39.8,
+      41.1
+    ],
+    "farHand": [
+      44.5,
+      41.4
+    ],
+    "shoulder": [
+      30.0,
+      32.4
+    ],
+    "farShoulder": [
+      36.1,
+      31.9
+    ]
+  },
+  "kratos-hydra-haul-c": {
+    "back": [
+      29.4,
+      36.3
+    ],
+    "spineRad": 1.165,
+    "hand": [
+      38.8,
+      37.0
+    ],
+    "farHand": [
+      42.7,
+      35.3
+    ],
+    "shoulder": [
+      25.9,
+      35.2
+    ],
+    "farShoulder": [
+      31.1,
+      32.0
+    ]
+  },
+  "kratos-hydra-reel": {
+    "back": [
+      31.3,
+      24.8
+    ],
+    "spineRad": 1.561,
+    "hand": [
+      41.3,
+      22.6
+    ],
+    "farHand": [
+      45.8,
+      15.4
+    ],
+    "shoulder": [
+      28.7,
+      22.8
+    ],
+    "farShoulder": [
+      34.6,
+      21.2
+    ]
+  },
+  "kratos-hydra-skid": {
+    "back": [
+      33.3,
+      35.2
+    ],
+    "spineRad": 2.035,
+    "hand": [
+      34.8,
+      45.5
+    ],
+    "farHand": [
+      29.8,
+      39.0
+    ],
+    "shoulder": [
+      32.0,
+      32.7
+    ],
+    "farShoulder": [
+      38.0,
+      33.4
+    ]
+  },
+  "kratos-hydra-gather": {
+    "back": [
+      32.6,
+      30.8
+    ],
+    "spineRad": 1.938,
+    "hand": [
+      25.9,
+      40.2
+    ],
+    "farHand": [
+      43.1,
+      38.9
+    ],
+    "shoulder": [
+      31.0,
+      28.1
+    ],
+    "farShoulder": [
+      37.1,
+      28.6
+    ]
   }
 }

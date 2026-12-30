@@ -640,6 +640,48 @@
       "png": "kratos-hydra-call"
     },
     {
+      "file": "hydra-dive.txt",
+      "state": "air",
+      "grounded": false,
+      "png": "kratos-hydra-dive"
+    },
+    {
+      "file": "hydra-windup.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-hydra-windup"
+    },
+    {
+      "file": "hydra-pull.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-hydra-pull"
+    },
+    {
+      "file": "hydra-haul-c.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-hydra-haul-c"
+    },
+    {
+      "file": "hydra-reel.txt",
+      "state": "air",
+      "grounded": false,
+      "png": "kratos-hydra-reel"
+    },
+    {
+      "file": "hydra-skid.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-hydra-skid"
+    },
+    {
+      "file": "hydra-gather.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-hydra-gather"
+    },
+    {
       "file": "magic-tension.txt",
       "state": "magic",
       "grounded": true,

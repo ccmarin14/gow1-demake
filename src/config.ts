@@ -514,7 +514,7 @@ export const CONFIG = {
       /** How near her neck Kratos can get, and how far from it she reaches: the corner he comes in by is out of it. */
       keepOutPx: 50,
       reachPx: 145,
-      /** Every state plays its clip (`hydra-motion.json`) in these ticks; the wait is one whole breath. */
+      /** Every state goes through its poses (`hydraTracks.ts`) in these ticks; the wait is one whole breath. */
       riseTicks: 80,
       idleTicks: 120,
       idleTicksFury: 84,
@@ -528,12 +528,25 @@ export const CONFIG = {
       /** Back to where she waits, and rearing free of Kratos after a finisher. */
       backTicks: 30,
       looseTicks: 30,
-      /** In front of him, so that he is between her teeth. */
-      aimPx: 14,
-      bite: { lungeTicks: 10, damage: 15, coilTicks: 18 },
-      slam: { fallTicks: 9, bounceTicks: 4, damage: 25, radiusPx: 44, heightPx: 60, throwVy: -120 },
+      /** Where her teeth close: this far before him, and up to this high when he is in the air. */
+      aimPx: 5,
+      liftPx: 74,
+      /** `reach`: how near to the middle of him her teeth have to be, across and up. `thrown`: how he goes off. */
+      bite: { lungeTicks: 10, damage: 15, coilTicks: 18, reach: [24, 32], thrown: { vx: 215, vy: -150 } },
+      slam: { fallTicks: 9, bounceTicks: 4, damage: 25, radiusPx: 44, heightPx: 60, thrown: { vx: 250, vy: -200 } },
+      /** He slides back behind his guard, and ticks he is stunned when it is down. */
+      blockedVx: 200,
+      slideFade: 0.88,
+      hurtTicks: 30,
+      /** The world stops when her blow meets him. */
+      hitstop: { hurt: 8, blocked: 6, parried: 0 },
+      /** What a blow of his does to her body: pixels it bends her, and ticks she is lit up; on the neck it takes less health. */
+      give: { perDamage: 0.8, least: 9, most: 26 },
+      flashTicks: 3,
+      neckShare: 0.5,
       fallTicks: 30,
-      deathTicks: 110,
+      deathTicks: 128,
+      shockTicks: 40,
       finisher: {
         /** She lies there waiting for Circle until 4 s after she collapses, this far from where she waits; from this tick on her head is on the deck. */
         promptTicks: 240,
@@ -551,18 +564,25 @@ export const CONFIG = {
         last: ['plunge', 'heave', 'nail', 'call'],
         /** How long each one lasts, and the tick on which she feels it. The next button shows once it is over. */
         moves: {
-          leap: { ticks: 18, impact: 17 },
-          plunge: { ticks: 26, impact: 10 },
-          wrench: { ticks: 34, impact: 9 },
-          heave: { ticks: 34, impact: 22 },
-          nail: { ticks: 26, impact: 13 },
-          call: { ticks: 54, impact: 22 },
+          leap: { ticks: 44, impact: 30 },
+          plunge: { ticks: 74, impact: 34 },
+          wrench: { ticks: 96, impact: 54 },
+          heave: { ticks: 104, impact: 71 },
+          nail: { ticks: 64, impact: 36 },
+          call: { ticks: 116, impact: 54 },
         },
+        /** Where he leaves her head (tick of the move), and how long he is in the air until the deck. */
+        off: { wrench: 58, heave: 4 },
+        fallTicks: { wrench: 26, heave: 22 },
+        /** Pulls that do not bring it out yet: ticks of the wrench and of the haul on the chain. */
+        pulls: { wrench: [22, 40], heave: [42] },
+        /** Ticks that a change of pace takes. */
+        easeTicks: 8,
         /** How far from her head he is on the deck, and how high over it as he rides her. */
         deckPx: 92,
         ridePx: 48,
         /** The last blow of each finisher is already slowed down (`impactSpeed`). */
-        hitstop: { plunge: 6, wrench: 3, heave: 8, nail: 6, call: 3 },
+        hitstop: { pull: 3, plunge: 9, wrench: 4, heave: 10, nail: 8, call: 4 },
         /** Orbs she lets go of as the blade is wrenched out of her: the ones Kratos needs most (`orbsForNeed`). */
         needOrbs: 6,
         woundDamage: 15,
@@ -1036,13 +1056,16 @@ export const CONFIG = {
       /** The button comes in this many times bigger, and settles in this time. */
       popScale: 1.7,
       popMs: 160,
-      /** Real time: how close it gets (twice, so that the pixels stay square), how soon, and the bars above and below. */
-      camera: { askedZoom: 2, moveZoom: 1.7, inMs: 90, moveMs: 200, outMs: 260, kickMs: 110, barPx: 12 },
-      /** Of a right answer, of each blow and of the one that ends it: kick of the zoom, white and its time, shake. */
+      /** Where the button goes, from the middle of the picture (parts of its width and height): sky, off both of them. */
+      place: { ride: [-0.3, -0.2], deck: [-0.02, -0.24] },
+      /** One shot: how near (twice, so that the pixels stay square), real time to get there and back, and to follow him. */
+      camera: { zoom: 2, inMs: 650, outMs: 800, panMs: 400, barPx: 12 },
+      /** Of a right answer, of each pull and blow and of the one that ends it: white and its time, shake. */
       feel: {
-        right: { kick: 0.12, white: 0.45, whiteMs: 130, shakeMs: 130, shake: 0.006 },
-        blow: { kick: 0.22, white: 0.3, whiteMs: 120, shakeMs: 240, shake: 0.011 },
-        last: { kick: 0.5, white: 0.95, whiteMs: 420, shakeMs: 620, shake: 0.02 },
+        right: { white: 0.22, whiteMs: 130, shakeMs: 0, shake: 0 },
+        pull: { white: 0, whiteMs: 0, shakeMs: 110, shake: 0.003 },
+        blow: { white: 0.3, whiteMs: 120, shakeMs: 220, shake: 0.007 },
+        last: { white: 0.75, whiteMs: 240, shakeMs: 560, shake: 0.012 },
       },
     },
     chest: {

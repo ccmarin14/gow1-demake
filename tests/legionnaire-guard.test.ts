@@ -5,6 +5,7 @@ import { stepLegionnaire } from '../src/sim/legionnaire';
 import { legionnaireAt } from '../src/sim/scenarios';
 import { World } from '../src/sim/world';
 import { createHydraState, stepHydra } from '../src/sim/hydra';
+import type { EntityState } from '../src/sim/types';
 import { stepArrows } from '../src/sim/archer';
 import type { ArrowState } from '../src/sim/types';
 
@@ -31,6 +32,16 @@ for (const facing of [-1, 1] as const) {
   }
 }
 
+/** The whole blow, from the last tick of its warning: the health it takes. */
+function hydraBlow(hydra: EntityState, player: EntityState, attack: 'hydra_slam' | 'hydra_bite'): number {
+  Object.assign(hydra, { aiState: 'hydra_roar', aiTicks: CONFIG.enemy.hydra.telegraphTicks - 1, attackChain: attack === 'hydra_bite' ? 0 : 1 });
+  let dealt = 0;
+  do dealt += stepHydra(hydra, player, 1 / 60).damageDealt;
+  while (hydra.aiState === attack);
+  assert.deepEqual(hydra.attackHits, [player.id], 'it reaches him');
+  return dealt;
+}
+
 for (const attack of ['hydra_slam', 'hydra_bite'] as const) {
   it(`blocks the hydra ${attack} without losing health`, () => {
     const world = new World();
@@ -43,12 +54,10 @@ for (const attack of ['hydra_slam', 'hydra_bite'] as const) {
     player.vy = 0;
     player.guardPhase = 'active';
     player.parryActive = false;
-    hydra.aiState = attack;
-    hydra.aiTicks = attack === 'hydra_slam' ? 8 : 9;
     const hp = player.hp;
-    const result = stepHydra(hydra, player, 1 / 60);
+    const dealt = hydraBlow(hydra, player, attack);
     assert.equal(player.hp, hp);
-    assert.equal(result.damageDealt, 0);
+    assert.equal(dealt, 0);
   });
 
   it(`does not block the hydra ${attack} from behind`, () => {
@@ -61,12 +70,10 @@ for (const attack of ['hydra_slam', 'hydra_bite'] as const) {
     player.grounded = true;
     player.vy = 0;
     player.guardPhase = 'active';
-    hydra.aiState = attack;
-    hydra.aiTicks = attack === 'hydra_slam' ? 8 : 9;
     const hp = player.hp;
-    const result = stepHydra(hydra, player, 1 / 60);
+    const dealt = hydraBlow(hydra, player, attack);
     assert.ok(player.hp < hp);
-    assert.ok(result.damageDealt > 0);
+    assert.ok(dealt > 0);
   });
 }
 
