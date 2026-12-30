@@ -1,9 +1,11 @@
 """Design 3: the crowned viper. Bronze scales with dark bands, a crown of banded quills, fangs too long for its mouth, a blind eye."""
 from pixels import *
+from parts import quill as _quill
 import pixels, random
 pal=dict(o='#1d0717',c='#472420',p='#83502f',v='#b98546',s='#c1b8ac',m='#9f8d7c',d='#584841',r='#b03028',R='#5c161e',y='#bfd3cb',Y='#7f9a98',l='#6b3324')
 setT(1.0,-14,8); A=Art(pal); rnd=random.Random(8)
 def tone(pts,seed=1,amp=2.5,cell=6): return rough(poly(pts),amp,cell,seed)
+def quill(*a,**k): _quill(A,*a,**k)
 DOWN={'v':'p','p':'c','c':'c','s':'m','m':'d'}
 def snake(spec,seed,belly=1,far=False,band0=20):
     N,L=neck(spec); nz,n2=pixels._noise(seed,8),pixels._noise(seed+1,4); A.part(set(N),'p')
@@ -22,23 +24,6 @@ def snake(spec,seed,belly=1,far=False,band0=20):
         if far: col=DOWN.get(col,col)
         A.p[q]=col
     return N
-def quill(b,t,w,bend,far=False):
-    """A thick spear-like quill: three broad rings, one lit side and one dark side."""
-    n=14; C=[]
-    for i in range(n+1):
-        f=i/n; mx,my=(b[0]+t[0])/2+bend[0]*2,(b[1]+t[1])/2+bend[1]*2
-        C.append(((1-f)**2*b[0]+2*f*(1-f)*mx+f*f*t[0],(1-f)**2*b[1]+2*f*(1-f)*my+f*f*t[1]))
-    Lf,Rt=[],[]
-    for i,(x,y) in enumerate(C):
-        p,q=C[max(0,i-1)],C[min(n,i+1)]; L=math.dist(p,q); nx,ny=-(q[1]-p[1])/L,(q[0]-p[0])/L; r=w/2*(1-(i/n)**1.6)*(1+.25*math.sin(min(1,i/n*3)*math.pi))
-        if nx+ny*.4>0: nx,ny=-nx,-ny
-        Lf.append((x+nx*r,y+ny*r)); Rt.append((x-nx*r,y-ny*r))
-    m=poly(Lf+Rt[::-1],False)|line(C,False); sh=poly([(x+.12*(u-x),y+.12*(v-y)) for (x,y),(u,v) in zip(C,Rt)]+[(u+(u-x),v+(v-y)) for (x,y),(u,v) in zip(C,Rt)][::-1],False)&m
-    A.part(m,'m' if far else 's')
-    for q in m:
-        u=U(q); i=min(range(n+1),key=lambda k:math.dist(C[k],u)); f=i/n; ring=.16<f<.34 or .5<f<.66 or f>.86
-        dark=q in sh
-        A.p[q]=(('c' if ring else 'd') if dark else ('c' if ring else 'm')) if far else ((('R' if f>.86 else 'c') if ring else 'm') if dark else (('r' if f>.86 else 'l') if ring else 's'))
 # coil behind, on the deck
 snake([(400,300,33),(410,236,34),(442,212,35),(474,236,35),(484,300,35)],31,-1,True)
 # crown, far row then near row

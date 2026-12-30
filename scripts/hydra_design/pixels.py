@@ -6,10 +6,20 @@ ROOT=Path(__file__).resolve().parents[2]
 OUT=ROOT/'docs/tmp/hidra-diseno'
 OUT.mkdir(parents=True,exist_ok=True)
 W,H=480,270
-FX=[1,0,0]
-def setT(f,ox,oy): FX[:]=[f,ox,oy]
-def T(p): return (p[0]*FX[0]+FX[1],p[1]*FX[0]+FX[2])+tuple(p[2:])
-def U(p): return ((p[0]-FX[1])/FX[0],(p[1]-FX[2])/FX[0])
+FX=[1,0,0,0]
+def setT(f,ox,oy): FX[:]=[f,ox,oy,0]
+def setTilt(f,deg,pivot,at):
+    """Scale and turn the design points around pivot, which lands on the pixel at. A positive angle lowers the left side."""
+    a=math.radians(deg); c,s=math.cos(a),math.sin(a); x,y=pivot
+    FX[:]=[f,at[0]-f*(c*x+s*y),at[1]-f*(c*y-s*x),a]
+def T(p):
+    x,y=p[0],p[1]
+    if FX[3]: c,s=math.cos(FX[3]),math.sin(FX[3]); x,y=c*x+s*y,c*y-s*x
+    return (x*FX[0]+FX[1],y*FX[0]+FX[2])+tuple(p[2:])
+def U(p):
+    x,y=(p[0]-FX[1])/FX[0],(p[1]-FX[2])/FX[0]
+    if FX[3]: c,s=math.cos(FX[3]),math.sin(FX[3]); x,y=c*x-s*y,c*y+s*x
+    return (x,y)
 def spline(pts,closed=True,n=10):
     """Catmull-Rom through pts; a third element marks a sharp corner."""
     P=[(p[0],p[1]) for p in pts]; K=[len(p)>2 for p in pts]; N=len(P); out=[]
