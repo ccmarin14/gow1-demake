@@ -4,7 +4,7 @@ import type { EntityState } from './types';
 
 /**
  * Which moment of which clip the Hydra is in, from her state alone. The clips are the ones of the drawings
- * (`scripts/pose_render/build_hydra.py` writes `hydra-motion.json`), so what is struck is what is seen.
+ * (`scripts/hydra_anim/build.py` writes `hydra-motion.json`), so what is struck is what is seen.
  */
 
 export type HydraClipName = keyof typeof MOTION.clips;

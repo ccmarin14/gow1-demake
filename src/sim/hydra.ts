@@ -4,7 +4,7 @@ import { headAt, hydraClip, reachOf } from './hydraPose';
 import type { EntityState } from './types';
 
 /**
- * The boss of the hordes: one head on a long neck that rises from the sea over the edge of the ship. The entity is the
+ * The boss of the hordes: one head on a long neck that rises from the sea, from below the deck. The entity is the
  * head itself, so a blow lands where the head is, and the head is where the clip of each state has it (`hydraPose.ts`).
  * As the first head of the original, she waits within reach of the blades, rears back to announce a blow and stays down
  * after it: the bite (blocked, rolled through or turned away), the slam (she gets stuck in the deck) and the double blow,
@@ -115,7 +115,8 @@ function placeHead(hydra: EntityState, player?: Readonly<EntityState>): void {
   const t = pose.clip === 'bite' || pose.clip === 'slam' ? reachOf(pose) : Math.min(1, pose.at);
   hydra.shift = shiftFrom === shiftTo ? shiftTo : mix(shiftFrom, shiftTo, t * t * (3 - 2 * t));
   hydra.x = (hydra.homeX ?? hydra.x) + head[0] + hydra.shift;
-  hydra.y = (hydra.homeY ?? hydra.y) + Math.min(0, head[1] + CONFIG.enemy.hydra.body.halfHeight);
+  // on the deck at the lowest, unless the whole head is still in the sea
+  hydra.y = (hydra.homeY ?? hydra.y) + Math.min(0, head[1] + CONFIG.enemy.hydra.body.halfHeight) + Math.max(0, head[1]);
 }
 
 /** Down on the deck, waiting for Circle. */

@@ -14,8 +14,8 @@ import type { EntityState } from '../src/sim/types';
 import { World } from '../src/sim/world';
 
 const { finisher } = CONFIG.enemy.hydra;
-/** From where her head waits to the end of the screen (`hydra_motion.py`). */
-const EDGE = 150;
+/** From the deck to the end of the screen, where her neck comes from. */
+const BELOW = CONFIG.internal.height - CONFIG.map.level1.groundY;
 const noseOf = ({ head }: HydraStage): readonly [number, number] => {
   const { nose } = hydraAnchors(head.frame);
   return [head.x + nose[0], head.y + nose[1]];
@@ -123,14 +123,15 @@ describe('the finisher of the Hydra on screen', () => {
     }
   });
 
-  it('half way she rears up and the fight goes on; dead, she slides over the edge', () => {
+  it('half way she rears up and the fight goes on; dead, she goes down to the sea', () => {
     const half = play(false);
     assert.ok(half.after.every((stage) => stage!.fighting));
     assert.ok(noseOf(half.after[2]!)[1] < half.hydra.homeY! - 90, 'over him');
     const dead = play(true);
-    const xs = dead.after.map((stage) => noseOf(stage!)[0]);
-    assert.ok(xs.at(-1)! > dead.hydra.homeX! + EDGE);
-    assert.ok(xs.slice(40).every((x, i) => i === 0 || x >= xs[i + 39] - 1));
+    const last = dead.after.at(-1)!;
+    assert.equal(MOTION.cuts[last.head.frame], null, 'out of sight');
+    const ys = dead.after.map((stage) => noseOf(stage!)[1]);
+    assert.ok(ys.slice(60).every((y, i) => i === 0 || y >= ys[i + 59] - 1));
   });
 
   it('is empty without her', () => {
@@ -187,7 +188,7 @@ describe('the Hydra on screen as she fights', () => {
     for (const { stage, state } of [...fight(-60, false), ...fight(-200, true)]) {
       const cut = MOTION.cuts[stage.head.frame] as number[] | null;
       if (!cut || state === 'hydra_rise') continue;
-      assert.ok(stage.head.x + cut[5] + cut[3] >= CONFIG.map.level1.width, `${state}`);
+      assert.ok(cut[6] + cut[4] > BELOW, `${state}`);
     }
   });
 

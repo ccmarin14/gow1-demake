@@ -6,6 +6,8 @@ import { Simulation } from '../src/sim/engine';
 import { ATTACKS, enterHydra } from '../src/sim/hydra';
 import { FINISHER_BUTTONS, finisherOrder } from '../src/sim/hydraFinisher';
 import { ownsMagic } from '../src/sim/magic';
+import MOTION from '../src/sim/hydra-motion.json' with { type: 'json' };
+import { hydraClip, hydraFrame } from '../src/sim/hydraPose';
 import type { EntityState, GameAction } from '../src/sim/types';
 import { World } from '../src/sim/world';
 
@@ -18,6 +20,10 @@ function fight(world = new World()): { world: World; kratos: EntityState; hydra:
   const hydra = world.getHydra() as EntityState;
   return { world, kratos, hydra };
 }
+
+/** Nothing of her is drawn, and nothing can reach her. */
+const outOfSight = (hydra: Readonly<EntityState>): boolean =>
+  MOTION.cuts[hydraFrame(hydraClip(hydra, undefined))] === null && hydra.y - cfg.body.halfHeight * 2 > hydra.homeY! - 12;
 
 function run(world: World, ticks: number, actions: readonly GameAction[] = []): void {
   for (let i = 0; i < ticks; i += 1) world.step(actions);
@@ -317,7 +323,7 @@ describe('the finisher', () => {
     assert.equal(hydra.aiState, 'hydra_defeat');
     assert.equal(world.getCombatStats().totalKills, 1);
     run(world, 120);
-    assert.ok(hydra.x > hydra.homeX! + 180, 'she goes back over the edge');
+    assert.ok(outOfSight(hydra), 'she goes back to the sea');
   });
 
   for (const how of ['a wrong button', 'no button'] as const) {
@@ -452,7 +458,7 @@ describe('the boss of the hordes', () => {
     const hydra = world.getHydra()!;
     assert.ok(hydra);
     assert.equal(world.peekWave()?.waveIndex, 2);
-    assert.ok(hydra.x > CONFIG.map.level1.width, 'from beyond the edge of the ship');
+    assert.ok(outOfSight(hydra), 'from below the deck');
     run(world, cfg.riseTicks);
     assert.ok(Math.abs(hydra.x - hydra.homeX!) < 6);
     run(world, 200);

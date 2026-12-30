@@ -165,7 +165,7 @@ export const ARCHER_FRAME_KEYS: readonly string[] = [
   ...numbered('spawn', 4),
 ].map((name) => `archer-${name}`);
 
-/** The atlas of the Hydra: every frame of her clips (`scripts/pose_render/build_hydra.py`), cut by `HydraLayer`. */
+/** The atlas of the Hydra: every frame of her clips (`scripts/hydra_anim/build.py`), cut by `HydraLayer`. */
 export const HYDRA_PAGE_KEYS: readonly string[] = Array.from({ length: HYDRA.pages }, (_, i) => `hydra-${i}`);
 
 /** The altar of Poseidon, dark and with its light. */
