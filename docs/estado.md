@@ -23,6 +23,8 @@ Documento único del estado medido de `gow-8b`: qué funciona, qué falta revisa
 
 Cuadros commiteados sin tu aprobación (regla de `AGENTS.md`); ninguno sirve de base para otro hasta aprobarse. Todos son borradores 3D con la cabeza sin terminar.
 
+Las imágenes y los GIF que este documento cita en `docs/tmp/` están desde el 2026-12-30 en la carpeta `archivo-imagenes/sesiones-anteriores` de Drive (o en `por-aprobar`), no en el equipo; los videos se borraron.
+
 | Cuadros | Qué mirar | Cómo verlo |
 | --- | --- | --- |
 | **BL-29, Espada del Caos v26** (`?hud=faithful` por defecto, `?hud=pixel` opcional) | En v26 se corrigieron las barras tras medir a 8× el original: pasaron de ladrillos altos (5/4 px pegados sin acero entre sí) a cápsulas esbeltas de **3 px** (y **2 px** la roja) con puntas redondeadas, brillo cilíndrico suave, borde oscuro de 1 px, bisel inferior plateado y 2 px de acero real visible entre cada barra. Aprobada por el usuario (2026-11-25), que eligió la variante **fiel** como la de por defecto (la pixel queda con `?hud=pixel`). Selector de magias implementado (2026-11-25): una sola magia; las flechas recorren el hueco pero no cambian *Ira de Poseidón*. Icono aprobado en la v10. | En el juego (la fiel ya es la de por defecto) o `?hud=pixel`. Hojas: `docs/tmp/bl29-hud/barras-v26.png` y `docs/tmp/bl29-hud/magic-icon-v10.png`. |
