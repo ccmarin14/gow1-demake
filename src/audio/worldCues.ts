@@ -198,7 +198,8 @@ export class WorldCues {
     if (turned && aiState === 'hydra_roar') this.say(view, 'hydraRoar', x);
     // her jaws close where the bite ends
     if (turned && before.aiState === 'hydra_bite') this.say(view, 'hydraSlam', x, { db: -5 });
-    if (turned && aiState === 'hydra_sweep') this.say(view, 'hydraSweep', x);
+    // her head coming down through the air
+    if (turned && aiState === 'hydra_slam') this.say(view, 'hydraSweep', x);
     if (turned && aiState === 'hydra_defeat') this.say(view, 'hydraDefeat', x);
     if ((turned && aiState === 'hydra_stagger') || (wounds > before.wounds && aiState !== 'hydra_defeat')) {
       this.lastAt.delete('hydraHurt');

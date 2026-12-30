@@ -286,18 +286,20 @@ Recorrido decidido, fiel al del primer *God of War*. **Respaldo:** *Original* (f
 
 ### La jefa de las hordas (D-74)
 
-Una sola cabeza, distinta del combate de tres cabezas de arriba, que cierra el nivel de hordas en la proa. La mecánica se parece a la primera cabeza del original (muerde, se la bloquea o se rueda, se desploma y ○ abre el remate); el barrido y el cabezazo son de la segunda. El nombre, la escena y el aspecto son propios.
+Una sola cabeza, distinta del combate de tres cabezas de arriba, que cierra el nivel de hordas en la proa. La pelea sigue a la primera cabeza del original en ritmo, ataques, avisos, ventanas y remate; el nombre, la escena, la forma, la cara y los colores son propios.
+
+**Ritmo.** Espera delante de Kratos, al alcance de las hojas, 2 s (1,4 s en la segunda mitad), avisa 0,7 s (0,53 s), golpea en menos de 0,25 s, queda tendida en la cubierta y vuelve en 0,5 s. Un ciclo dura entre 4 y 5 s. Siempre repite el mismo orden: mordisco, cabezazo, golpe doble.
 
 | Ataque | Aviso | Cómo se evita | Qué abre |
 | --- | --- | --- | --- |
-| Mordisco (dos seguidos en la segunda mitad) | Se echa atrás y ruge | Bloquear, rodar o desviar con R1 | 0,5 s; 1,5 s si se desvía |
-| Cabezazo a la cubierta | Se alza | Rodar (la guardia de frente también lo detiene) | Queda clavada 0,75 s |
-| Barrido | Baja el cuello a la cubierta | Saltar (la guardia de frente también lo detiene) | 0,5 s al volver |
+| Mordisco, 15 de daño (dos seguidos en la segunda mitad) | Recoge el cuello en S y levanta la cresta | Bloquear, rodar o desviar con R1 | 0,73 s tendida; 1,5 s si se desvía |
+| Cabezazo a la cubierta, 25 de daño | Se alza sobre Kratos con la boca abierta | Rodar fuera de su sombra (la guardia de frente también lo detiene) | Colmillos clavados 0,8 s |
+| Golpe doble | El del cabezazo | Los dos golpes: cabezazo y, enseguida, mordisco | 1,4 s sin aliento: la ventana más larga |
 
-- **Avisos:** 0,6 s; 0,47 s en la segunda mitad. El ojo le destella mientras avisa, y cada aviso tiene su silueta: cabeza baja con el cuello en lazo (mordisco), cuello erguido (cabezazo) o mentón en el piso (barrido).
-- **Vida:** 300. Ningún golpe la baja de la mitad ni la mata: ahí se desploma 4 s y espera ○. Si nadie lo pulsa, se levanta con un tercio de vida más.
-- **Remate:** 2 botones a la mitad (1 y 0,7 s) y 4 al final (1, 0,9, 0,8 y 0,7 s), con el juego a media velocidad. Son □, △, ○ y ✕ en un orden que cambia en cada intento. Fallar o tardar arroja a Kratos, le quita 16 de vida y le devuelve a ella un tercio de la suya.
-- **Qué se ve en el remate:** los botones cambian de orden, pero cada paso hace siempre lo mismo. ○ lo sube de un salto a la cabeza y ahí se agarra de la cresta.
+- **Alcance:** 145 px desde el cuello; cae donde está Kratos al empezar el golpe. El ojo le destella mientras avisa.
+- **Vida:** 300. Ningún golpe la baja de la mitad ni la mata: ahí se desploma 4 s con la boca abierta y ○ aparece sobre su cabeza. Si nadie lo pulsa, se levanta con un tercio de vida más.
+- **Remate:** 2 botones a la mitad (1 y 0,7 s) y 4 al final (1, 0,9, 0,8 y 0,7 s de tiempo real). Son □, △, ○ y ✕ en un orden que cambia en cada intento. Fallar o tardar arroja a Kratos, le quita 16 de vida y le devuelve a ella un tercio de la suya.
+- **Qué se ve en el remate:** los botones cambian de orden, pero cada paso hace siempre lo mismo. ○ lo sube de un salto a la cabeza.
 
 | Remate | Paso | Kratos | Ella |
 | --- | --- | --- | --- |
@@ -307,42 +309,34 @@ Una sola cabeza, distinta del combate de tres cabezas de arriba, que cierra el n
 | Final | 3 | Clava la otra hoja en la cubierta: la cadena queda tensa | No puede levantarse |
 | Final | 4 | Alza el puño a la tormenta | El rayo baja por la hoja y la cadena; queda inerte y se desliza por la borda |
 
+- **Puesta en escena de cada botón** (`src/scene/finisherCamera.ts`, valores en `presentation.finisher` y `enemy.hydra.finisher`): mientras espera el botón, el juego va al 30 % de su velocidad, la cámara se acerca al doble a Kratos y la Hidra, entran barras arriba y abajo y el botón aparece grande y se asienta. Cada acierto da un destello, una sacudida y un tirón de cámara, y el golpe que sigue vuelve a velocidad normal y se detiene un instante al entrar. El último golpe de cada remate es el más fuerte: el juego baja al 20 %, con destello blanco, sacudida larga y el mayor acercamiento. Los destellos respetan el ajuste de accesibilidad.
 - **Orbes:** los que más le faltan a Kratos (`orbsForNeed`): primero vida, con 2 guardados para la magia si no la tiene llena, y ninguno de lo que ya tiene completo. Son 6 al arrancarle la hoja a la mitad y 6 al morir, junto a los 15 rojos.
 - **Si Kratos muere** después de que ella apareció, la partida empieza de nuevo desde el primer bloque, sin lo que había ganado. Si muere en las tres oleadas anteriores, vuelve al inicio del bloque, como en los demás.
-- **Aspecto:** serpiente de mar vieja, con cresta de coral, percebes y arpones rotos; verde petróleo y hueso. Son 22 cuadros (`grids/hydra/`) hechos con un modelo 3D propio: la pose de cada uno está en `scripts/pose_render/hydra.json`, los dibuja `hydra_render.py` y los pasa a grid `hydra_grid.py --write`. El cuello siempre sale por el borde derecho de la pantalla.
-- **La hoja clavada** queda fija en un punto del cráneo (`wound`) aunque la cabeza gire, con la punta hundida, y Kratos se ubica donde sus manos alcanzan la empuñadura.
-- **Método de las poses:** primero se elige la foto y después se modela la pose con lo que se lee en ella; cada pose guarda el nombre de su foto (`photo`) y qué se tomó (`read`). Las fotos son de Wikimedia Commons y no se guardan en el proyecto.
-- **Referencias de materiales:** [morena gigante](https://commons.wikimedia.org/wiki/File:G.javanicus2.JPG) (dominio público) para la cabeza y los dientes; [coral *Acropora*](https://commons.wikimedia.org/wiki/File:Acropora-florida-close.jpg) (CC BY-SA 4.0, Chaloklum Diving) para la cresta; [rayo](https://commons.wikimedia.org/wiki/File:A_great_flash_thunderstorm_picture.jpg) (CC0, Felix Mittermeier) para la descarga.
+- **Aspecto:** serpiente de mar vieja, con cresta y barba de coral rojo que se abren al avisar, lomo manchado, vientre de placas y arpones rotos clavados en el cuello. Usa solo colores de la paleta de Kratos, su misma escala, tamaño de píxel, luz y contorno.
+- **Método de Kratos (D-34):** un modelo 3D propio de una sola piel, con 40 huesos en el cuello, cráneo, mandíbula y cresta, animado y dibujado cuadro a cuadro. El modelo está en `scripts/pose_render/hydra.json` y `hydra_render.py`; el movimiento, en `hydra_motion.py`: 25 animaciones y 720 cuadros, uno por tick en todo lo rápido y uno cada 2 a 4 en la espera. `build_hydra.py` hace todo y escribe las láminas `public/assets/characters/hydra-N.png` y `src/sim/hydra-motion.json`; nada de eso se edita a mano. Por su cantidad, estos cuadros no se guardan como grids: la fuente es el modelo.
+- **Movimiento:** el cuello es una curva de largo constante que no se corta por piezas: la base se mueve primero y la cabeza al final, y una onda lo recorre siempre. Cada animación empieza donde termina la anterior. La simulación usa la posición de la cabeza de cada cuadro (`src/sim/hydraPose.ts`), así que se golpea lo que se ve.
+- **La hoja clavada** queda fija en un punto del cráneo aunque la cabeza gire, y Kratos se ubica donde sus manos alcanzan la empuñadura. Las fotos de las poses de Kratos son las de su tabla, abajo.
 
-| Pose | Foto de la que sale |
+| Movimiento | Video o estudio del que sale | Qué se tomó |
+| --- | --- | --- |
+| Aviso, mordisco y vuelta | [culebra de jarretera que ataca](<https://commons.wikimedia.org/wiki/File:Angry_Eastern_Garter_Snake.webm>) (Roger McKee, CC BY 3.0) | El cuello recogido en S, el salto recto y el regreso a la S |
+| Mordisco | [boa que ataca](<https://commons.wikimedia.org/wiki/File:Boa_Strike-Feeding.ogv>) (ThatPeskyCommoner, CC BY 3.0) | La boca se abre en el camino y se cierra al llegar |
+| Velocidad del golpe | [ataque de pitón de sangre](https://pmc.ncbi.nlm.nih.gov/articles/PMC10086539/) (Jurestovsky, Joy y Astley, 2023, CC BY 4.0) | Acelera hasta dos tercios del camino, frena antes de estirarse del todo y rebota |
+| Espera y cabeza alzada | [cobra](<https://commons.wikimedia.org/wiki/File:Cobra_video_2017.webm>) (Ganesh Subramaniam, CC BY 2.0) y [dos serpientes](<https://commons.wikimedia.org/wiki/File:Two_snakes.ogv>) (Hrishikesh.kb, CC BY-SA 3.0) | El cuello sale del piso en curva y la cabeza se balancea al final de la onda |
+| Boca y respiración | [morena leopardo](<https://commons.wikimedia.org/wiki/File:Leopard_moray_eel_(Enchelycore_pardalis).webm>) (Christopher, Tania and Isabelle Luna, CC BY 2.0) y [morena](<https://commons.wikimedia.org/wiki/File:Muräne_-_Red_Sea.webm>) (Amada44, CC BY-SA 4.0) | La mandíbula se abre y se cierra sin parar |
+| Onda del cuello | [serpiente que nada](<https://commons.wikimedia.org/wiki/File:Rat_snake_swimming.webm>) (Vis M, CC BY-SA 4.0) y [krait marino](<https://commons.wikimedia.org/wiki/File:Colubrine_sea_krait_(Laticauda_colubrina).webm>) (operation blue, CC BY 3.0) | La onda recorre todo el cuerpo hacia atrás |
+
+Los videos no se guardan en el proyecto.
+
+| Pose de Kratos en el remate | Foto de la que sale |
 | --- | --- |
-| Sale del mar | [ballena jorobada que salta](<https://commons.wikimedia.org/wiki/File:A_humpback_whale_mid_breach_(712b9bd7-a542-4dd2-adf8-dc60237ef97f).jpg>) (National Park Service, dominio público) |
-| Reposo (2 cuadros) | [cobra alzada](<https://commons.wikimedia.org/wiki/File:Albino_specticled_cobra.jpg>) (Rushikesh lohar, CC BY-SA 4.0) |
-| Aviso del mordisco | [cascabel lista para atacar](<https://commons.wikimedia.org/wiki/File:Crotalus_atrox_cdc.jpg>) (CDC, dominio público) |
-| Entre los dos mordiscos | [cascabel enroscada](<https://commons.wikimedia.org/wiki/File:0534_C._scutulatus_on_white.jpg>) (Scutdude, CC BY-SA 4.0) |
-| Mordisco | [cocodrilo con la boca abierta](<https://commons.wikimedia.org/wiki/File:Australia_Zoo_Cameron_the_Crocodile-1_(18151867606).jpg>) (Sheba_Also, CC BY-SA 2.0) |
-| Después de atacar | [cocodrilo a flor de agua](<https://commons.wikimedia.org/wiki/File:Crocodylus_porosus_(_Buaya_Muara_).jpg>) (Ganjarmustika1904, CC BY-SA 4.0) |
-| Aviso del cabezazo | [elefantes marinos erguidos](<https://commons.wikimedia.org/wiki/File:Males_Mirounga_angustirostris_fighting_2.jpg>) (Brocken Inaglory, CC BY-SA 4.0) |
-| Cabezazo | [ballena en arco](<https://commons.wikimedia.org/wiki/File:Ballena_jorobada_o_ballena_yubarta_(Megaptera_novaeangliae).jpg>) (MemoOssa, CC BY-SA 4.0) |
-| Colmillos clavados | [jirafas que pelean](<https://commons.wikimedia.org/wiki/File:Giraffes_(Giraffa_camelopardalis)_(16547331271).jpg>) (Bernard Dupont, CC BY-SA 2.0) |
-| Aviso del barrido | [cascabel pegada al piso](<https://commons.wikimedia.org/wiki/File:Crotalus_atrox_Stanton_10.jpeg>) (Rstanton13, CC BY-SA 4.0) |
-| Barrido | [cocodrilo en el barro](<https://commons.wikimedia.org/wiki/File:Crocodile_in_the_mud.JPG>) (Vincenzo Gianferrari Pini, CC BY-SA 2.5 it) |
-| Aturdida | [caimán sujeto por el hocico](<https://commons.wikimedia.org/wiki/File:Alligator_at_Moody_AFB,_GA_(9666118386).jpg>) (USDAgov, dominio público) |
-| Herida (alzada y en el piso) | [elefante marino empujado](<https://commons.wikimedia.org/wiki/File:%24%24%24_Elephant_Seals_fighting_DSC_3155_(1_of_1).jpg>) (Thomas B. Roach, dominio público) |
-| Se desploma | [ballena que cae](<https://commons.wikimedia.org/wiki/File:Baleine_%C3%A0_bosse,_Sainte_Marie,_Madagascar_(25979659352).jpg>) (krishna naudin, CC BY-SA 2.0) |
-| Vencida | [caimán tendido](<https://commons.wikimedia.org/wiki/File:Alligator_at_Moody_AFB,_GA_(9662887789).jpg>) (USDAgov, dominio público) |
-| Recibe la hoja | [elefante marino que brama](<https://commons.wikimedia.org/wiki/File:Adult_male_elephant_seals_fighting.jpg>) (Sparkles7, CC BY-SA 3.0) |
-| Se suelta | [cocodrilo que salta](<https://commons.wikimedia.org/wiki/File:A140,_Adelaide_River,_Northern_Territory,_Australia,_saltwater_crocodile_misses_bait,_2007.jpg>) (Brian W. Schaller, FAL) |
-| Atada por la cadena | [caimán atado](<https://commons.wikimedia.org/wiki/File:Alligator_at_Moody_AFB,_GA_(9666118292).jpg>) (USDAgov, dominio público) |
-| Le cae el rayo | [elefantes marinos en el agua](<https://commons.wikimedia.org/wiki/File:Elephant_seals_fighting.jpg>) (Mike Baird, CC BY 2.0) |
-| Muerta | [víbora muerta](<https://commons.wikimedia.org/wiki/File:Dead_vipera_berus.jpg>) (Tiia Monto, CC BY-SA 3.0) |
-| Kratos: se agarra | [captura de un caimán](<https://commons.wikimedia.org/wiki/File:Alligator_at_Moody_AFB,_GA_(9662887713).jpg>) (USDAgov, dominio público) |
-| Kratos: alza la hoja | [soldado con hacha](<https://commons.wikimedia.org/wiki/File:Flickr_-_The_U.S._Army_-_Keeping_warm_in_Afghanistan.jpg>) (The U.S. Army, dominio público) |
-| Kratos: la hunde | [golpe con maza](<https://commons.wikimedia.org/wiki/File:Flickr_-_keystricken_-_Arlo.jpg>) (keystricken, CC BY-SA 2.0) |
-| Kratos: la arranca | [cinchada](<https://commons.wikimedia.org/wiki/File:2016_KIN_Cup_tug_of_war-8_(29890762551).jpg>) (University of the Fraser Valley, CC BY 2.0) |
-| Kratos: tira de la cadena | [cinchada, agachado](<https://commons.wikimedia.org/wiki/File:101_Days_of_Summer_comes_to_a_close_140822-M-TH981-001.jpg>) (Kristen Wong, dominio público); [arrastre de cadenas](<https://commons.wikimedia.org/wiki/File:Coast_Guard_crews_compete_during_2014_Sector_Jacksonville_Cutter_Roundup_140429-G-JG957-511.jpg>) (Lauren Jorgensen, dominio público) |
-| Kratos: clava la hoja en la cubierta | [obrero de vías](<https://commons.wikimedia.org/wiki/File:Montague_Tube_Work-_April_29,_2014_(13888323519).jpg>) (MTA de Nueva York, CC BY 2.0) |
-| Kratos: llama al rayo | [jugador con maza en alto](<https://commons.wikimedia.org/wiki/File:Baldwin_Wallace_Yellow_Jackets_vs._Heidelberg_Student_Princes_(48835006917).jpg>) (Erik Drost, CC BY 2.0) |
+| se agarra | [captura de un caimán](<https://commons.wikimedia.org/wiki/File:Alligator_at_Moody_AFB,_GA_(9662887713).jpg>) (USDAgov, dominio público) |
+| alza la hoja | [soldado con hacha](<https://commons.wikimedia.org/wiki/File:Flickr_-_The_U.S._Army_-_Keeping_warm_in_Afghanistan.jpg>) (The U.S. Army, dominio público) |
+| la hunde | [golpe con maza](<https://commons.wikimedia.org/wiki/File:Flickr_-_keystricken_-_Arlo.jpg>) (keystricken, CC BY-SA 2.0) |
+| la arranca | [cinchada](<https://commons.wikimedia.org/wiki/File:2016_KIN_Cup_tug_of_war-8_(29890762551).jpg>) (University of the Fraser Valley, CC BY 2.0) |
+| tira de la cadena | [cinchada, agachado](<https://commons.wikimedia.org/wiki/File:101_Days_of_Summer_comes_to_a_close_140822-M-TH981-001.jpg>) (Kristen Wong, dominio público); [arrastre de cadenas](<https://commons.wikimedia.org/wiki/File:Coast_Guard_crews_compete_during_2014_Sector_Jacksonville_Cutter_Roundup_140429-G-JG957-511.jpg>) (Lauren Jorgensen, dominio público) |
+| clava la hoja en la cubierta | [obrero de vías](<https://commons.wikimedia.org/wiki/File:Montague_Tube_Work-_April_29,_2014_(13888323519).jpg>) (MTA de Nueva York, CC BY 2.0) |
+| llama al rayo | [jugador con maza en alto](<https://commons.wikimedia.org/wiki/File:Baldwin_Wallace_Yellow_Jackets_vs._Heidelberg_Student_Princes_(48835006917).jpg>) (Erik Drost, CC BY 2.0) |
 
 ### Enemigos, recolectables y guardado
 

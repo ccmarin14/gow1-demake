@@ -151,7 +151,7 @@ export interface EntityState {
   blockedSlash?: boolean;
   /** Legionnaire-only: his wait is over and he walks in to strike, instead of stopping at the stand-off distance. */
   closingIn?: boolean;
-  /** Enemy-only: hydra attack cycle (`0` = slam, `1` = sweep). */
+  /** Enemy-only: hydra attack cycle (`ATTACKS` of `hydra.ts`). */
   attackChain: number;
   /** Enemy-only: hydra HP at its last stagger. */
   heavyHoldTicks: number;
@@ -210,7 +210,8 @@ export interface EntityState {
     | 'hydra_coil'
     | 'hydra_slam'
     | 'hydra_stuck'
-    | 'hydra_sweep'
+    | 'hydra_back'
+    | 'hydra_loose'
     | 'hydra_spent'
     | 'hydra_dazed'
     | 'hydra_stagger'
@@ -270,13 +271,15 @@ export interface EntityState {
   qteMaxTicks: number;
   /** Kratos, in the finisher of the Hydra: which of its buttons is next. */
   qteStep?: number;
-  /** Hydra: where her head waits, where the state she is in took it from, and where she strikes. */
+  /** Hydra: where her head waits, on the deck. */
   homeX?: number;
   homeY?: number;
-  fromX?: number;
-  fromY?: number;
-  aimX?: number;
-  aimY?: number;
+  /** Hydra: how far from where its clip was drawn she plays it, so that a blow lands on Kratos; where from and to. */
+  shift?: number;
+  shiftFrom?: number;
+  shiftTo?: number;
+  /** Hydra: what she did before, when a state has a clip for each. */
+  cameFrom?: 'high' | 'low' | 'bite' | 'slam';
   bitesLeft?: number;
   /** Hydra: furious, since the first finisher. */
   fury?: boolean;

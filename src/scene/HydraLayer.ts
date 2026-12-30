@@ -1,10 +1,12 @@
 import type Phaser from 'phaser';
-import { BLADE_KEY, HYDRA_CANVAS } from '../assets/manifest';
+import { BLADE_KEY, HYDRA_PAGE_KEYS } from '../assets/manifest';
 import { CONFIG } from '../config';
 import { drawStrikeChain } from '../entities/chainLinks';
 import { crackleSeed, drawArc, drawBolt, drawBurst, drawElectrocuted, drawLeader } from '../entities/magicArt';
 import { PixelLayer } from '../entities/pixelLayer';
 import { bladeDirection, buildBladeDirections, type BladeDirections } from '../entities/strikeArt';
+import HYDRA from '../sim/hydra-motion.json' with { type: 'json' };
+import { hydraAnchors } from '../sim/hydraPose';
 import type { HydraStage, PlacedBlade } from './hydraStage';
 
 /** Behind Kratos and his shadow; what he does to her goes in front of them both. */
@@ -13,11 +15,12 @@ const DEPTH_CHAIN = 1.1;
 const DEPTH_BLADE = 1.11;
 const DEPTH_BOLT = 1.3;
 const DEPTH_GLINT = -0.14;
-/** Ticks the lightning stays, how often it jumps, and the ones its white lasts. */
+/** Ticks the lightning stays and how often it jumps. */
 const BOLT_TICKS = 26;
 const BOLT_BEAT = 7;
-const FLASH_TICKS = 7;
 const LEADER_TICKS = 12;
+/** Page, x, y, width, height and corner from the point of the deck she is drawn from; `null` when she is out of sight. */
+const CUTS = HYDRA.cuts as unknown as readonly (readonly number[] | null)[];
 
 /** The Hydra, as she fights and in her finisher: her head and neck, his blades, the chain between them and the lightning (D-74). */
 export class HydraLayer {
@@ -25,7 +28,6 @@ export class HydraLayer {
   private readonly blades: Phaser.GameObjects.Image[];
   private readonly chain: PixelLayer;
   private readonly light: PixelLayer;
-  private readonly flash: Phaser.GameObjects.Rectangle;
   private readonly glint: Phaser.GameObjects.Graphics;
   private readonly directions: BladeDirections;
 
@@ -33,27 +35,28 @@ export class HydraLayer {
     const { width, height } = CONFIG.internal;
     const { w, h } = CONFIG.presentation.strikeArt.bladeSize;
     this.directions = buildBladeDirections(scene, BLADE_KEY, w, h);
-    this.head = scene.add.image(0, 0, 'hydra-down').setDepth(DEPTH_HEAD).setVisible(false);
+    CUTS.forEach((cut, i) => {
+      if (!cut) return;
+      const page = scene.textures.get(HYDRA_PAGE_KEYS[cut[0]]);
+      if (!page.has(String(i))) page.add(String(i), 0, cut[1], cut[2], cut[3], cut[4]);
+    });
+    this.head = scene.add.image(0, 0, HYDRA_PAGE_KEYS[0]).setOrigin(0, 0).setDepth(DEPTH_HEAD).setVisible(false);
     this.glint = scene.add.graphics().setDepth(DEPTH_GLINT);
     this.blades = [0, 1].map(() => scene.add.image(0, 0, this.directions.keys[0]).setOrigin(0, 0).setDepth(DEPTH_BLADE).setVisible(false));
     this.chain = new PixelLayer(scene, 'hydra-chain-layer', DEPTH_CHAIN, width, height);
     this.light = new PixelLayer(scene, 'hydra-light-layer', DEPTH_BOLT, width, height);
-    this.flash = scene.add.rectangle(0, 0, width, height, 0xe9f8ff).setOrigin(0, 0).setScrollFactor(0)
-      .setDepth(CONFIG.presentation.hud.depth - 3).setVisible(false);
   }
 
   update(stage: Readonly<HydraStage> | null, scrollX: number, frame: number): void {
-    this.head.setVisible(stage !== null);
+    const cut = stage && CUTS[stage.head.frame];
+    this.head.setVisible(Boolean(cut));
     this.blades.forEach((image, i) => this.place(image, stage?.blades[i]));
     this.chain.clear();
     this.light.clear();
-    this.flash.setVisible(false);
     this.glint.clear();
     if (stage) {
-      const { key, x, y } = stage.head;
-      this.head.setTexture(key).setPosition(Math.round(x), Math.round(y));
-      // the neck of some drawings is longer than that of others: they share the point under her head
-      this.head.setOrigin(HYDRA_CANVAS.feetX / this.head.width, 1);
+      const { frame: drawing, x, y } = stage.head;
+      if (cut) this.head.setTexture(HYDRA_PAGE_KEYS[cut[0]], String(drawing)).setPosition(Math.round(x) + cut[5], Math.round(y) + cut[6]);
       if (stage.glint) this.spark(stage.glint);
       const { chain, bolt } = stage;
       if (chain) {
@@ -86,11 +89,10 @@ export class HydraLayer {
     const hot = age % BOLT_BEAT < 3;
     if (hot) drawBolt(this.light, x, 0, y, age < 3 ? 2 : 1, seed);
     if (chain) drawArc(this.light, chain.from[0], chain.from[1], chain.to[0], chain.to[1], 4, seed, hot);
-    drawElectrocuted(this.light, Math.round(head.x) - 14, Math.round(head.y) - 4, 60, age % BOLT_BEAT, seed);
-    drawElectrocuted(this.light, Math.round(head.x) + 34, Math.round(head.y) - 14, 60, age % BOLT_BEAT, seed + 1);
+    const skull = hydraAnchors(head.frame).head;
+    drawElectrocuted(this.light, Math.round(head.x + skull[0]) - 14, Math.round(head.y + skull[1]) + 26, 60, age % BOLT_BEAT, seed);
+    drawElectrocuted(this.light, Math.round(head.x + skull[0]) + 46, Math.round(head.y + skull[1]) + 26, 60, age % BOLT_BEAT, seed + 1);
     drawBurst(this.light, x, y, age, 22);
-    const white = Math.max(0, 1 - age / FLASH_TICKS) * 0.8 * CONFIG.vfx.parryClash.flashScale;
-    this.flash.setVisible(white > 0).setAlpha(white);
   }
 
   private place(image: Phaser.GameObjects.Image, blade: Readonly<PlacedBlade> | undefined): void {

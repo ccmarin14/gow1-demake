@@ -8,6 +8,9 @@ import type { MenuDevice } from '../ui/menu/menuScreens';
 const RIGHT_MS = 180;
 const WRONG_MS = 520;
 
+/** What the camera shows of the world, and how much bigger. */
+export interface ButtonView { left: number; top: number; right: number; bottom: number; zoom: number }
+
 /**
  * The button of the finisher, big over the head of the Hydra: Circle while she lies there, and then the one to press now,
  * with a ring that closes on it as its time runs out. White when it lands, a red cross when it does not.
@@ -18,6 +21,8 @@ export class FinisherLayer {
   private shown: FinisherPrompt | null = null;
   private answer: { event: 'right' | 'wrong'; at: FinisherPrompt; ms: number } | null = null;
   private clockMs = 0;
+  private sinceAsked = 0;
+  private view: ButtonView = { left: 0, top: 0, right: 0, bottom: 0, zoom: 1 };
 
   constructor(scene: Phaser.Scene) {
     const { depth } = CONFIG.presentation.finisher;
@@ -27,8 +32,11 @@ export class FinisherLayer {
       .setOrigin(0.5).setDepth(depth + 0.1).setVisible(false);
   }
 
-  update(prompt: FinisherPrompt | null, event: FinisherEvent, device: MenuDevice, deltaMs: number, paused: boolean): void {
+  update(prompt: FinisherPrompt | null, event: FinisherEvent, device: MenuDevice, deltaMs: number, paused: boolean, view: ButtonView): void {
+    this.view = view;
     if (!paused) {
+      const fresh = prompt && (prompt.action !== this.shown?.action || prompt.kind !== this.shown.kind || event === 'right');
+      this.sinceAsked = fresh ? 0 : this.sinceAsked + deltaMs;
       this.clockMs += deltaMs;
       // the blow of each move comes later, when there is no button to answer
       if ((event === 'fail' || event === 'right') && this.shown) this.answer = { event: event === 'fail' ? 'wrong' : 'right', at: this.shown, ms: 0 };
@@ -43,14 +51,23 @@ export class FinisherLayer {
     else if (!event) this.shown = null;
   }
 
-  private place({ x, y }: FinisherPrompt): readonly [number, number] {
-    const { abovePx } = CONFIG.presentation.finisher;
-    return [Math.round(x), Math.round(y) - abovePx];
+  /** Puts the button where it is seen whole, always as big however close the camera is. What is drawn next goes around (0, 0). */
+  private place({ x, y }: FinisherPrompt, pop = 1): void {
+    const { abovePx, radius, ringPx, camera } = CONFIG.presentation.finisher;
+    const { left, top, right, bottom, zoom } = this.view;
+    const clamp = (v: number, a: number, b: number): number => Math.max(a, Math.min(b, v));
+    const margin = (radius + ringPx) / zoom;
+    const bar = zoom > 1 ? camera.barPx / zoom : 0;
+    const at = [clamp(x, left + margin, right - margin), clamp(y - abovePx / zoom, top + margin + bar, bottom - margin - bar)] as const;
+    this.gfx.setPosition(at[0], at[1]).setScale(pop / zoom);
+    this.letter.setPosition(at[0], at[1]).setScale(pop / zoom);
   }
 
   private drawPrompt(prompt: FinisherPrompt, device: MenuDevice): void {
-    const { radius, ringColor, lateColor } = CONFIG.presentation.finisher;
-    const [x, y] = this.place(prompt);
+    const { radius, ringColor, lateColor, popScale, popMs } = CONFIG.presentation.finisher;
+    const settled = Math.min(1, this.sinceAsked / popMs);
+    this.place(prompt, prompt.kind === 'press' ? 1 + (popScale - 1) * (1 - settled) ** 3 : 1);
+    const [x, y] = [0, 0];
     if (prompt.kind === 'open') {
       const beat = 0.5 + 0.5 * Math.sin(this.clockMs / 110);
       this.gfx.lineStyle(2, ringColor, 0.35 + 0.65 * beat).strokeCircle(x, y, radius + 4 + 3 * beat);
@@ -71,7 +88,7 @@ export class FinisherLayer {
       gfx.fillStyle(0x0b0a10, 1).fillRoundedRect(x - r - 1, y - r - 1, r * 2 + 2, r * 2 + 4, 4);
       gfx.fillStyle(0x9a8f7c, 1).fillRoundedRect(x - r, y - r, r * 2, r * 2 + 2, 3);
       gfx.fillStyle(0xf2e8d0, 1).fillRoundedRect(x - r, y - r, r * 2, r * 2 - 1, 3);
-      this.letter.setText(face.key).setPosition(x, y).setVisible(true);
+      this.letter.setText(face.key).setVisible(true);
       return;
     }
     gfx.fillStyle(0x0b0a10, 1).fillCircle(x, y, r + 1);
@@ -86,11 +103,12 @@ export class FinisherLayer {
 
   private drawAnswer(event: 'right' | 'wrong', at: FinisherPrompt, ms: number, device: MenuDevice): void {
     const { radius, lateColor } = CONFIG.presentation.finisher;
-    const [x, y] = this.place(at);
+    this.place(at);
+    const [x, y] = [0, 0];
     if (event === 'right') {
       const t = ms / RIGHT_MS;
       this.gfx.fillStyle(0xfff4d6, 1 - t).fillCircle(x, y, radius);
-      this.gfx.lineStyle(2, 0xfff4d6, 1 - t).strokeCircle(x, y, radius + 16 * t);
+      this.gfx.lineStyle(2, 0xfff4d6, 1 - t).strokeCircle(x, y, radius + 46 * t);
       return;
     }
     const shake = ms < 160 ? (Math.floor(ms / 30) % 2 === 0 ? 2 : -2) : 0;

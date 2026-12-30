@@ -46,7 +46,7 @@ La simulación no sabe nada de Phaser ni del audio: dice **dónde está cada ent
 
 1. Ninguna regla de simulación depende de Phaser ni del audio; `src/sim/` opera sobre datos serializables y por eso se prueba sin navegador.
 2. Los parámetros de balance, tiempos y geometría viven en `src/config.ts`; las pruebas leen las constantes, no copian números.
-3. Los PNG de personajes en `public/assets/characters/` se generan desde `grids/` (`pnpm art`); nunca se editan a mano. Los grids parten del borrador 3D (D-34).
+3. Los PNG de personajes en `public/assets/characters/` se generan desde `grids/` (`pnpm art`); nunca se editan a mano. Los grids parten del borrador 3D (D-34). La excepción es la Hidra: sus cientos de cuadros salen del modelo y del movimiento con `python3 scripts/pose_render/build_hydra.py`, que escribe las láminas `hydra-N.png` y `src/sim/hydra-motion.json`; `--check` comprueba que coincidan.
 4. Un cuerpo girado o en picada es un cuadro propio (cámara girada en el render), nunca un sprite rotado en pantalla.
 
 ## Pruebas y verificación

@@ -1,60 +1,50 @@
 {
-  "palette": "palette/hydra.json",
-  "feet_x": 110,
-  "canvases": {
-    "near": [250, 150],
-    "high": [250, 200],
-    "peak": [250, 230],
-    "tall": [496, 160],
-    "long": [496, 150]
+  "frame": { "w": 480, "h": 216, "origin_x": 250, "under": 4 },
+  "light_dir": [0.42, 0.6, -0.8],
+  "materials": [["hide", 0.12], ["belly", 0.25], ["mouth", 0.38], ["bone", 0.5], ["coral", 0.62], ["eye", 0.75], ["wood", 0.88], ["pit", 1.0], ["saddle", 0.04]],
+  "grid_roles": {
+    "hide": { "near": "tdbm", "far": "tdbm" },
+    "saddle": { "near": "ottd", "far": "ottd" },
+    "belly": { "near": "dbms", "far": "dbms" },
+    "mouth": { "near": "ccll", "far": "ccll" },
+    "bone": { "near": "bmss", "far": "dbmm" },
+    "coral": { "near": "lrrr", "far": "llrr" },
+    "eye": { "near": "lrss", "far": "lrss" },
+    "wood": { "near": "tllb", "far": "tllb" },
+    "pit": { "near": "oooo", "far": "oooo" }
   },
-  "yaw": -14,
-  "light": [0.55, 0.75, -0.75],
-  "materials": {
-    "scale": "dgml",
-    "belly": "nbbc",
-    "bone": "nbcc",
-    "mouth": "rrpp",
-    "tongue": "rppp",
-    "tooth": "cwww",
-    "coral": "kkqq",
-    "eye": "e",
-    "pupil": "o",
-    "socket": "o",
-    "iron": "oiii",
-    "wood": "oaab"
+  "skull": {
+    "mouth_until": 6.2,
+    "mask": 40,
+    "sections": [[-62, -1, -5, 3], [-58, 5, -5, 6.5], [-50, 9, -2, 9], [-40, 9.5, 0, 9.5], [-28, 12, 1, 11], [-17, 19, 1, 14], [-4, 22, -1, 17], [10, 21, -9, 18], [24, 17, -15, 17], [34, 12, -12, 13]],
+    "bulges": [[[-17, 11, 15], [11, 4.5, 4]], [[2, 13, 2], [13, 6, 11]], [[-52, 6, 7], [5, 2.6, 2.6]]]
   },
-  "crest": [[-14, 18, 4.5, 4, 1], [-4, 20, 6.5, 14, 2], [7, 19, 7.5, 30, 2], [13, 15, 6, 40, 1]],
-  "harpoons": [[62, -28, 30], [118, 20, 24]],
-  "spots": {
-    "wound": [-15, -5, 17],
-    "brow": [-20, 0, 18],
-    "nose": [-44, 0, 12],
-    "eye": [-14, -12.6, 10.8]
+  "jaw": {
+    "mouth_until": 4.6,
+    "sections": [[-60, 5, -1, 4], [-55, 4, -8, 7.5], [-44, 0, -11, 9], [-28, -2, -13, 10.5], [-12, -2, -18, 13], [4, -2, -20, 14], [16, -6, -17, 12]]
   },
-  "head_scale": 1.3,
-  "poses": {
-    "idle": {"photo": "cobra", "read": "the front third stands like a column, bulging back under a level head; the rest lies on the ground", "canvas": "tall", "at": [-10, 88], "pitch": -3, "jaw": 4, "eye": "open", "neck": [[0, 95, 16], [21, 82, 18], [20, 50, 20], [30, 24, 22], [76, 20, 23], [230, 22, 25], [420, 20, 26]]},
-    "idle-b": {"photo": "cobra", "read": "the same column, a breath lower and further back", "canvas": "tall", "at": [-6, 83], "pitch": 1, "jaw": 8, "eye": "open", "neck": [[4, 90, 16], [26, 77, 18], [26, 47, 20], [34, 24, 22], [78, 20, 23], [230, 22, 25], [420, 20, 26]]},
-    "rise": {"photo": "rise", "read": "snout to the sky at about 50 degrees, throat and back in one straight line down to the water", "canvas": "high", "at": [-18, 112], "pitch": 46, "jaw": 3, "eye": "open", "neck": [[-10, 112, 17], [12, 90, 20], [36, 60, 22], [70, 30, 24], [146, 18, 25]]},
-    "warn-bite": {"photo": "warnbite", "read": "head low and level, held back; behind it the neck climbs into a tall loop and comes down again", "canvas": "high", "at": [-34, 44], "pitch": -2, "jaw": 15, "eye": "open", "neck": [[-24, 51, 16], [-6, 45, 17], [5, 72, 18], [6, 112, 19], [30, 140, 20], [62, 112, 22], [70, 60, 23], [160, 18, 25]]},
-    "coil": {"photo": "coil", "read": "snout a little up, short bend behind the head and the mass of the body close to it", "canvas": "long", "at": [14, 58], "pitch": 13, "jaw": 11, "eye": "open", "neck": [[24, 62, 16], [46, 50, 18], [66, 64, 20], [94, 66, 21], [122, 32, 23], [230, 22, 25], [420, 20, 26]]},
-    "bite": {"photo": "bite", "read": "upper jaw almost level and the lower one dropped 45 degrees; the neck as thick as the skull right behind it", "canvas": "long", "at": [44, 40], "pitch": 7, "jaw": 42, "eye": "open", "neck": [[54, 48, 18], [84, 50, 22], [124, 38, 24], [170, 24, 25], [230, 22, 25], [420, 20, 26]]},
-    "spent": {"photo": "spent", "read": "chin on the surface, mouth ajar, the back climbing slowly behind it", "canvas": "long", "at": [30, 22], "pitch": 1, "jaw": 9, "eye": "half", "neck": [[40, 31, 17], [72, 36, 20], [112, 32, 23], [160, 24, 24], [230, 22, 25], [420, 20, 26]], "crest": 16},
-    "warn-slam": {"photo": "raised", "read": "the neck stands almost straight over a wide base and the head bends forward with the snout hanging", "canvas": "peak", "at": [-8, 158], "pitch": -26, "jaw": 5, "eye": "open", "neck": [[3, 167, 16], [25, 158, 18], [37, 118, 20], [42, 66, 22], [66, 28, 24], [160, 18, 25]]},
-    "slam": {"photo": "slam", "read": "the whole body in one arch, highest behind the head, which goes first", "canvas": "long", "at": [40, 34], "pitch": -3, "jaw": 12, "eye": "open", "neck": [[50, 44, 17], [78, 70, 20], [118, 80, 22], [168, 52, 24], [230, 22, 25], [420, 20, 26]], "crest": 22},
-    "stuck": {"photo": "nod", "read": "the neck goes over the top and the head hangs from it, snout straight to the ground", "canvas": "long", "at": [20, 52], "pitch": -60, "jaw": 5, "eye": "open", "neck": [[26, 64, 16], [44, 90, 18], [76, 100, 20], [114, 76, 22], [150, 36, 24], [230, 22, 25], [420, 20, 26]]},
-    "warn-sweep": {"photo": "flat", "read": "chin on the ground and, right behind the head, a hump of neck ready to push", "canvas": "long", "at": [18, 17], "pitch": 0, "jaw": 1, "eye": "open", "neck": [[28, 25, 17], [54, 28, 18], [78, 48, 20], [112, 46, 22], [150, 26, 24], [230, 22, 25], [420, 20, 26]], "crest": 34},
-    "sweep": {"photo": "mud", "read": "jaws shut, skull, neck and back in one low line, half sunk", "canvas": "long", "at": [44, 13], "pitch": 2, "jaw": 3, "eye": "open", "neck": [[54, 17, 15], [96, 15, 17], [150, 14, 18], [230, 14, 19], [420, 14, 20]], "crest": 56, "yaw": -26},
-    "dazed": {"photo": "pry", "read": "snout forced up, the throat in the air, the back still on the ground", "canvas": "long", "at": [24, 30], "pitch": 50, "jaw": 14, "eye": "half", "neck": [[30, 26, 17], [56, 24, 20], [100, 26, 23], [230, 22, 25], [420, 20, 26]]},
-    "hurt": {"photo": "shove", "read": "chest pushed back, the neck leaning away from the blow and the mouth half open", "canvas": "long", "at": [22, 90], "pitch": 20, "jaw": 30, "eye": "open", "neck": [[32, 94, 16], [52, 82, 18], [66, 54, 20], [92, 28, 23], [230, 22, 25], [420, 20, 26]]},
-    "hurt-low": {"photo": "shove", "read": "the same recoil from the ground: the head jerks up and back and the neck bunches behind it", "canvas": "long", "at": [36, 40], "pitch": 15, "jaw": 30, "eye": "open", "neck": [[45, 46, 17], [70, 58, 20], [104, 52, 22], [142, 28, 24], [230, 22, 25], [420, 20, 26]]},
-    "fall": {"photo": "fall", "read": "the head goes first, long and almost level, and the arch of the body comes down behind it", "canvas": "long", "at": [24, 54], "pitch": 8, "jaw": 20, "eye": "open", "neck": [[33, 62, 17], [62, 68, 20], [98, 54, 22], [136, 28, 24], [170, 20, 25], [230, 22, 25], [420, 20, 26]]},
-    "down": {"photo": "down", "read": "flat on the ground, jaws shut, eyes half closed, the back no higher than the skull", "canvas": "near", "at": [14, 20], "pitch": -2, "jaw": 4, "eye": "half", "neck": [[23, 29, 17], [56, 33, 20], [104, 28, 23], [160, 18, 25]]},
-    "jolt": {"photo": "roar", "read": "the head thrown back and the mouth wide open to the sky", "canvas": "near", "at": [11, 26], "pitch": 31, "jaw": 44, "eye": "open", "neck": [[25, 34, 17], [56, 40, 20], [104, 34, 23], [160, 18, 25]]},
-    "bound": {"photo": "bound", "read": "the snout pressed down and tied shut, the eye still open, the neck humped behind", "canvas": "near", "at": [10, 19], "pitch": -8, "jaw": 0, "eye": "open", "neck": [[18, 29, 17], [50, 40, 20], [92, 38, 22], [130, 26, 24], [160, 18, 25]], "crest": 14},
-    "struck": {"photo": "wounded", "read": "skull tipped back, jaws as wide as they go", "canvas": "near", "at": [18, 36], "pitch": 47, "jaw": 58, "eye": "burnt", "neck": [[26, 34, 17], [56, 48, 20], [104, 38, 23], [160, 18, 25]]},
-    "dead": {"photo": "dead", "read": "the jaw lies on the ground, the mouth hangs open and the eye is out", "canvas": "near", "at": [12, 17], "pitch": 11, "jaw": 19, "eye": "shut", "neck": [[21, 26, 17], [54, 28, 20], [104, 24, 23], [160, 18, 25]], "crest": 26},
-    "rear": {"photo": "leap", "read": "straight out of the water: the body a vertical line, the snout up and the jaws open", "canvas": "high", "at": [34, 106], "pitch": 56, "jaw": 32, "eye": "open", "neck": [[39, 98, 17], [52, 70, 20], [66, 38, 22], [104, 20, 24], [160, 18, 25]]}
-  }
+  "fangs": {
+    "half_width": 8.4,
+    "upper": [[-53, -2, 14, 2.4, 3, true], [-45, 0, 7, 1.7, 2, true], [-37, 0, 9, 1.8, 2, true], [-29, 0, 6, 1.6, 1.5, false], [-22, 0, 5, 1.5, 1, false]],
+    "lower": [[-56, 2, 16, 2.3, 4, true], [-47, 0, 7, 1.7, 2, true], [-39, -1, 6, 1.6, 2, false], [-31, -2, 6, 1.6, 1.5, false]]
+  },
+  "eye": { "at": [-20, -13.4, 11.5], "size": 3.4 },
+  "nostril": [-55, -7.6, 6],
+  "crest": {
+    "seed": 5,
+    "pivot": [4, 0, 14],
+    "branches": [[-10, 5, 20, -4, 9, 2.6, 1], [0, 8, 20, 16, 15, 3.2, 2], [12, 8, 18, 38, 14, 3, 2], [22, 9, 12, 62, 11, 2.6, 1]]
+  },
+  "beard": [[-46, -10, 4.5], [-34, -12, 5], [-22, -14, 5]],
+  "neck": {
+    "step": 1.5,
+    "plate": 9,
+    "lip": 0.09,
+    "flat": 0.9,
+    "belly": 68,
+    "saddles": { "every": 27, "half": 9.5, "reach": 74 },
+    "radius": [[0, 17], [26, 14.5], [80, 18], [180, 22.5], [420, 25]]
+  },
+  "spurs": { "seed": 3, "from": 38, "length": [5, 8], "every": [20, 34] },
+  "harpoons": [[62, 24, 24, 30], [128, -14, 30, 24], [226, 30, 26, 28]]
 }

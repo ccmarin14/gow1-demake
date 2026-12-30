@@ -19,7 +19,7 @@ import { isRolling, startRoll, stepRoll } from './roll';
 import { isCounterCommitted, isGuarding, startCounter, startGuard, stepGuard } from './guard';
 import { stepLegionnaire } from './legionnaire';
 import { holdBeforeHydra, risingHydra, stepHydra } from './hydra';
-import { canFinishHydra, finisherPrompt, type FinisherEvent, type FinisherPrompt, startHydraFinisher, stepHydraFinisher } from './hydraFinisher';
+import { canFinishHydra, finisherPace, finisherPrompt, type FinisherEvent, type FinisherPrompt, startHydraFinisher, stepHydraFinisher } from './hydraFinisher';
 import { bufferMagicExit, canStartMagic, isCastingMagic, leaveMagic, ownsMagic, stepMagic } from './magic';
 import { startAirGrab } from './airGrab';
 import { bufferGrabExit, bufferGrabInput, isGrabbing, isLastStab, leaveGrab, releaseVictims, startGrab, stepGrab, tossSide } from './grab';
@@ -571,9 +571,9 @@ export class World {
     return finisherPrompt(this.peekEntity(PLAYER_ID), this.getHydra());
   }
 
-  /** Whether the finisher waits for a button: the game goes slower meanwhile. */
-  isButtonAsked(): boolean {
-    return this.flowState === 'playing' && this.peekFinisherPrompt()?.kind === 'press';
+  /** How fast the game goes in the finisher of the Hydra. */
+  finisherPace(): number {
+    return this.flowState === 'playing' ? finisherPace(this.peekEntity(PLAYER_ID), this.getHydra()) : 1;
   }
 
   /** What went on in the finisher since the last call, for the view. */

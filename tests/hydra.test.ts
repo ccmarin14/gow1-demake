@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { CONFIG } from '../src/config';
 import { damageEnemy } from '../src/sim/damage';
 import { Simulation } from '../src/sim/engine';
-import { enterHydra } from '../src/sim/hydra';
+import { ATTACKS, enterHydra } from '../src/sim/hydra';
 import { FINISHER_BUTTONS, finisherOrder } from '../src/sim/hydraFinisher';
 import { ownsMagic } from '../src/sim/magic';
 import type { EntityState, GameAction } from '../src/sim/types';
@@ -32,7 +32,7 @@ function until(world: World, hydra: EntityState, state: EntityState['aiState'], 
   return assert.fail(`never in ${state}, still ${hydra.aiState}`);
 }
 
-/** The next attack is the `chain`th: 0 the bite, 1 the slam, 2 the sweep. */
+/** The next attack is the `chain`th: 0 the bite, 1 the slam, 2 the double blow. */
 function warns(hydra: EntityState, chain: number): void {
   hydra.attackChain = chain;
   enterHydra(hydra, 'hydra_roar');
@@ -44,7 +44,7 @@ function weaken(world: World, kratos: EntityState, hydra: EntityState, last = fa
   damageEnemy(hydra, 9999, 0);
   until(world, hydra, 'hydra_stagger');
   kratos.x = hydra.homeX! - cfg.finisher.fallPx - 50;
-  run(world, 16);
+  run(world, cfg.fallTicks);
 }
 
 const asked = (world: World): GameAction | null => {
@@ -75,17 +75,17 @@ function answer(world: World, count: number): GameAction[] {
 }
 
 describe('the bite', () => {
-  it('is announced for 0.6 s, drawn back, and takes health from whoever stays there', () => {
+  it('is announced for 0.7 s, drawn back, and takes health from whoever stays there', () => {
     const { world, kratos, hydra } = fight();
     warns(hydra, 0);
-    run(world, 35);
+    run(world, 41);
     assert.equal(hydra.aiState, 'hydra_roar');
     assert.ok(hydra.x > hydra.homeX!);
     world.step([]);
     assert.equal(hydra.aiState, 'hydra_bite');
     until(world, hydra, 'hydra_spent');
     assert.equal(kratos.hp, kratos.maxHp - cfg.bite.damage);
-    assert.ok(Math.abs(hydra.x - 180) <= 1, 'the head ends where he was');
+    assert.ok(Math.abs(hydra.x - Math.max(hydra.homeX! - cfg.reachPx, 180 + cfg.aimPx)) <= 1, 'the head ends where he was');
   });
 
   it('takes nothing from a raised guard or from a roll', () => {
@@ -113,7 +113,7 @@ describe('the bite', () => {
     until(world, hydra, 'hydra_dazed');
     assert.equal(kratos.hp, kratos.maxHp);
     assert.equal(kratos.parryContacts, 1);
-    assert.equal(until(world, hydra, 'hydra_idle'), cfg.dazedTicks);
+    assert.equal(until(world, hydra, 'hydra_back'), cfg.dazedTicks);
     assert.ok(cfg.dazedTicks > cfg.spentTicks * 2);
   });
 
@@ -123,23 +123,24 @@ describe('the bite', () => {
     warns(hydra, 0);
     assert.equal(until(world, hydra, 'hydra_bite'), cfg.telegraphTicksFury);
     until(world, hydra, 'hydra_coil');
-    kratos.x = 120;
+    kratos.x = 240;
     until(world, hydra, 'hydra_bite');
+    const { x } = kratos;
     until(world, hydra, 'hydra_spent');
-    assert.ok(Math.abs(hydra.x - 120) < 30, `${hydra.x}`);
+    assert.ok(Math.abs(hydra.x - x - cfg.aimPx) <= 1, `${hydra.x} for ${x}`);
   });
 });
 
 describe('the slam', () => {
-  it('hurts under her and leaves her stuck in the deck for 0.75 s, within reach', () => {
+  it('hurts under her and leaves her stuck in the deck for 0.8 s, within reach', () => {
     const { world, kratos, hydra } = fight();
     warns(hydra, 1);
-    run(world, 30);
+    run(world, 36);
     assert.ok(hydra.y < hydra.homeY! - 60, 'she rises over him');
     until(world, hydra, 'hydra_stuck');
     assert.equal(kratos.hp, kratos.maxHp - cfg.slam.damage);
-    assert.equal(hydra.y, hydra.homeY);
-    assert.equal(until(world, hydra, 'hydra_idle'), 45);
+    assert.ok(hydra.homeY! - hydra.y < 12);
+    assert.equal(until(world, hydra, 'hydra_back'), 48);
   });
 
   it('misses whoever rolls out from under her, and he can strike her there', () => {
@@ -159,22 +160,63 @@ describe('the slam', () => {
   });
 });
 
-describe('the sweep', () => {
-  it('runs over the whole deck and hurts who stands on it, once', () => {
+describe('the double blow', () => {
+  it('is a slam and a bite aimed again, with nothing in between but her drawing back', () => {
     const { world, kratos, hydra } = fight();
     warns(hydra, 2);
+    until(world, hydra, 'hydra_coil');
+    assert.equal(kratos.hp, kratos.maxHp - cfg.slam.damage);
+    Object.assign(kratos, { x: 220, y: hydra.homeY, vy: 0, grounded: true, hitstunTicks: 0, hurtInvulTicks: 0, invulTicks: 0 });
+    assert.equal(until(world, hydra, 'hydra_bite'), cfg.bite.coilTicks);
     until(world, hydra, 'hydra_spent');
-    assert.equal(kratos.hp, kratos.maxHp - cfg.sweep.damage);
+    assert.equal(kratos.hp, kratos.maxHp - cfg.slam.damage - cfg.bite.damage);
   });
 
-  it('is jumped over', () => {
-    const { world, kratos, hydra } = fight();
+  it('leaves her spent for longer than any other', () => {
+    const { world, hydra } = fight();
     warns(hydra, 2);
-    until(world, hydra, 'hydra_sweep');
-    while (hydra.x - kratos.x > 100) world.step([]);
-    world.step(['jump']);
-    until(world, hydra, 'hydra_spent', ['jump']);
-    assert.equal(kratos.hp, kratos.maxHp);
+    until(world, hydra, 'hydra_spent');
+    assert.equal(until(world, hydra, 'hydra_back'), cfg.doubleSpentTicks);
+    for (const ticks of [cfg.spentTicks, cfg.stuckTicks]) assert.ok(cfg.doubleSpentTicks > ticks * 1.5);
+  });
+});
+
+describe('the rhythm of the first head', () => {
+  it('a blow comes round every 4 to 5.5 s, and half of that she is within reach of the blades', () => {
+    const { world, kratos, hydra } = fight();
+    until(world, hydra, 'hydra_back');
+    for (const attack of ['slam', 'double', 'bite']) {
+      until(world, hydra, 'hydra_idle');
+      assert.equal(ATTACKS[hydra.attackChain], attack);
+      let [ticks, open] = [0, 0];
+      for (; ticks < 400 && (ticks === 0 || hydra.aiState !== 'hydra_back'); ticks += 1) {
+        kratos.hp = kratos.maxHp;
+        if (['hydra_idle', 'hydra_stuck', 'hydra_spent'].includes(hydra.aiState)) open += 1;
+        world.step([]);
+      }
+      ticks += cfg.backTicks;
+      assert.ok(ticks >= 240 && ticks <= 330, `${attack}: ${ticks}`);
+      assert.ok(open >= ticks / 2, `${attack}: ${open} of ${ticks}`);
+    }
+  });
+
+  it('does not reach the corner he comes in by', () => {
+    for (const chain of [0, 1, 2]) {
+      const { world, kratos, hydra } = fight();
+      kratos.x = hydra.homeX! - 210;
+      warns(hydra, chain);
+      until(world, hydra, 'hydra_back');
+      assert.equal(kratos.hp, kratos.maxHp);
+    }
+  });
+
+  it('her face takes a combo as she waits', () => {
+    const { world, kratos, hydra } = fight();
+    enterHydra(hydra, 'hydra_idle');
+    kratos.x = hydra.homeX! - 66;
+    kratos.facing = 1;
+    for (let i = 0; i < 60; i += 1) world.step(i % 6 === 0 ? ['light-attack'] : []);
+    assert.ok(hydra.hp <= cfg.maxHp - 20, `${hydra.hp}`);
   });
 });
 
@@ -185,6 +227,7 @@ describe('her health', () => {
     assert.equal(hydra.hp, cfg.maxHp / 2);
     world.step([]);
     assert.equal(hydra.aiState, 'hydra_stagger');
+    run(world, cfg.finisher.openTick);
     assert.equal(world.peekFinisherPrompt()?.kind, 'open');
     damageEnemy(hydra, 50, 0);
     assert.equal(hydra.hp, cfg.maxHp / 2);
@@ -199,7 +242,7 @@ describe('her health', () => {
     const { world, hydra } = fight();
     damageEnemy(hydra, 9999, 0);
     world.step([]);
-    assert.equal(until(world, hydra, 'hydra_idle'), 240);
+    assert.equal(until(world, hydra, 'hydra_loose'), 240);
     assert.equal(hydra.hp, cfg.maxHp / 2 + third);
   });
 });
@@ -209,7 +252,7 @@ describe('the finisher', () => {
     const { world, kratos, hydra } = fight();
     weaken(world, kratos, hydra);
     answer(world, 2);
-    run(world, 40);
+    run(world, 60);
     assert.equal(hydra.fury, true);
     assert.equal(hydra.hp, cfg.maxHp / 2 - 2 * cfg.finisher.woundDamage);
     assert.equal(kratos.hp, kratos.maxHp);
@@ -273,8 +316,8 @@ describe('the finisher', () => {
     assert.equal(hydra.isDead, true);
     assert.equal(hydra.aiState, 'hydra_defeat');
     assert.equal(world.getCombatStats().totalKills, 1);
-    run(world, 90);
-    assert.ok(hydra.y > hydra.homeY! + 60, 'she goes back into the sea');
+    run(world, 120);
+    assert.ok(hydra.x > hydra.homeX! + 180, 'she goes back over the edge');
   });
 
   for (const how of ['a wrong button', 'no button'] as const) {
@@ -359,7 +402,7 @@ describe('the finisher', () => {
       Object.assign(hydra, { hp: 1 });
       enterHydra(hydra, 'hydra_stagger');
       Object.assign(kratos, { x: hydra.homeX! - cfg.finisher.fallPx - 50, y: hydra.homeY, vx: 0, vy: 0, grounded: true, hitstunTicks: 0, hurtInvulTicks: 0 });
-      run(world, 20);
+      run(world, cfg.fallTicks);
       answer(world, step + 1);
       assert.ok(action);
     }
@@ -409,9 +452,9 @@ describe('the boss of the hordes', () => {
     const hydra = world.getHydra()!;
     assert.ok(hydra);
     assert.equal(world.peekWave()?.waveIndex, 2);
-    assert.ok(hydra.y > CONFIG.map.level1.groundY + 60, 'from below the edge of the ship');
-    run(world, 60);
-    assert.equal(hydra.y, CONFIG.map.level1.groundY);
+    assert.ok(hydra.x > CONFIG.map.level1.width, 'from beyond the edge of the ship');
+    run(world, cfg.riseTicks);
+    assert.ok(Math.abs(hydra.x - hydra.homeX!) < 6);
     run(world, 200);
     assert.equal(world.getFlowState(), 'playing');
     assert.equal(world.peekArena()?.active, true);
@@ -421,7 +464,7 @@ describe('the boss of the hordes', () => {
     const { world, kratos } = lastBlock();
     winWaves(world, kratos);
     const hydra = world.getHydra() as EntityState;
-    run(world, 60);
+    run(world, cfg.riseTicks);
     kratos().hp = kratos().maxHp;
     weaken(world, kratos(), hydra, true);
     answer(world, 4);

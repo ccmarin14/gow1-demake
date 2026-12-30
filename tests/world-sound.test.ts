@@ -105,12 +105,12 @@ describe('what the others sound like', () => {
     assert.deepEqual(show({ frameOf: () => 'legionnaire-walk-04' }, 20), ['stepSoldier']);
   });
 
-  it('the hydra roars, sweeps, bleeds and falls', () => {
+  it('the hydra roars, swings her head, bleeds and falls', () => {
     const { show } = listen();
     const hydra = (over: Partial<EntityState>) => ({ targets: [soldier({ kind: 'hydra', hp: 100, ...over })] });
     assert.deepEqual(show(hydra({})), []);
     assert.deepEqual(show(hydra({ aiState: 'hydra_roar' })), ['hydraRoar']);
-    assert.deepEqual(show(hydra({ aiState: 'hydra_sweep' })), ['hydraSweep']);
+    assert.deepEqual(show(hydra({ aiState: 'hydra_slam' })), ['hydraSweep']);
     assert.deepEqual(show(hydra({ aiState: 'hydra_stagger', hp: 50 })), ['hydraHurt']);
     assert.deepEqual(show(hydra({ aiState: 'hydra_defeat', hp: 0 })), ['hydraDefeat']);
   });

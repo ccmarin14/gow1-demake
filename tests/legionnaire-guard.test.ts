@@ -31,20 +31,20 @@ for (const facing of [-1, 1] as const) {
   }
 }
 
-for (const attack of ['hydra_slam', 'hydra_sweep'] as const) {
+for (const attack of ['hydra_slam', 'hydra_bite'] as const) {
   it(`blocks the hydra ${attack} without losing health`, () => {
     const world = new World();
     world.loadScenario('legionnaire');
     const player = world.snapshot().entities.find((entity) => entity.kind === 'player')!;
     const hydra = createHydraState('hydra', 360, player.y);
-    player.x = 270;
+    player.x = attack === 'hydra_slam' ? 225 : 240;
     player.facing = 1;
     player.grounded = true;
     player.vy = 0;
     player.guardPhase = 'active';
     player.parryActive = false;
     hydra.aiState = attack;
-    hydra.aiTicks = attack === 'hydra_slam' ? 7 : 11;
+    hydra.aiTicks = attack === 'hydra_slam' ? 8 : 9;
     const hp = player.hp;
     const result = stepHydra(hydra, player, 1 / 60);
     assert.equal(player.hp, hp);
@@ -56,13 +56,13 @@ for (const attack of ['hydra_slam', 'hydra_sweep'] as const) {
     world.loadScenario('legionnaire');
     const player = world.snapshot().entities.find((entity) => entity.kind === 'player')!;
     const hydra = createHydraState('hydra', 360, player.y);
-    player.x = 270;
+    player.x = attack === 'hydra_slam' ? 225 : 240;
     player.facing = -1;
     player.grounded = true;
     player.vy = 0;
     player.guardPhase = 'active';
     hydra.aiState = attack;
-    hydra.aiTicks = attack === 'hydra_slam' ? 7 : 11;
+    hydra.aiTicks = attack === 'hydra_slam' ? 8 : 9;
     const hp = player.hp;
     const result = stepHydra(hydra, player, 1 / 60);
     assert.ok(player.hp < hp);

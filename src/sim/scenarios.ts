@@ -417,7 +417,7 @@ registerScenario({
   name: 'hydra',
   entities: [
     playerAt(180, GROUND_Y),
-    hydraAt('hydra-boss', 360, GROUND_Y, -1),
+    hydraAt('hydra-boss', 330, GROUND_Y, -1),
   ],
   platforms: [{ x1: 0, x2: 480, yTop: GROUND_Y }],
   targetPhysics: true,

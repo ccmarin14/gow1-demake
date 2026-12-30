@@ -509,36 +509,43 @@ export const CONFIG = {
       /** Fraction of her health at which she collapses the first time; from there on she is furious. */
       halfAt: 0.5,
       /** The head: what the blades reach. */
-      body: { halfWidth: 28, halfHeight: 36 },
+      body: { halfWidth: 36, halfHeight: 36 },
       kratosHalfWidth: 10,
-      /** How near her neck Kratos can get, and how far from it she reaches: the whole arena. */
-      keepOutPx: 36,
-      reachPx: 330,
-      risePx: 90,
-      riseTicks: 50,
-      idleTicks: 60,
-      idleTicksFury: 44,
-      returnTicks: 18,
-      telegraphTicks: 36,
-      telegraphTicksFury: 28,
-      /** She is still after a bite or a sweep, after a slam (0.75 s) and after an attack turned away with R1. */
-      spentTicks: 32,
-      stuckTicks: 45,
+      /** How near her neck Kratos can get, and how far from it she reaches: the corner he comes in by is out of it. */
+      keepOutPx: 50,
+      reachPx: 145,
+      /** Every state plays its clip (`hydra-motion.json`) in these ticks; the wait is one whole breath. */
+      riseTicks: 80,
+      idleTicks: 120,
+      idleTicksFury: 84,
+      telegraphTicks: 42,
+      telegraphTicksFury: 32,
+      /** Where she can be struck: after a bite, after a double blow, with her fangs in the deck and turned away with R1. */
+      spentTicks: 44,
+      doubleSpentTicks: 84,
+      stuckTicks: 48,
       dazedTicks: 90,
-      bite: { warning: { x: 24, y: -8 }, lungeTicks: 10, damage: 15, climbPx: 90, coilTicks: 16, coilPx: 60 },
-      slam: { warning: { x: -20, y: -84 }, fallTicks: 8, damage: 25, radiusPx: 40, heightPx: 60, throwVy: -120 },
-      sweep: { warning: { x: 10, y: 44 }, speedPx: 7.5, damage: 20, clearPx: 28, restPx: 90, backTicks: 20 },
-      sinkFromTick: 36,
-      sinkTicks: 50,
+      /** Back to where she waits, and rearing free of Kratos after a finisher. */
+      backTicks: 30,
+      looseTicks: 30,
+      /** In front of him, so that he is between her teeth. */
+      aimPx: 14,
+      bite: { lungeTicks: 10, damage: 15, coilTicks: 18 },
+      slam: { fallTicks: 9, bounceTicks: 4, damage: 25, radiusPx: 44, heightPx: 60, throwVy: -120 },
+      fallTicks: 30,
+      deathTicks: 110,
       finisher: {
-        /** She lies there 4 s waiting for Circle, this far from where she waits standing. */
+        /** She lies there waiting for Circle until 4 s after she collapses, this far from where she waits; from this tick on her head is on the deck. */
         promptTicks: 240,
+        openTick: 22,
         fallPx: 84,
         reachPx: 80,
         /** Real time for each button: two at half her health, four to kill her. */
         windowsMs: { half: [1000, 700], last: [1000, 900, 800, 700] },
-        /** Pace of the game while a button is asked for. */
-        speed: 0.5,
+        /** Pace of the game while a button is asked for, and for some ticks after the blow that ends the finisher. */
+        speed: 0.3,
+        impactSpeed: 0.2,
+        impactTicks: 10,
         /** The buttons are the same four, but what Kratos does with each is always the next of these. */
         half: ['plunge', 'wrench'],
         last: ['plunge', 'heave', 'nail', 'call'],
@@ -554,7 +561,8 @@ export const CONFIG = {
         /** How far from her head he is on the deck, and how high over it as he rides her. */
         deckPx: 92,
         ridePx: 48,
-        hitstop: { plunge: 5, wrench: 5, heave: 7, nail: 5, call: 10 },
+        /** The last blow of each finisher is already slowed down (`impactSpeed`). */
+        hitstop: { plunge: 6, wrench: 3, heave: 8, nail: 6, call: 3 },
         /** Orbs she lets go of as the blade is wrenched out of her: the ones Kratos needs most (`orbsForNeed`). */
         needOrbs: 6,
         woundDamage: 15,
@@ -864,7 +872,7 @@ export const CONFIG = {
           // Ahead of him is the edge of the ship.
           seals: { left: 'open' as const },
           /** Once the waves are over she comes out of the sea over the edge of the ship; the block is won when she falls. */
-          boss: { kind: 'hydra' as const, x: 1400, delayTicks: 90, endTicks: 90 },
+          boss: { kind: 'hydra' as const, x: 1290, delayTicks: 90, endTicks: 110 },
           // An archer in each wave, on one side and the other: no platform is a safe place to stay.
           encounters: [
             {
@@ -1023,7 +1031,20 @@ export const CONFIG = {
       },
     },
     /** The button of the Hydra's finisher (`FinisherLayer`). */
-    finisher: { depth: 26, radius: 18, abovePx: 46, ringPx: 24, lateFrom: 0.35, ringColor: 0xffd76a, lateColor: 0xe5342b },
+    finisher: {
+      depth: 26, radius: 18, abovePx: 46, ringPx: 24, lateFrom: 0.35, ringColor: 0xffd76a, lateColor: 0xe5342b,
+      /** The button comes in this many times bigger, and settles in this time. */
+      popScale: 1.7,
+      popMs: 160,
+      /** Real time: how close it gets (twice, so that the pixels stay square), how soon, and the bars above and below. */
+      camera: { askedZoom: 2, moveZoom: 1.7, inMs: 90, moveMs: 200, outMs: 260, kickMs: 110, barPx: 12 },
+      /** Of a right answer, of each blow and of the one that ends it: kick of the zoom, white and its time, shake. */
+      feel: {
+        right: { kick: 0.12, white: 0.45, whiteMs: 130, shakeMs: 130, shake: 0.006 },
+        blow: { kick: 0.22, white: 0.3, whiteMs: 120, shakeMs: 240, shake: 0.011 },
+        last: { kick: 0.5, white: 0.95, whiteMs: 420, shakeMs: 620, shake: 0.02 },
+      },
+    },
     chest: {
       width: 24,
       height: 18,

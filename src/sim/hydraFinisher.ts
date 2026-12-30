@@ -53,8 +53,9 @@ export function finisherOrder(seed: number, before: readonly GameAction[] | unde
 }
 
 export function canFinishHydra(player: Readonly<EntityState>, hydra: Readonly<EntityState>): boolean {
-  return isHydraWeakened(hydra) && hydra.aiTicks >= 8 && player.grounded && !player.isDead
-    && Math.abs(player.x - hydra.x) <= CONFIG.enemy.hydra.finisher.reachPx;
+  const { reachPx, fallPx, openTick } = CONFIG.enemy.hydra.finisher;
+  return isHydraWeakened(hydra) && hydra.aiTicks >= openTick && player.grounded && !player.isDead
+    && Math.abs(player.x - (hydra.homeX ?? hydra.x) + fallPx) <= reachPx;
 }
 
 /** What Kratos does with each button of this finisher. */
@@ -76,7 +77,10 @@ export function ridesHydra(player: Readonly<EntityState>): boolean {
 }
 
 export function startHydraFinisher(player: EntityState, hydra: EntityState, seed: number): void {
-  enterHydra(hydra, 'hydra_held');
+  const breath = hydra.aiTicks;
+  enterHydra(hydra, 'hydra_held', 0);
+  // she goes on with the breath she was taking
+  hydra.aiTicks = breath;
   hydra.hitstunTicks = 0;
   hydra.finisherOrder = finisherOrder(seed, hydra.finisherOrder);
   Object.assign(player, {
@@ -123,7 +127,7 @@ export function stepHydraFinisher(player: EntityState, hydra: EntityState, press
 
   if (player.qteAction === null) {
     // under her head while he rides it, and then back to where he pulls from: orbs and camera go with him
-    const standX = hydra.x - (move === 'leap' || move === 'plunge' ? 0 : finisher.deckPx);
+    const standX = (hydra.homeX ?? hydra.x) - finisher.fallPx - (move === 'leap' || move === 'plunge' ? 0 : finisher.deckPx);
     player.x += (standX - player.x) * Math.min(1, player.grabTicks / ticks);
     if (move !== 'leap' && player.grabTicks === impact) {
       hydra.wounds = (hydra.wounds ?? 0) + 1;
@@ -145,7 +149,8 @@ export function stepHydraFinisher(player: EntityState, hydra: EntityState, press
       hydra.fury = true;
       hydra.hpFloor = 1;
       hydra.attackChain = 0;
-      enterHydra(hydra, 'hydra_idle');
+      hydra.cameFrom = 'high';
+      enterHydra(hydra, 'hydra_loose', 0);
     }
     return null;
   }
@@ -161,6 +166,19 @@ export function stepHydraFinisher(player: EntityState, hydra: EntityState, press
   return player.qteTicksLeft <= 0 ? throwOff(player, hydra) : null;
 }
 
+/**
+ * How fast the game goes in the finisher: slowed down while a button is asked for, and almost stopped for an instant
+ * after the blow that ends it.
+ */
+export function finisherPace(player: Readonly<EntityState> | undefined, hydra: Readonly<EntityState> | undefined): number {
+  if (!player || !hydra || player.grabPhase !== 'hydra') return 1;
+  const { speed, impactSpeed, impactTicks, moves: all } = CONFIG.enemy.hydra.finisher;
+  if (player.qteAction) return speed;
+  const move = player.finisherMove ?? 'leap';
+  const since = player.grabTicks - all[move].impact;
+  return (move === 'wrench' || move === 'call') && since >= 0 && since < impactTicks ? impactSpeed : 1;
+}
+
 /** What to show over her head now, or `null`. */
 export function finisherPrompt(player: Readonly<EntityState> | undefined, hydra: Readonly<EntityState> | undefined): FinisherPrompt | null {
   if (!player || !hydra || hydra.isDead) return null;
@@ -170,7 +188,7 @@ export function finisherPrompt(player: Readonly<EntityState> | undefined, hydra:
     if (ridesHydra(player)) at.y = hydra.y - CONFIG.enemy.hydra.finisher.ridePx - 52;
     return { kind: 'press', ...at, action: player.qteAction, ticksLeft: player.qteTicksLeft, maxTicks: player.qteMaxTicks };
   }
-  if (!isHydraWeakened(hydra) || player.isDead) return null;
+  if (!isHydraWeakened(hydra) || player.isDead || hydra.aiTicks < CONFIG.enemy.hydra.finisher.openTick) return null;
   const maxTicks = CONFIG.enemy.hydra.finisher.promptTicks;
   return { kind: 'open', ...at, action: 'grab', ticksLeft: maxTicks - hydra.aiTicks, maxTicks };
 }
