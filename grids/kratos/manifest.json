@@ -592,6 +592,54 @@
       "png": "kratos-grab-toss-stab"
     },
     {
+      "file": "hydra-grip.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-hydra-grip"
+    },
+    {
+      "file": "hydra-raise.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-hydra-raise"
+    },
+    {
+      "file": "hydra-plunge.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-hydra-plunge"
+    },
+    {
+      "file": "hydra-wrench.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-hydra-wrench"
+    },
+    {
+      "file": "hydra-haul-a.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-hydra-haul-a"
+    },
+    {
+      "file": "hydra-haul-b.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-hydra-haul-b"
+    },
+    {
+      "file": "hydra-nail.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-hydra-nail"
+    },
+    {
+      "file": "hydra-call.txt",
+      "state": "grab",
+      "grounded": true,
+      "png": "kratos-hydra-call"
+    },
+    {
       "file": "magic-tension.txt",
       "state": "magic",
       "grounded": true,

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "max_colors": 16,
+  "note": "The Hydra of Coral (D-74): an old sea serpent, petrol green and bone, so that she reads against the storm. Own design.",
+  "colors": {
+    "o": "#0a1418",
+    "d": "#12323a",
+    "g": "#1f5558",
+    "m": "#33807a",
+    "l": "#62b09c",
+    "n": "#5a4d42",
+    "b": "#9c8a6c",
+    "c": "#dccba0",
+    "r": "#5c1420",
+    "p": "#a83238",
+    "k": "#a8402e",
+    "q": "#e8764a",
+    "w": "#fff3d2",
+    "e": "#ffc21f",
+    "i": "#6e7a80",
+    "a": "#7a4e2c"
+  },
+  "roles": {
+    "o": "outline",
+    "d": "scale_dark",
+    "g": "scale_shade",
+    "m": "scale",
+    "l": "scale_light",
+    "n": "belly_shade",
+    "b": "belly",
+    "c": "bone_light",
+    "r": "mouth_dark",
+    "p": "mouth",
+    "k": "coral_shade",
+    "q": "coral",
+    "w": "tooth",
+    "e": "eye",
+    "i": "iron",
+    "a": "harpoon_wood"
+  }
+}

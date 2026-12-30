@@ -1,0 +1,55 @@
+{
+  "character": "hydra",
+  "palette": "hydra.json",
+  "frame_size": {
+    "w": 224,
+    "h": 150
+  },
+  "anchors": {
+    "ground": 149
+  },
+  "frames": [
+    {
+      "file": "fall.txt",
+      "state": "finisher",
+      "grounded": false,
+      "png": "hydra-fall"
+    },
+    {
+      "file": "down.txt",
+      "state": "finisher",
+      "grounded": true,
+      "png": "hydra-down"
+    },
+    {
+      "file": "jolt.txt",
+      "state": "finisher",
+      "grounded": false,
+      "png": "hydra-jolt"
+    },
+    {
+      "file": "bound.txt",
+      "state": "finisher",
+      "grounded": true,
+      "png": "hydra-bound"
+    },
+    {
+      "file": "struck.txt",
+      "state": "finisher",
+      "grounded": false,
+      "png": "hydra-struck"
+    },
+    {
+      "file": "dead.txt",
+      "state": "finisher",
+      "grounded": true,
+      "png": "hydra-dead"
+    },
+    {
+      "file": "rear.txt",
+      "state": "finisher",
+      "grounded": false,
+      "png": "hydra-rear"
+    }
+  ]
+}
